@@ -51,17 +51,44 @@ pub fn arch(v: u32) -> Sprite {
             }
         }
     }
-    // the left pier's inner side, in shade, receding up and to the right through the passage
-    for off in 0..depth.min(pass_w - 6) {
-        for y in (spring as i32 - off / 2)..(gy - 6 - off / 2) {
-            let x = p0 + off;
-            if !cv.opaque(x, y) {
-                let mut l = 0.26 + (rnd(x, y / 6, seed) - 0.5) * 0.08;
-                if y % 7 == 6 || (off + (y / 7) * 5) % 12 == 11 {
+    // The passage runs back `depth` pixels, receding up and to the right like every end face. What shows through it is
+    // only the part of the front opening that is also inside the back opening; the rest of the opening is the inside
+    // of the arch: the left wall, the vault overhead and the paved floor.
+    let inside = |x: i32, y: i32| -> bool {
+        if x < p0 || x >= p1 || y < top_pass - 2 || y >= gy - 6 {
+            return false;
+        }
+        if (y as f32) < spring {
+            let (dx, dy) = (x as f32 + 0.5 - cx as f32, y as f32 + 0.5 - spring);
+            dx * dx + dy * dy <= r * r
+        } else {
+            true
+        }
+    };
+    for y in (top_pass - 2)..(gy - 6) {
+        for x in p0..p1 {
+            if !inside(x, y) {
+                continue;
+            }
+            let (qx, qy) = (x - depth, y + depth / 2);
+            if inside(qx, qy) {
+                continue; // the far end is open: the ground shows through
+            }
+            let l = if qx < p0 && qy <= gy - 7 {
+                // the left wall of the passage, in shade, in courses
+                let mut l = 0.27 + (rnd(x, y / 6, seed) - 0.5) * 0.08;
+                if y % 7 == 6 || (x + (y / 7) * 5) % 12 == 11 {
                     l -= 0.07;
                 }
-                put(&mut cv, x, y, &pal, l);
-            }
+                l
+            } else if qy > gy - 7 {
+                // the floor, paved and lit through the far end
+                0.5 + (rnd(x / 3, y, seed + 2) - 0.5) * 0.1 - if (x / 5 + y / 4) % 2 == 0 { 0.05 } else { 0.0 }
+            } else {
+                // the vault overhead, darkest
+                0.18 + (rnd(x, y / 4, seed + 1) - 0.5) * 0.05
+            };
+            put(&mut cv, x, y, &pal, l);
         }
     }
     // the inner face of the vault: a ring of voussoirs, lit on the left, and a keystone with a carved head
@@ -338,7 +365,8 @@ pub(super) fn amphitheatre_wall(
         let s = ((x as f32 + 0.5 - cx) / a).clamp(-0.999, 0.999);
         let phi = s.asin();
         let cs = phi.cos();
-        let yoff = ((1.0 - cs) * 20.0) as i32;
+        // the wall is drawn flat here and bent into the oval afterwards (see `bend_oval`)
+        let yoff = 0;
         let k = ((phi - phi0) / dphi).floor();
         let t = (phi - phi0) / dphi - k;
         // light across the curved face: facing the upper left it is bright, turned away it is dark
@@ -433,6 +461,27 @@ pub(super) fn amphitheatre_wall(
     }
 }
 
+/// Bend a front elevation of a round building into the oval it stands on. The near wall of an oval seen from the south
+/// is lowest in the middle and rises towards both ends, so its base, its tiers and its rim all curve together: every
+/// column of the picture is lifted by how far that point of the oval is from the viewer. (An oval is about 0.15 as deep
+/// as it is wide here, as the ground's circles are ellipses.)
+fn bend_oval(cv: &mut Cv, cx: f32, a: f32) {
+    let src = cv.clone();
+    cv.px.iter_mut().for_each(|p| *p = [0; 4]);
+    let depth = a * 0.15;
+    for x in 0..src.w {
+        let s = ((x as f32 + 0.5 - cx) / a).clamp(-1.0, 1.0);
+        let lift = ((1.0 - (1.0 - s * s).sqrt()) * depth).round() as i32;
+        for y in 0..src.h {
+            let p = src.px[(y * src.w + x) as usize];
+            let ny = y - lift;
+            if p[3] > 0 && ny >= 0 {
+                cv.px[(ny * src.w + x) as usize] = p;
+            }
+        }
+    }
+}
+
 /// The Colosseum, seen from the outside. `v % 3`: 0 three tiers of arches and an attic, whole; 1 the famous ruin, with
 /// the outer wall gone at the right so that the lower inner ring shows behind it; 2 a smaller amphitheatre of two tiers,
 /// as stood in a provincial town. Footing, steps, and the staircases of the ancient crowd at the foot.
@@ -471,7 +520,7 @@ pub fn arena(v: u32) -> Sprite {
         cv.set(x, gy - 3, pal[5]);
         cv.set(x, gy + 1, pal[0]);
     }
-    // the entrance in the middle bay: numbered arches, the one the hero can enter is marked by a dark doorway
+    bend_oval(&mut cv, cx, a);
     finish(cv, 190, gy + 2)
 }
 

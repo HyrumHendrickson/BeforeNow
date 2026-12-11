@@ -207,24 +207,26 @@ pub fn path_pixel(t: f32, g: (f32, f32), x: i32, y: i32, seed: u32) -> Rgb {
     }
 }
 
-/// A forum pavement pixel: square flagstones of travertine laid in a grid, each slightly domed and lit from the upper
-/// left with fine joints, a darker marble border stone every few slabs. It is a floor seen from above, so the joints
-/// run in a plain grid and never in courses like a wall. `edge` is the kerb round the pavement.
+/// A forum pavement pixel: flagstones of travertine laid in a grid, each slightly domed and lit from the upper left with
+/// fine joints, a darker marble border stone every few slabs. The floor lies flat and is seen at a slant, so every
+/// slab is wider than it is deep (about 26 by 15 pixels, as the ground's circles are ellipses), set in a plain grid. `edge` is the kerb round the pavement.
 pub fn plaza_pixel(x: i32, y: i32, edge: bool, seed: u32) -> Rgb {
     let p = pals();
-    const S: i32 = 24;
-    let (col, row) = (x.div_euclid(S), y.div_euclid(S));
-    let (u, v) = (x.rem_euclid(S), y.rem_euclid(S));
+    const SX: i32 = 26;
+    const SY: i32 = 15;
+    // a square-set pavement: the joints run in a plain grid (a running bond would read as a wall standing up)
+    let (col, row) = (x.div_euclid(SX), y.div_euclid(SY));
+    let (u, v) = (x.rem_euclid(SX), y.rem_euclid(SY));
     let id = hash(col, row, seed + 51);
-    if u == S - 1 || v == S - 1 {
-        return p.travertine[tone(0.14, x, y, 0.2)];
+    if u == SX - 1 || v == SY - 1 {
+        return p.travertine[tone(0.32, x, y, 0.2)];
     }
     let base = 0.54 + ((id % 100) as f32 / 100.0 - 0.5) * 0.12;
-    let (dx, dy) = ((u as f32 - S as f32 / 2.0) / (S as f32 / 2.0), (v as f32 - S as f32 / 2.0) / (S as f32 / 2.0));
+    let (dx, dy) = ((u as f32 - SX as f32 / 2.0) / (SX as f32 / 2.0), (v as f32 - SY as f32 / 2.0) / (SY as f32 / 2.0));
     let mut l = base - (dx * LIGHT.0.abs() + dy * LIGHT.1.abs()) * 0.1;
     if u == 0 || v == 0 {
         l += 0.08;
-    } else if u == S - 2 || v == S - 2 {
+    } else if u == SX - 2 || v == SY - 2 {
         l -= 0.07;
     }
     l += (vnoise(x as f32 * 0.3, y as f32 * 0.3, seed + 57) - 0.5) * 0.08;
@@ -232,17 +234,55 @@ pub fn plaza_pixel(x: i32, y: i32, edge: bool, seed: u32) -> Rgb {
         l -= 0.12;
     }
     if edge {
-        l -= 0.2;
+        l += 0.1;
     }
     let c = p.travertine[tone(l, x, y, 0.4)];
     // a few inlaid slabs of grey marble, and some that lean warm
-    if (col + row * 3).rem_euclid(7) == 0 && u > 2 && u < S - 4 && v > 2 && v < S - 4 {
+    if (col + row * 3).rem_euclid(7) == 0 && u > 2 && u < SX - 4 && v > 2 && v < SY - 4 {
         return mix(c, [150, 156, 168], 0.5);
     }
     match id % 5 {
         0 => mix(c, [214, 172, 150], 0.12),
         1 => mix(c, [176, 180, 184], 0.12),
         _ => c,
+    }
+}
+
+/// The thickness of a raised forum: the front (south) face of the stone platform in blocks, lit like every front wall,
+/// the shaded end of it on the east, and the contact shadow it throws on the grass. This is what makes the paving read
+/// as a floor standing on the ground and not a flat sticker laid on it. (x0, y0)-(x1, y1) is the paved top.
+pub fn plaza_front(cv: &mut Cv, x0: f32, y0: f32, x1: f32, y1: f32, seed: u32) {
+    let p = pals();
+    let (x0, x1, top, depth) = (x0 as i32, x1 as i32, y1 as i32 + 1, 9);
+    let _ = y0;
+    for y in top..top + depth {
+        let ry = y - top;
+        for x in x0..=x1 {
+            // courses of long blocks, each course shifted, with a shaded joint under each
+            let course = ry / 4;
+            let bx = (x + course * 11 + (seed % 7) as i32).rem_euclid(34);
+            let mut l = 0.5 - ry as f32 * 0.012 + (vnoise(x as f32 * 0.3, y as f32 * 0.5, seed + 71) - 0.5) * 0.08;
+            if ry % 4 == 3 || bx == 33 {
+                l -= 0.12;
+            }
+            if ry == 0 {
+                l += 0.12;
+            }
+            cv.set(x, y, p.travertine[tone(l, x, y, 0.35)]);
+        }
+        // the end of the platform, in shade, a little proud of the front
+        for k in 0..3 {
+            cv.set(x1 + 1 + k, y - k / 2, p.travertine[tone(0.2, x1 + k, y, 0.3)]);
+        }
+    }
+    // a soft contact shadow on the grass below the front face and past the end
+    for y in top + depth..top + depth + 5 {
+        let k = 1.0 - (y - top - depth) as f32 / 5.0;
+        for x in x0 + 2..=x1 + 5 {
+            if let Some(c) = cv.get(x, y) {
+                cv.set(x, y, shade(mix(c, [40, 48, 96], 0.16 * k), 1.0 - 0.3 * k));
+            }
+        }
     }
 }
 
@@ -665,66 +705,6 @@ pub fn skirts(cv: &mut Cv, props: &[Prop], seed: u32) {
                 if i % 3 != 2 {
                     cv.set(x + 1, y, shade(c, 0.86));
                 }
-            }
-        }
-    }
-}
-
-/// Cast shadows: the silhouette of each prop thrown onto the ground by light from the upper left, so a tall thing
-/// throws a long shadow to its right and a little toward the viewer, in the exact shape of the thing. Every opaque
-/// sprite pixel at height `h` above the foot lands `0.42 h` to the right and `0.22 h` below it.
-pub fn shadows(cv: &mut Cv, props: &[Prop], seed: u32) {
-    use crate::props::{Kind, sprite};
-    use std::collections::HashMap;
-    type Cast = (Vec<(i32, i32)>, i32);
-    let mut cache: HashMap<(Kind, u32), Cast> = HashMap::new();
-    for p in props {
-        let casts = matches!(
-            p.kind,
-            Kind::Villa
-                | Kind::RomeTemple
-                | Kind::Basilica
-                | Kind::Taberna
-                | Kind::Arena
-                | Kind::Bathhouse
-                | Kind::Pharos
-                | Kind::RomanTomb
-                | Kind::Arch
-                | Kind::Colonnade
-                | Kind::RomeFountain
-                | Kind::RomeStatue
-                | Kind::ForumColumn
-                | Kind::StonePine
-                | Kind::Cypress
-        );
-        if !casts {
-            continue;
-        }
-        let key = (p.kind, if matches!(p.kind, Kind::StonePine | Kind::Cypress) { p.v % 4 } else { p.v });
-        let (pts, w) = cache.entry(key).or_insert_with(|| {
-            let sp = sprite(p.kind, key.1);
-            let mut pts = Vec::new();
-            for y in 0..sp.cv.h {
-                for x in 0..sp.cv.w {
-                    let h = sp.oy - y;
-                    if h > 0 && sp.cv.opaque(x, y) {
-                        pts.push((x - sp.ox, h));
-                    }
-                }
-            }
-            (pts, sp.cv.w)
-        });
-        let _ = w;
-        let mut hit: std::collections::HashSet<(i32, i32)> = std::collections::HashSet::new();
-        for &(dx, h) in pts.iter() {
-            let (gx, gy) = (p.x as i32 + dx + (h as f32 * 0.42) as i32, p.y as i32 + (h as f32 * 0.22) as i32);
-            hit.insert((gx, gy));
-            hit.insert((gx, gy - 1));
-        }
-        for (x, y) in hit {
-            if let Some(c) = cv.get(x, y) {
-                let k = 0.56 + rnd(x, y, seed + 11) * 0.04;
-                cv.set(x, y, shade(mix(c, [40, 50, 86], 0.18), k + 0.16));
             }
         }
     }

@@ -224,7 +224,7 @@ fn art_reach(kind: Kind) -> Option<(f32, f32, f32)> {
         Kind::Arena => (180.0, 152.0, 6.0),
         Kind::Bathhouse => (114.0, 160.0, 8.0),
         Kind::ForumColumn => (16.0, 154.0, 4.0),
-        Kind::RomeStatue => (34.0, 112.0, 4.0),
+        Kind::RomeStatue => (52.0, 112.0, 4.0),
         _ => return None,
     })
 }

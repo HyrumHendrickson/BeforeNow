@@ -406,11 +406,15 @@ pub fn rome_temple(v: u32) -> Sprite {
             put(&mut cv, x, y, &pal, 0.7);
         }
     }
+    // and its right side: the same floor running back along the flank, under the columns
+    let (fx0, ft) = (px1 as f32 + 3.0, top_pod as f32 - 3.0);
+    cv.poly(&[(fx0, ft), (fx0 + 28.0, ft - 14.0), (fx0 + 28.0, ft - 26.0), (fx0 - 3.0, ft - 10.0)], pal[4]);
+    cv.poly(&[(fx0, ft), (fx0 + 28.0, ft - 14.0), (fx0 + 28.0, ft - 12.0), (fx0, ft + 2.0)], pal[3]);
     // the cella: a plain wall behind the porch, with the door in the middle
     let (cx0, cx1) = (70, 160);
     let cy1 = top_pod - 3;
-    let cy0 = cy1 - 66;
-    end_face(&mut cv, cx1 + 14, cy0 + 7, cy1, 22, &pal, 14, 7, seed + 4);
+    let cy0 = cy1 - 72;
+    end_face(&mut cv, cx1 + 14, cy0 + 7, cy1, 34, &pal, 14, 7, seed + 4);
     ashlar(&mut cv, cx0, cy0, cx1 + 14, cy1, &pal, 15, 7, seed + 2, 0.48);
     let dx = (cx0 + cx1 + 14) / 2 - 8;
     doorway(&mut cv, dx, cy1, 16, 34, &pal, false);
@@ -438,11 +442,11 @@ pub fn rome_temple(v: u32) -> Sprite {
         }
     }
     // the columns along the right flank, receding up the oblique and smaller in the light
-    for k in 1..=3 {
+    for k in 1..=4 {
         let fx = px1 - 6 + k * 8;
         let fy = top_pod - 3 - k * 4;
-        column(&mut cv, fx, fy, col_h - k * 2, 8, &pal, order, seed.wrapping_add((k as u32).wrapping_mul(9)));
-        for y in fy - col_h + k * 2..fy {
+        column(&mut cv, fx, fy, col_h, 8, &pal, order, seed.wrapping_add((k as u32).wrapping_mul(9)));
+        for y in fy - col_h..fy {
             cv.set(fx + 4, y, pal[0]);
         }
     }
@@ -452,7 +456,8 @@ pub fn rome_temple(v: u32) -> Sprite {
     // entablature, pediment, roof
     let e_top = top_pod - 3 - col_h - 20;
     entablature(&mut cv, xs[0] - 8, xs[cols - 1] + 16, e_top, &pal, true, seed);
-    pediment(&mut cv, xs[0] - 12, xs[cols - 1] + 20, e_top, 34, &pal, seed, &roof);
+    pediment_deep(&mut cv, xs[0] - 12, xs[cols - 1] + 20, e_top, 34, &pal, seed, &roof, 34);
+    flank_band(&mut cv, xs[cols - 1] + 16, e_top, 19, 38, &pal, seed);
     // the flights of steps rising to the porch, with a low wall each side
     stairs(&mut cv, (xs[cols / 2 - 1] + xs[cols / 2]) / 2 + 4, top_pod - 3, gy + 6, 56, 70, &pal, 6);
     for s in [-1i32, 1] {
@@ -709,6 +714,17 @@ pub fn roman_tomb(v: u32) -> Sprite {
             ashlar(&mut cv, bx0, gy - 32, bx1, gy, &pal, 14, 7, seed, 0.5);
             cv.rect(bx0 - 3, gy - 35, bx1 - bx0 + 6, 4, pal[4]);
             cv.rect(bx0 - 3, gy - 35, bx1 - bx0 + 6, 1, pal[5]);
+            // the top of the base, seen from above, behind the drum
+            let t = (gy - 35) as f32;
+            cv.poly(
+                &[
+                    (bx0 as f32 - 3.0, t),
+                    (bx1 as f32 + 3.0, t),
+                    (bx1 as f32 + 21.0, t - 9.0),
+                    (bx0 as f32 + 15.0, t - 9.0),
+                ],
+                pal[4],
+            );
             doorway(&mut cv, cx - 7, gy - 2, 14, 24, &pal, false);
             // the drum
             let (dx0, dx1) = (cx - 36, cx + 36);
@@ -766,14 +782,26 @@ pub fn roman_tomb(v: u32) -> Sprite {
             ashlar(&mut cv, bx0, top, bx1, gy, &pal, 14, 7, seed, 0.5);
             cv.rect(bx0 - 3, top - 3, bx1 - bx0 + 6, 4, pal[4]);
             cv.rect(bx0 - 3, top - 3, bx1 - bx0 + 6, 1, pal[5]);
-            // the cella wall and the door
+            // the top of the podium and the cella wall with its shaded end
+            let t = (top - 3) as f32;
+            cv.poly(
+                &[
+                    (bx0 as f32 - 3.0, t),
+                    (bx1 as f32 + 3.0, t),
+                    (bx1 as f32 + 21.0, t - 9.0),
+                    (bx0 as f32 + 15.0, t - 9.0),
+                ],
+                pal[4],
+            );
+            end_face(&mut cv, bx1 - 4, top - 45, top - 3, 12, &pal, 14, 7, seed + 2);
             ashlar(&mut cv, bx0 + 4, top - 52, bx1 - 4, top - 3, &pal, 14, 7, seed + 1, 0.5);
             doorway(&mut cv, cx - 7, top - 3, 14, 30, &pal, false);
             for s in [-1i32, 1] {
                 column(&mut cv, cx + s * 26, top - 3, 54, 8, &pal, 1, seed.wrapping_add_signed(s) + 3);
             }
             entablature(&mut cv, bx0 - 2, bx1 + 2, top - 3 - 54 - 20, &pal, false, seed);
-            pediment(&mut cv, bx0 - 6, bx1 + 6, top - 3 - 54 - 20, 22, &pal, seed, &roof);
+            pediment_deep(&mut cv, bx0 - 6, bx1 + 6, top - 3 - 54 - 20, 22, &pal, seed, &roof, 24);
+            flank_band(&mut cv, bx1 + 2, top - 3 - 54 - 20, 19, 22, &pal, seed);
             stairs(&mut cv, cx, top - 3, gy + 4, 28, 36, &pal, 4);
         }
     }

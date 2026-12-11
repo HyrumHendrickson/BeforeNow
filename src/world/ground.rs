@@ -459,19 +459,30 @@ pub(super) fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
         paint_mountains(&mut cv, sd);
     }
 
+    // a forum stands on a platform of stone blocks: give the paving its front face
+    if room.theme == Theme::Rome {
+        for (r, round) in &room.plazas {
+            if !*round {
+                rome::plaza_front(&mut cv, r.x0, r.y0, r.x1, r.y1, sd);
+            }
+        }
+    }
+
     // worn ground round the big props, then scattered ground detail
     if hollows::redone(room.theme) {
         match room.theme {
             Theme::Viking => rimelands::skirts(&mut cv, &room.props, sd),
             Theme::Rome => {
                 rome::skirts(&mut cv, &room.props, sd);
-                rome::shadows(&mut cv, &room.props, sd);
             }
             _ => hollows::skirts(&mut cv, &room.props, sd),
         }
     }
     decorate(room, &mut cv);
     paint_marks(room, &mut cv);
+    if hollows::redone(room.theme) {
+        crate::shadows::cast(&mut cv, &room.props, sd);
+    }
 
     // the sides of a pier or bridge cast a little shadow on the water
     // the forest and the like fall into shadow towards the border

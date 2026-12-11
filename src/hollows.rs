@@ -692,36 +692,61 @@ pub fn rampart(cv: &mut Cv, cx: f32, cy: f32, rx: f32, ry: f32, gap: f32, in_wat
         let e = (((fxx - cx).abs() - gap) / 40.0).clamp(0.0, 1.0);
         e * e * (3.0 - 2.0 * e)
     };
-    // ridge centred on t = -0.5, ditch centred on t = +4
+    // a broad rounded bank with a shallow ditch outside it
     let height = |t: f32| {
-        let ridge = (-(t + 1.5).powi(2) / 34.0).exp();
-        let ditch = (-(t - 8.0).powi(2) / 16.0).exp();
-        ridge * 1.0 - ditch * 0.7
+        let ridge = (-(t + 1.5).powi(2) / 48.0).exp();
+        let ditch = (-(t - 9.0).powi(2) / 26.0).exp();
+        ridge * 1.0 - ditch * 0.5
+    };
+    // the bank stands up out of the ground: its screen position rises by BANK px at full height, so the near
+    // (south) arc shows its whole outer face and the far (north) arc hides its back slope behind the crest
+    const BANK: f32 = 5.0;
+    let hgt = |fx: f32, fy: f32| height(t_of(fx, fy)) * taper(fx);
+    let ground_y = |fx: f32, fy: f32| {
+        let mut g = fy;
+        for _ in 0..6 {
+            g = 0.5 * g + 0.5 * (fy + BANK * hgt(fx, g));
+        }
+        g
     };
     for y in 0..AH {
         for x in 0..AW {
-            let (fx, fy) = (x as f32, y as f32);
+            let fx = x as f32;
             if taper(fx) <= 0.0 {
                 continue;
             }
-            let t = t_of(fx, fy);
-            if !(-15.0..=16.0).contains(&t) || in_water(x, y) {
+            let gy = ground_y(fx, y as f32);
+            let t = t_of(fx, gy);
+            if !(-18.0..=20.0).contains(&t) || in_water(x, y) {
                 continue;
             }
-            let h = |dx: f32, dy: f32| height(t_of(fx + dx, fy + dy)) * taper(fx + dx);
-            let (gx, gy) = ((h(1.0, 0.0) - h(-1.0, 0.0)) * 0.5, (h(0.0, 1.0) - h(0.0, -1.0)) * 0.5);
-            let (nx, ny) = (-gx * 5.5, -gy * 5.5);
+            let h = |dx: f32, dy: f32| hgt(fx + dx, gy + dy);
+            let (gx, gyy) = ((h(1.0, 0.0) - h(-1.0, 0.0)) * 0.5, (h(0.0, 1.0) - h(0.0, -1.0)) * 0.5);
+            let (nx, ny) = (-gx * BANK, -gyy * BANK);
             let nz = (1.0 - nx * nx - ny * ny).max(0.1).sqrt();
             let lit = facing(nx, ny, nz);
-            let hh = height(t) * taper(fx);
-            let mut l = 0.40 + lit * 0.42 + hh * 0.10;
-            l += (vnoise(fx * 0.9, fy * 0.2, 91) - 0.5) * 0.12;
+            let hh = hgt(fx, gy);
+            // the bank's shadow falls down-right on the ditch, as every cast shadow in the game does
+            let mut shade = 0.0;
+            for d in 1..=8 {
+                let d = d as f32;
+                if hgt(fx - 0.46 * d, gy - 0.20 * d) * BANK > hh * BANK + d * 0.9 {
+                    shade = 0.2;
+                    break;
+                }
+            }
+            let mut l = 0.45 + lit * 0.38 + hh * 0.10 - shade;
+            l += (vnoise(fx * 0.9, gy * 0.2, 91) - 0.5) * 0.12;
             // the crest is bare chalk where the turf has worn through
             let crest = (-(t + 1.5).powi(2) / 7.0).exp();
-            if crest * taper(fx) > 0.7 && vnoise(fx / 7.0, fy / 6.0, 17) > 0.56 && rnd(x / 2, y / 2, 18) < 0.8 {
+            if crest * taper(fx) > 0.7
+                && lit > 0.2
+                && vnoise(fx / 7.0, gy / 6.0, 17) > 0.56
+                && rnd(x / 2, y / 2, 18) < 0.8
+            {
                 cv.set(x, y, p.chalk[tone(l + 0.1, x, y, 0.5)]);
-            } else if hh < -0.2 {
-                cv.set(x, y, p.forest[tone(l - 0.08, x, y, 0.5)]);
+            } else if hh < -0.25 || shade > 0.0 {
+                cv.set(x, y, p.forest[tone(l + 0.05, x, y, 0.5)]);
             } else if hh.abs() > 0.04 {
                 cv.set(x, y, p.meadow[tone(l, x, y, 0.5)]);
             }

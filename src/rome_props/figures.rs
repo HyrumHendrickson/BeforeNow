@@ -198,41 +198,6 @@ pub(super) fn limb(cv: &mut Cv, x0: f32, y0: f32, x1: f32, y1: f32, r0: f32, r1:
     }
 }
 
-/// A length of hanging cloth between two heights, round like a column and creased by folds that fall from the shoulder.
-pub(super) fn robe(cv: &mut Cv, cx: f32, y0: i32, y1: i32, w0: f32, w1: f32, pal: &Pal, seed: u32) {
-    for y in y0..y1 {
-        let t = (y - y0) as f32 / (y1 - y0) as f32;
-        let hw = w0 + (w1 - w0) * t + (vnoise(y as f32 * 0.3, 1.0, seed) - 0.5) * 1.2;
-        for x in (cx - hw).floor() as i32..=(cx + hw).ceil() as i32 {
-            let u = ((x as f32 + 0.5 - cx) / hw).clamp(-1.0, 1.0);
-            let fold = ((x as f32 * 0.85 + y as f32 * 0.3 + seed as f32).sin() * 0.5 + 0.5).powi(2);
-            let l = 0.5 + facing(u, 0.0, (1.0 - u * u).sqrt()) * 0.38 - fold * 0.2 * (0.4 + t);
-            put(cv, x, y, pal, l);
-        }
-    }
-}
-
-/// A crease drawn only where the figure already has pixels: the edge of a toga, a fold of a cloak, a belt.
-pub(super) fn crease(cv: &mut Cv, x0: i32, y0: i32, x1: i32, y1: i32, c: Rgb) {
-    let n = (x1 - x0).abs().max((y1 - y0).abs()).max(1);
-    for i in 0..=n {
-        let (x, y) = (x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n);
-        if cv.opaque(x, y) {
-            cv.set(x, y, c);
-        }
-    }
-}
-
-/// The features of a portrait head centred at (cx, cy): brow, eyes, nose and a firm mouth.
-pub(super) fn face(cv: &mut Cv, cx: i32, cy: i32, pal: &Pal) {
-    cv.rect(cx - 3, cy - 2, 2, 1, pal[1]);
-    cv.rect(cx + 1, cy - 2, 2, 1, pal[1]);
-    cv.set(cx - 2, cy - 1, pal[0]);
-    cv.set(cx + 1, cy - 1, pal[0]);
-    cv.rect(cx, cy, 1, 2, pal[2]);
-    cv.rect(cx - 1, cy + 3, 3, 1, pal[1]);
-}
-
 /// The base every statue stands on: two steps and a die with a carved panel and a cornice. Returns the y of its top.
 pub(super) fn statue_plinth(cv: &mut Cv, cx: i32, pal: &Pal, seed: u32) -> i32 {
     for (hw, y, h) in [(28, 113, 5), (23, 108, 5)] {
@@ -258,85 +223,15 @@ pub(super) fn statue_plinth(cv: &mut Cv, cx: i32, pal: &Pal, seed: u32) -> i32 {
 /// drapery has folds.
 pub fn rome_statue(v: u32) -> Sprite {
     let m = v % 5;
-    let mut cv = Cv::new(84, 124);
+    let mut cv = Cv::new(120, 124);
     let pal = marble();
     let seed = v * 5 + 3;
-    let cx = 42;
+    let cx = 60;
     let top = statue_plinth(&mut cv, cx, &pal, seed);
     let c = cx as f32;
     match m {
-        0 => {
-            // sandalled feet, a long toga that falls from the left shoulder across the body, a bent arm with a scroll
-            for s in [-1.0f32, 1.0] {
-                ball(&mut cv, c + s * 4.5, top as f32 - 2.0, 3.6, 2.2, &pal, -0.05);
-            }
-            robe(&mut cv, c, 30, top - 2, 7.5, 11.5, &pal, seed);
-            // the shoulders, the sash of the toga laid across the chest and the arm that holds it
-            limb(&mut cv, c - 9.0, 31.0, c + 9.0, 31.0, 4.2, 4.2, &pal, 0.02);
-            limb(&mut cv, c - 8.0, 34.0, c + 8.0, 58.0, 2.4, 3.2, &pal, 0.12);
-            limb(&mut cv, c - 9.0, 33.0, c - 13.0, 46.0, 3.0, 2.4, &pal, 0.0);
-            limb(&mut cv, c - 13.0, 46.0, c - 6.0, 52.0, 2.4, 2.4, &pal, 0.05);
-            limb(&mut cv, c + 9.0, 33.0, c + 11.0, 52.0, 3.0, 2.6, &pal, -0.1);
-            ball(&mut cv, c + 11.0, 54.0, 2.6, 2.8, &pal, 0.0);
-            // the scroll in the raised hand
-            limb(&mut cv, c - 8.0, 49.0, c - 3.0, 55.0, 1.8, 1.8, &pal, 0.18);
-            limb(&mut cv, c, 24.0, c, 30.0, 2.8, 3.2, &pal, 0.0);
-            ball(&mut cv, c, 17.0, 5.0, 6.0, &pal, 0.04);
-            // hair in a cap of curls and a stern brow
-            let hair = ramp6([150, 140, 126]);
-            for k in 0..7 {
-                ball(&mut cv, c - 4.5 + k as f32 * 1.6, 12.5 + (k % 2) as f32 * 0.8, 1.9, 1.9, &hair, 0.0);
-            }
-            face(&mut cv, c as i32, 18, &pal);
-            // the curved edge of the toga across the chest and down to the hem, the tunic's border and the scroll case at
-            // his feet
-            for k in 0..22 {
-                let t = k as f32 / 21.0;
-                crease(
-                    &mut cv,
-                    (c - 9.0 + t * 18.0) as i32,
-                    (31.0 + (t * PI).sin() * 7.0 + t * 24.0) as i32,
-                    (c - 9.0 + t * 18.0) as i32 + 1,
-                    (32.0 + (t * PI).sin() * 7.0 + t * 24.0) as i32,
-                    pal[1],
-                );
-            }
-            for k in 0..5 {
-                crease(&mut cv, c as i32 - 9 + k * 4, top - 22, c as i32 - 10 + k * 4, top - 2, pal[1]);
-            }
-            crease(&mut cv, c as i32 - 12, top - 3, c as i32 + 12, top - 3, pal[1]);
-            limb(&mut cv, c + 14.0, top as f32 - 3.0, c + 14.0, top as f32 - 11.0, 2.6, 2.6, &pal, -0.05);
-            cv.rect(c as i32 + 12, top - 12, 5, 1, pal[5]);
-        }
-        1 => {
-            let b = bronze();
-            // the horse: barrel, chest, arched neck and head, legs with one foreleg raised, a swept tail
-            for (lx, ly) in [(-12.0, 66.0), (-6.0, 68.0)] {
-                limb(&mut cv, c + lx, ly, c + lx - 2.0, top as f32, 3.0, 2.0, &b, -0.12);
-            }
-            ball(&mut cv, c, 56.0, 17.0, 9.0, &b, 0.0);
-            ball(&mut cv, c + 12.0, 54.0, 9.0, 9.0, &b, 0.05);
-            ball(&mut cv, c - 12.0, 55.0, 8.0, 8.5, &b, -0.04);
-            for (lx, ly) in [(6.0, 63.0), (13.0, 62.0)] {
-                limb(&mut cv, c + lx, ly, c + lx, top as f32, 3.0, 2.0, &b, 0.02);
-            }
-            limb(&mut cv, c + 14.0, 60.0, c + 22.0, 62.0, 3.0, 2.2, &b, 0.1);
-            limb(&mut cv, c + 22.0, 62.0, c + 23.0, 70.0, 2.2, 1.8, &b, 0.1);
-            limb(&mut cv, c + 15.0, 48.0, c + 22.0, 34.0, 6.0, 4.0, &b, 0.08);
-            ball(&mut cv, c + 27.0, 32.0, 6.0, 3.8, &b, 0.1);
-            ball(&mut cv, c + 31.0, 34.0, 3.0, 2.6, &b, 0.0);
-            cv.rect(c as i32 + 22, 27, 2, 3, b[2]);
-            limb(&mut cv, c - 18.0, 52.0, c - 25.0, 62.0, 3.0, 1.2, &b, -0.1);
-            // the rider: body, cloak behind, bare head crowned with laurel, one arm stretched out in greeting
-            limb(&mut cv, c - 2.0, 46.0, c, 33.0, 5.0, 4.0, &b, 0.04);
-            ball(&mut cv, c - 6.0, 40.0, 4.0, 9.0, &b, -0.14);
-            limb(&mut cv, c + 1.0, 36.0, c + 13.0, 31.0, 2.6, 2.0, &b, 0.12);
-            ball(&mut cv, c + 15.0, 30.0, 2.0, 2.0, &b, 0.12);
-            limb(&mut cv, c - 1.0, 48.0, c + 6.0, 60.0, 3.2, 2.6, &b, 0.0);
-            ball(&mut cv, c + 1.0, 27.0, 4.2, 4.8, &b, 0.1);
-            // a plinth lip under the hooves
-            cv.rect(cx - 22, top - 1, 44, 2, pal[3]);
-        }
+        0 => statuary::marble_figure(&mut cv, cx, top, statuary::Dress::Toga, 0.0, &pal),
+        1 => statuary::marble_figure(&mut cv, cx, top, statuary::Dress::Himation, 0.25, &pal),
         2 => {
             let b = bronze();
             // the she-wolf: lean body with ribs, long legs, head turned back toward the twins
@@ -369,91 +264,8 @@ pub fn rome_statue(v: u32) -> Sprite {
                 ball(&mut cv, c + tx - 1.0, top as f32 - 9.0, 2.4, 2.4, &pal, 0.08);
             }
         }
-        4 => {
-            // a cuirassed emperor in the pose of the Prima Porta Augustus: bare feet, a breastplate with relief, a skirt of
-            // leather straps, a cloak over the left arm and the right arm raised in address
-            for s in [-1.0f32, 1.0] {
-                limb(
-                    &mut cv,
-                    c + s * 4.0,
-                    top as f32 - 24.0,
-                    c + s * 4.5,
-                    top as f32 - 2.0,
-                    3.2,
-                    2.4,
-                    &pal,
-                    if s < 0.0 { 0.0 } else { -0.08 },
-                );
-                ball(&mut cv, c + s * 5.0, top as f32 - 1.5, 3.2, 1.8, &pal, 0.0);
-            }
-            ball(&mut cv, c + 11.0, top as f32 - 6.0, 3.0, 4.0, &pal, -0.05);
-            let leather = ramp6([196, 168, 130]);
-            for k in 0..9 {
-                limb(
-                    &mut cv,
-                    c - 9.0 + k as f32 * 2.3,
-                    top as f32 - 38.0,
-                    c - 10.0 + k as f32 * 2.5,
-                    top as f32 - 27.0,
-                    1.5,
-                    1.4,
-                    &leather,
-                    if k % 2 == 0 { 0.08 } else { -0.06 },
-                );
-            }
-            limb(&mut cv, c, 40.0, c, top as f32 - 36.0, 7.5, 6.5, &pal, 0.0);
-            limb(&mut cv, c - 9.0, 29.0, c + 9.0, 29.0, 4.4, 4.4, &pal, 0.04);
-            ball(&mut cv, c, 40.0, 8.0, 9.0, &pal, 0.08);
-            crease(&mut cv, c as i32 - 7, 36, c as i32 + 7, 36, pal[1]);
-            for k in 0..3 {
-                crease(&mut cv, c as i32 - 5 + k * 5, 40, c as i32 - 5 + k * 5, 48, pal[1]);
-            }
-            ball(&mut cv, c, 45.0, 2.2, 2.2, &pal, 0.18);
-            limb(&mut cv, c + 9.0, 31.0, c + 15.0, 20.0, 3.0, 2.4, &pal, 0.1);
-            ball(&mut cv, c + 16.0, 17.0, 2.6, 2.8, &pal, 0.1);
-            limb(&mut cv, c - 9.0, 31.0, c - 12.0, 44.0, 3.0, 2.6, &pal, -0.1);
-            robe(&mut cv, c - 12.0, 40, top - 8, 3.6, 4.4, &pal, seed + 2);
-            limb(&mut cv, c, 24.0, c, 29.0, 2.8, 3.2, &pal, 0.0);
-            ball(&mut cv, c, 17.0, 5.0, 6.0, &pal, 0.04);
-            let hair = ramp6([150, 140, 126]);
-            for k in 0..7 {
-                ball(&mut cv, c - 4.5 + k as f32 * 1.6, 12.5 + (k % 2) as f32 * 0.8, 1.9, 1.9, &hair, 0.0);
-            }
-            face(&mut cv, c as i32, 18, &pal);
-        }
-        _ => {
-            // Victory: two broad wings behind, a long chiton blown against the legs, the wreath held high
-            for s in [-1.0f32, 1.0] {
-                for k in 0..5 {
-                    let kf = k as f32;
-                    limb(
-                        &mut cv,
-                        c + s * 4.0,
-                        36.0 - kf * 1.5,
-                        c + s * (22.0 - kf * 1.5),
-                        14.0 + kf * 5.5,
-                        2.6,
-                        1.6,
-                        &pal,
-                        if s < 0.0 { -0.1 } else { -0.2 } + kf * 0.02,
-                    );
-                }
-            }
-            let gold = ramp6([200, 168, 100]);
-            ball(&mut cv, c, top as f32 - 6.0, 9.0, 8.0, &gold, 0.0);
-            robe(&mut cv, c, 28, top - 12, 5.5, 8.5, &pal, seed);
-            limb(&mut cv, c - 4.0, 32.0, c + 4.0, 32.0, 3.4, 3.4, &pal, 0.04);
-            limb(&mut cv, c + 4.0, 32.0, c + 10.0, 18.0, 2.4, 2.0, &pal, 0.1);
-            limb(&mut cv, c - 4.0, 32.0, c - 8.0, 42.0, 2.4, 2.0, &pal, -0.1);
-            limb(&mut cv, c, 26.0, c, 29.0, 2.2, 2.6, &pal, 0.0);
-            ball(&mut cv, c, 21.0, 4.2, 4.8, &pal, 0.05);
-            // the wreath: a ring of laurel leaves
-            for k in 0..14 {
-                let a = k as f32 / 14.0 * TAU;
-                let leaf = ramp6([88, 150, 76]);
-                ball(&mut cv, c + 12.0 + a.cos() * 5.0, 12.0 + a.sin() * 5.0, 1.6, 1.6, &leaf, 0.0);
-            }
-        }
+        4 => statuary::marble_figure(&mut cv, cx, top, statuary::Dress::Cuirass, -0.2, &pal),
+        _ => statuary::marble_figure(&mut cv, cx, top, statuary::Dress::Victory, 0.0, &pal),
     }
     finish(cv, cx, 118)
 }
@@ -634,6 +446,31 @@ pub fn rome_fountain(v: u32) -> Sprite {
             for x in wx0..wx1 {
                 put(&mut cv, x, wb - 1, &red, 0.3);
             }
+            // the top of the wall behind the gable, and the tiled flank of the gable roof running back with the wall
+            let (t, apex) = (wt as f32 - 5.0, wt as f32 - 22.0);
+            cv.poly(
+                &[
+                    (wx0 as f32 - 3.0, t),
+                    (wx1 as f32 + 3.0, t),
+                    (wx1 as f32 + 17.0, t - 7.0),
+                    (wx0 as f32 + 11.0, t - 7.0),
+                ],
+                pal[4],
+            );
+            let roof = ramp6([190, 96, 62]);
+            tiles(
+                &mut cv,
+                &[
+                    (cx as f32, apex),
+                    (wx1 as f32 + 3.0, t),
+                    (wx1 as f32 + 17.0, t - 7.0),
+                    (cx as f32 + 14.0, apex - 7.0),
+                ],
+                &roof,
+                seed + 5,
+                0.30,
+                4,
+            );
             cv.rect(wx0 - 3, wt - 5, wx1 - wx0 + 6, 5, pal[4]);
             cv.rect(wx0 - 3, wt - 5, wx1 - wx0 + 6, 1, pal[5]);
             cv.poly(

@@ -6,6 +6,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `STYLE.md`: the rules every cluster follows (one light and one shadow system, the oblique perspective, doors, water, colour, animals, density), linked from `AGENTS.md`.
+- `shadows.rs`: one cast-shadow pass for every redone cluster. The Green Hollows and the Rimelands now cast shadows like the Marble Dominion, to the right and towards the viewer, across roads and paving.
+- Marble statues in the Marble Dominion (`rome_props/statuary.rs`): a togate senator, an orator, a cuirassed emperor and a winged Victory, each built from solid parts like the heroes but as figures of their own.
 - Buildings can be entered: press the use key (E) at the front of a hall, hut, forge, boat shed or other house and a small decorated room opens; press E at the door mat to come out. The rooms are decoration only for now (`interior.rs`).
 - The Rimelands (rooms 4-7) are redone from scratch, in the same way as the Green Hollows (`rimelands.rs`, `rimelands_props.rs`), after Viking-age Scandinavia:
   - Ground of turf, heather moor, glacier-smoothed granite, spruce litter and bog moss; trodden roads with wheel ruts holding rain; flagstone court; a cold green fjord with kelp, wind crests and surf (12 cross-faded frames); a shingle beach with wrack and driftwood; tarred piers on iron-ringed piles with mooring posts.
@@ -29,6 +32,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   pictures. The four Green Hollows rooms must pass it.
 
 ### Changed
+- Hillfort ramparts are raised banks: they stand up out of the ground, show a lit top and a shaded outer face, and cast their shadow into the ditch like every other object.
+- The forum paving of the Marble Dominion is a floor: slabs foreshortened to the game's slant and set in a plain grid, on a raised platform of blocks with a front face and a contact shadow.
+- Rome's buildings are solid: the podium temple has a flank entablature, a roof as long as the building and a floor under its side columns; the tombs have the top of their base showing; the shrine tomb has a cella end and roof flank; the nymphaeum has a roof flank and a wall top; the triumphal arch's passage is a real tunnel (left wall, vault, paved floor and the far end open); the amphitheatre is bent into an oval so its base, tiers and rim curve together.
+- The northern lights are now smooth gradient ribbons (three curtains). The horizon is two rolling ranges of hills with a spruce fringe, and a cold haze fades the meadow into them over about sixty pixels, so there is no hard line between sky and room.
+- The old soft ellipse under props is no longer drawn in the redone clusters, since their shadows are baked.
 - The northern lights sit behind everything: the hero, trees, smoke and buildings stand in front of the sky, the mountains at the top block the way like the trees at every edge, and no bush or house reaches into it.
 - The northern lights now belong to the Mead Hall alone and hang at the top of the room like a horizon: a night sky with stars, a far ridge, and two soft curtains rising behind it. The north edge of that room is open sky, not a wall of trees (a room with a north road gets a pass through the ridge).
 - Runestones: the Uppland slab is now runes above a big painted cross, the Gotland stone is broader with a sun whorl over a ship, and the dark serpent beside a red cross and the obelisk are kept.

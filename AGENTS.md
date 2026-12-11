@@ -1,6 +1,7 @@
 # AGENTS.md
 
-Guidance for AI agents (and humans) working on Before Now. Read this and `TODO.md`, then start.
+Guidance for AI agents (and humans) working on Before Now. Read this, `STYLE.md` (the rules every cluster must follow:
+light and shadows, perspective, doors, water, colour, animals) and `TODO.md`, then start.
 
 ## Work efficiently
 

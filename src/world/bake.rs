@@ -249,7 +249,7 @@ impl WorldGfx {
                 continue;
             }
             // a soft contact shadow, thrown a little to the right and down from the upper-left light
-            if let Some(rx) = shadow_radius(p.kind, tex.width()) {
+            if let Some(rx) = shadow_radius(p.kind, tex.width()).filter(|_| !hollows::redone(room.theme)) {
                 let (bx, by) = (p.x * 2.0 + rx * 0.5, p.y * 2.0 - 2.0);
                 for (k, a) in [(1.0, 0.07), (0.82, 0.07), (0.6, 0.08)] {
                     draw_ellipse(bx, by, rx * k, (rx * 0.26).min(24.0) * k, 0.0, Color::new(0.02, 0.05, 0.1, a));

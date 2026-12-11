@@ -31,6 +31,7 @@ mod rome;
 mod rome_props;
 mod rooms;
 mod save;
+mod shadows;
 mod voyage;
 mod world;
 mod worldmap;

@@ -278,11 +278,26 @@ pub(super) fn entablature(cv: &mut Cv, x0: i32, x1: i32, y: i32, pal: &Pal, carv
 /// A pediment over `x0..x1` standing on a line at `y_base`, `h` pixels tall: a darker tympanum with a few carved figures,
 /// a raking cornice and, on the right, the flank of the roof seen at an angle.
 pub(super) fn pediment(cv: &mut Cv, x0: i32, x1: i32, y_base: i32, h: i32, pal: &Pal, seed: u32, roof: &Pal) {
+    pediment_deep(cv, x0, x1, y_base, h, pal, seed, roof, 22);
+}
+
+/// A pediment whose roof runs back `depth` pixels (the building's length), receding up and to the right.
+pub(super) fn pediment_deep(
+    cv: &mut Cv,
+    x0: i32,
+    x1: i32,
+    y_base: i32,
+    h: i32,
+    pal: &Pal,
+    seed: u32,
+    roof: &Pal,
+    depth: i32,
+) {
     let mid = (x0 + x1) as f32 / 2.0;
     let apex = (mid, (y_base - h) as f32);
     let tri = [(x0 as f32, y_base as f32), apex, (x1 as f32, y_base as f32)];
     // the roof flank behind and to the right
-    let depth = 22.0;
+    let depth = depth as f32;
     tiles(
         cv,
         &[
@@ -488,6 +503,28 @@ pub(super) fn inscription(cv: &mut Cv, x0: i32, y0: i32, x1: i32, y1: i32, pal: 
                 }
             }
             x += w + 2 + (rnd(x, y + 1, seed) * 2.0) as i32;
+        }
+    }
+}
+
+/// The entablature seen along the flank of a building: a band `h` pixels tall that starts at (`x1`, `y_top`) and recedes
+/// `depth` pixels up and to the right, in shade, with the dentils of the cornice, a plain frieze and the architrave. It
+/// closes the gap between the roof's lower edge and the columns under it.
+pub(super) fn flank_band(cv: &mut Cv, x1: i32, y_top: i32, h: i32, depth: i32, pal: &Pal, seed: u32) {
+    for px in 0..depth {
+        let x = x1 + px;
+        let top = y_top - px / 2;
+        for r in 0..h {
+            let y = top + r;
+            let mut l = 0.30 + (vnoise(x as f32 * 0.5, y as f32 * 0.4, seed + 13) - 0.5) * 0.08;
+            if r < 3 {
+                l += 0.1;
+            } else if (4..6).contains(&r) && px % 3 != 0 {
+                l -= 0.06;
+            } else if r >= h - 5 {
+                l += 0.05 * ((r - (h - 5)) % 2) as f32;
+            }
+            put(cv, x, y, pal, l);
         }
     }
 }

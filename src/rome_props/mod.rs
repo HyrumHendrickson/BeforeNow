@@ -17,6 +17,7 @@ mod buildings;
 pub use buildings::*;
 mod monuments;
 pub use monuments::*;
+mod statuary;
 
 use crate::canvas::{Cv, Rgb, mix, rnd, shade, vnoise};
 use crate::paint::{facing, lump, put, ramp6, specks, tone};
