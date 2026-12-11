@@ -26,7 +26,6 @@ patch, then stop for the user's review. Then the other clusters in id order.
 - **No people.** No NPCs anywhere yet (coming later): only animals. The hero is the only person.
 - **Not crowded.** One strong feature per area, a few supporting pieces, thin scatter. If he says "crowded", cut a third.
 - **Calm ground.** No blotchy patches, no high-contrast stains; plain turf with soft variation.
-- **Believable trees**, readable painted symbols, no coloured orbs or bead dots, no odd banners or cloth hung at random.
 - **Rich, specific detail** where it matters: a Roman fountain is ornate, an aqueduct has depth and a channel on top.
 - **Smooth, subtle effects**; fires inside buildings animate; colours vibrant but not neon.
 - Every building with a door is enterable, with its own interior. Doors are never blocked. Animals sort with trees.
@@ -40,8 +39,7 @@ there is water, life and ambient effects placed from the new art, one tune, and 
 
 ## Open items
 
-- [ ] Ask the user once what "ready to be scaled" means (more rooms, speed or code structure) before any big refactor.
 - [ ] Give interiors a purpose (people, items, quests) once NPCs exist.
 - [ ] Jumping: only `Rock`, `SnowRock`, `Bush`, `Barrel` and `Amphora` can be jumped (`props::low_height`).
 - [ ] Convert the remaining ambient animals (kangaroos, koi, llamas) to `creatures.rs` as their clusters are redone.
-- [ ] Green Hollows: herd cohesion, a time-of-day tune, a check of the hillfort gate gap.
+
