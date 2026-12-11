@@ -5,6 +5,7 @@
 //! otherwise. `pos` of the hero in the game is in render pixels; `Room::resolve` converts.
 
 use crate::canvas::*;
+use crate::hollows;
 use crate::props::{self, Kind};
 use macroquad::prelude::*;
 use std::collections::HashMap;
@@ -196,6 +197,8 @@ pub struct Room {
     pub marks: Vec<Mark>,
     /// Moving things placed by hand (see `ambient`).
     pub ambient: Vec<crate::ambient::Ambient>,
+    /// Animals that wander about the room (see `creatures`).
+    pub critters: Vec<crate::creatures::Spawn>,
 }
 
 impl Water {
@@ -374,6 +377,9 @@ fn terrain(theme: Theme, x: i32, y: i32, seed: u32) -> Rgb {
 /// The ground colour at a pixel, given the room's base noise `n` there (it varies slowly, so it can be shared by
 /// neighbouring pixels).
 fn terrain_with(theme: Theme, x: i32, y: i32, seed: u32, n: f32) -> Rgb {
+    if hollows::redone(theme) {
+        return hollows::terrain(theme, x, y, seed, n);
+    }
     let (fx, fy) = (x as f32, y as f32);
     match theme {
         Theme::Forest => {
@@ -579,6 +585,7 @@ fn paint_base(room: &Room) -> Cv {
             | Theme::Viking
             | Theme::Pacific
     );
+    let grassy = grassy && !hollows::redone(room.theme);
     // the slow base noise is shared by each 2x2 block of pixels
     let mut row = vec![0.0f32; AW as usize / 2 + 1];
     for y in 0..AH {
@@ -629,6 +636,10 @@ fn paint_base(room: &Room) -> Cv {
                         || (y as f32 - r.y0) < 2.0
                         || (r.y1 - y as f32) < 2.0
                 };
+                if hollows::redone(room.theme) {
+                    cv.set(x, y, hollows::plaza_pixel(x, y, edge, sd));
+                    continue;
+                }
                 if room.theme == Theme::Japan {
                     // raked gravel: soft ripples that swirl a little, inside a dark stone kerb
                     let wave = ((y as f32) * 0.8 + ((x as f32) / 11.0).sin() * 1.6).sin();
@@ -670,9 +681,11 @@ fn paint_base(room: &Room) -> Cv {
 
     // paths: first the distance to the nearest part of the path, found segment by segment so that each
     // pixel is only compared with the pieces near it
-    for path in &room.paths {
+    // each path's distance field; in the redone rooms the fields are merged with a smooth minimum so that roads
+    // fuse into one surface at a junction instead of being painted one over the other
+    let reach = room.path_w / 2.0 + 4.0;
+    let field_of = |path: &Vec<(f32, f32)>| {
         let pts = smooth_path(path);
-        let reach = room.path_w / 2.0 + 4.0;
         let mut dist = vec![f32::MAX; (AW * AH) as usize];
         for w in pts.windows(2) {
             let (x0, x1) = (w[0].0.min(w[1].0) - reach, w[0].0.max(w[1].0) + reach);
@@ -687,6 +700,28 @@ fn paint_base(room: &Room) -> Cv {
                 }
             }
         }
+        dist
+    };
+    let mut fields: Vec<Vec<f32>> = Vec::new();
+    for path in &room.paths {
+        let f = field_of(path);
+        match fields.last_mut() {
+            Some(all) if hollows::redone(room.theme) => {
+                for (a, b) in all.iter_mut().zip(f) {
+                    *a = if *a == f32::MAX {
+                        b
+                    } else if b == f32::MAX {
+                        *a
+                    } else {
+                        let h = (12.0 - (*a - b).abs()).max(0.0) / 12.0;
+                        a.min(b) - h * h * 3.0
+                    };
+                }
+            }
+            _ => fields.push(f),
+        }
+    }
+    for dist in &fields {
         for y in 0..AH {
             for x in 0..AW {
                 let d = dist[(y * AW + x) as usize];
@@ -696,6 +731,20 @@ fn paint_base(room: &Room) -> Cv {
                 let wob = (vnoise(x as f32 / 10.0, y as f32 / 10.0, sd + 21) - 0.5) * 7.0;
                 let half = room.path_w / 2.0 + wob;
                 if d < half {
+                    if hollows::redone(room.theme) {
+                        let at = |xx: i32, yy: i32| {
+                            let v = dist[(yy.clamp(0, AH - 1) * AW + xx.clamp(0, AW - 1)) as usize];
+                            if v == f32::MAX { d + 1.5 } else { v }
+                        };
+                        let (gx, gy) = (at(x + 1, y) - at(x - 1, y), at(x, y + 1) - at(x, y - 1));
+                        let len = (gx * gx + gy * gy).sqrt().max(0.001);
+                        cv.set(
+                            x,
+                            y,
+                            hollows::path_pixel(room.theme, d / half.max(1.0), (gx / len, gy / len), x, y, sd),
+                        );
+                        continue;
+                    }
                     let edge = d > half - 2.0;
                     let n = rnd(x, y, sd + 4);
                     let c = if edge {
@@ -729,6 +778,10 @@ fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
                 let d = w.depth(x as f32, y as f32, sd);
                 let (fx, fy) = (x as f32, y as f32);
                 if d > 0.0 {
+                    if hollows::redone(room.theme) {
+                        cv.set(x, y, hollows::water(d, x, y, phase, frames_for(room) as u32, sd));
+                        continue;
+                    }
                     let deep = (d / if matches!(room.theme, Theme::Outback | Theme::Cay | Theme::Pacific) {
                         130.0
                     } else {
@@ -755,7 +808,7 @@ fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
                     );
                     c = mix(c, shade(c, 0.85), vnoise(fx / 18.0, fy / 12.0, sd + 31));
                     // wave streaks that shift with the phase
-                    let ph = phase as f32 * std::f32::consts::TAU / WATER_FRAMES as f32;
+                    let ph = phase as f32 * std::f32::consts::TAU / frames_for(room) as f32;
                     let wv = ((fx * 0.35 + fy * 0.12 + ph).sin() + (fy * 0.5 - fx * 0.11 - ph).sin()) * 0.5;
                     if wv > 0.93 {
                         c = mix(c, [226, 244, 255], 0.6);
@@ -771,6 +824,11 @@ fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
                     }
                     cv.set(x, y, c);
                 } else if d > -7.0 {
+                    if hollows::redone(room.theme) {
+                        let under = cv.get(x, y).unwrap_or([60, 120, 60]);
+                        cv.set(x, y, hollows::beach(d, x, y, sd, under));
+                        continue;
+                    }
                     // a wet beach or rim of stones around the water
                     let sand: [Rgb; 3] = match room.theme {
                         Theme::Viking => [[150, 140, 122], [170, 158, 136], [188, 176, 150]],
@@ -794,7 +852,12 @@ fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
     }
 
     // decks and bridges
+    let wet = |x: i32, y: i32| room.in_water(x as f32, y as f32);
     for d in &room.decks {
+        if hollows::redone(room.theme) {
+            hollows::deck(&mut cv, (d.x0, d.y0, d.x1, d.y1), sd, &wet);
+            continue;
+        }
         let vertical = d.y1 - d.y0 > d.x1 - d.x0;
         let wood = if room.theme == Theme::Japan { ramp([176, 50, 40]) } else { ramp([138, 98, 62]) };
         for y in d.y0 as i32..d.y1 as i32 {
@@ -824,7 +887,10 @@ fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
         paint_mountains(&mut cv, sd);
     }
 
-    // scattered ground detail
+    // worn ground round the big props, then scattered ground detail
+    if hollows::redone(room.theme) {
+        hollows::skirts(&mut cv, &room.props, sd);
+    }
     decorate(room, &mut cv);
     paint_marks(room, &mut cv);
 
@@ -917,32 +983,7 @@ fn paint_marks(room: &Room, cv: &mut Cv) {
     for m in &room.marks {
         match *m {
             Mark::Rampart { cx, cy, rx, ry, gap } => {
-                let k = rx.min(ry);
-                for y in 0..AH {
-                    for x in 0..AW {
-                        let (fx, fy) = (x as f32, y as f32);
-                        if (fx - cx).abs() < gap {
-                            continue;
-                        }
-                        let d = (((fx - cx) / rx).powi(2) + ((fy - cy) / ry).powi(2)).sqrt();
-                        let t = (d - 1.0) * k;
-                        if t.abs() > 7.0 || !cv_is_ground_light(room, x, y) {
-                            continue;
-                        }
-                        // a lit bank on the upper-left of the ring and a shaded ditch outside it
-                        let lit = (fx - cx) / rx + (fy - cy) / ry < 0.0;
-                        let c = if t < -3.0 {
-                            [112, 160, 76]
-                        } else if t < 2.0 {
-                            if lit { [176, 206, 120] } else { [132, 176, 88] }
-                        } else if t < 4.5 {
-                            [58, 98, 54]
-                        } else {
-                            [82, 130, 62]
-                        };
-                        cv.set(x, y, c);
-                    }
-                }
+                hollows::rampart(cv, cx, cy, rx, ry, gap, &|x, y| !cv_is_ground_light(room, x, y));
             }
             Mark::Sand { cx, cy, rx, ry } => {
                 for y in 0..AH {
@@ -1115,24 +1156,7 @@ fn paint_marks(room: &Room, cv: &mut Cv) {
                     }
                 }
             }
-            Mark::ChalkHorse { x, y, s } => {
-                let chalk: Rgb = [244, 244, 232];
-                let p = |dx: f32, dy: f32| (x + dx * s, y + dy * s);
-                let mut seg = |a: (f32, f32), b: (f32, f32), w: f32| {
-                    let (a, b) = (p(a.0, a.1), p(b.0, b.1));
-                    cv.thick(a.0, a.1, b.0, b.1, w * s, w * s, chalk);
-                };
-                seg((-34.0, 0.0), (30.0, -8.0), 5.0); // body
-                seg((30.0, -8.0), (46.0, -26.0), 4.0); // neck
-                seg((46.0, -26.0), (66.0, -30.0), 3.0); // head
-                seg((66.0, -30.0), (74.0, -24.0), 2.0); // beak
-                seg((-34.0, 0.0), (-50.0, 20.0), 3.0); // hind legs
-                seg((-26.0, 1.0), (-28.0, 24.0), 3.0);
-                seg((22.0, -6.0), (36.0, 16.0), 3.0); // fore legs
-                seg((28.0, -7.0), (46.0, 8.0), 3.0);
-                seg((-34.0, 0.0), (-58.0, -10.0), 2.0); // tail
-                seg((-58.0, -10.0), (-66.0, -2.0), 2.0);
-            }
+            Mark::ChalkHorse { x, y, s } => hollows::chalk_horse(cv, x, y, s),
         }
     }
 }
@@ -1149,6 +1173,10 @@ fn decorate(room: &Room, cv: &mut Cv) {
             && !(room.marks.iter().any(|m| matches!(m, Mark::Mountains)) && y < 100)
             && cv_is_ground(room, x, y)
     };
+    if hollows::redone(room.theme) {
+        hollows::decorate(room.theme, sd, cv, &|x, y| ok(room, x, y));
+        return;
+    }
     let n = |k: u32| (hash(k as i32, 7, sd) % 10_000) as f32 / 10_000.0;
     let count = |c: u32| c;
     if matches!(room.theme, Theme::Downs | Theme::Rome | Theme::Greece | Theme::Lotus | Theme::Viking) {
@@ -1552,6 +1580,17 @@ impl Baker {
 /// Frames in the water's wave loop.
 const WATER_FRAMES: u32 = 4;
 
+/// How many frames a room's water animation has: the redone rooms use more, cross-faded when drawn.
+pub fn frames_for(room: &Room) -> usize {
+    if room.water.is_empty() {
+        1
+    } else if hollows::redone(room.theme) {
+        12
+    } else {
+        WATER_FRAMES as usize
+    }
+}
+
 /// The world's pictures. While `Baker` is still working some are missing; anything missing is simply not drawn.
 pub struct WorldGfx {
     ground: Vec<Vec<Option<Texture2D>>>,
@@ -1582,7 +1621,7 @@ impl WorldGfx {
                 }
             }
         }
-        let frames_of = |r: &Room| if r.water.is_empty() { 1 } else { WATER_FRAMES as usize };
+        let frames_of = frames_for;
         let total = rooms.iter().map(|r| frames_of(r) + 1).sum::<usize>() + keys.len();
         let (tx, rx) = mpsc::channel();
         let next = Arc::new(AtomicUsize::new(0));
@@ -1657,14 +1696,20 @@ impl WorldGfx {
 
     pub fn draw_ground(&self, room: usize, t: f32) {
         let frames = &self.ground[room];
-        let Some(tex) = &frames[((t * 3.2) as usize) % frames.len()] else { return };
-        draw_texture_ex(
-            tex,
-            0.0,
-            0.0,
-            WHITE,
-            DrawTextureParams { dest_size: Some(vec2(AW as f32 * 2.0, AH as f32 * 2.0)), ..Default::default() },
-        );
+        let n = frames.len();
+        let params =
+            || DrawTextureParams { dest_size: Some(vec2(AW as f32 * 2.0, AH as f32 * 2.0)), ..Default::default() };
+        // the longer animations flow: this frame, with the next one faded in over it
+        let speed = if n > 4 { 3.0 } else { 3.2 };
+        let f = t * speed;
+        let i = (f as usize) % n;
+        let Some(tex) = &frames[i] else { return };
+        draw_texture_ex(tex, 0.0, 0.0, WHITE, params());
+        if n > 4 {
+            if let Some(next) = &frames[(i + 1) % n] {
+                draw_texture_ex(next, 0.0, 0.0, Color::new(1.0, 1.0, 1.0, f.fract()), params());
+            }
+        }
     }
 
     /// A room's picture at menu size (x, y, w, h in menu units), for the world map.

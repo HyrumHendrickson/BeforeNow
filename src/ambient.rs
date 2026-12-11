@@ -1,4 +1,4 @@
-//! Small things that move: smoke, fire, wind, falling leaves, gulls and wandering sheep.
+//! Small things that move: smoke, fire, wind, falling leaves, gulls and the like (wandering animals live in `creatures`).
 //!
 //! Everything here is a pure function of the time, so there is no state to save or update. It is drawn on
 //! the art pixel grid (one art pixel is 2x2 render pixels) over the finished scene.
@@ -11,8 +11,6 @@ use macroquad::prelude::*;
 /// A one-off creature or effect placed by a room's builder.
 #[derive(Clone, Debug)]
 pub enum Ambient {
-    /// A sheep that grazes and wanders about (x, y) within `range` art pixels.
-    Sheep { x: f32, y: f32, range: f32 },
     /// Koi circling in a pond centred on (cx, cy).
     Koi { cx: f32, cy: f32, rx: f32, ry: f32, n: usize },
     /// Low drifting mist over the whole room.
@@ -73,7 +71,6 @@ pub fn draw(room: &Room, t: f32) {
     }
     for a in &room.ambient {
         match *a {
-            Ambient::Sheep { x, y, range } => sheep(x, y, range, t, (x + y) as i32),
             Ambient::Koi { cx, cy, rx, ry, n } => koi(cx, cy, rx, ry, n, t),
             Ambient::Mist => mist(t, room.seed),
             Ambient::Steam { x, y } => smoke(x, y, t, 7, [240, 246, 250], 0.85, (x + y) as i32),
@@ -228,30 +225,6 @@ fn gulls(w: &Water, t: f32, seed: u32) {
         dot(x + 5.0, y - 2.0 + up * 4.0, 1.0, 1.0, d);
         // its shadow on the water
         dot(x - 1.0, y + 14.0, 3.0, 1.0, rgba(10, 30, 60, 0.25));
-    }
-}
-
-/// A sheep that ambles about its spot, stopping now and then to graze.
-fn sheep(x: f32, y: f32, range: f32, t: f32, seed: i32) {
-    let slow = t * 0.11 + rnd(seed, 1, 9) * 10.0;
-    let (ax, ay) = ((slow).sin() * range, (slow * 1.3 + 1.0).cos() * range * 0.45);
-    let next = ((slow + 0.04).sin() * range, ((slow + 0.04) * 1.3 + 1.0).cos() * range * 0.45);
-    let dir = if next.0 >= ax { 1.0 } else { -1.0 };
-    // graze (head down) for half of every ten-second spell
-    let grazing = (t * 0.1 + rnd(seed, 2, 9)).fract() < 0.5;
-    let (px, py) = (x + ax, y + ay);
-    let wool = rgba(246, 242, 230, 1.0);
-    let shade = rgba(196, 190, 176, 1.0);
-    let dark = rgba(52, 44, 40, 1.0);
-    // a round fleecy body, a dark face and four thin legs
-    dot(px - 6.0, py - 9.0, 12.0, 7.0, wool);
-    dot(px - 5.0, py - 10.0, 10.0, 1.0, wool);
-    dot(px - 6.0, py - 3.0, 12.0, 1.0, shade);
-    dot(px - 3.0, py - 6.0, 5.0, 2.0, shade);
-    let hx = if dir > 0.0 { px + 6.0 } else { px - 9.0 };
-    dot(hx, py - 8.0 + grazing as i32 as f32 * 3.0, 3.0, 4.0, dark);
-    for lx in [-5.0, -2.0, 2.0, 4.0] {
-        dot(px + lx, py - 2.0, 1.0, 3.0, dark);
     }
 }
 

@@ -13,7 +13,7 @@ rust-version = "1.85"
 edition = "2024"
 
 [dependencies]
-macroquad = "0.4.16"
+macroquad = { version = "0.4.16", features = ["audio"] }
 
 [profile.release]
 lto = "thin"

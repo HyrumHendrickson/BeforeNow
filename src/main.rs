@@ -13,9 +13,14 @@ mod canvas;
 mod characters;
 mod combat;
 mod controls;
+mod creatures;
 mod gfx;
 mod heroes;
+mod hollows;
+mod hollows_props;
+mod music;
 mod options;
+mod paint;
 mod props;
 mod rig;
 mod rooms;
@@ -427,6 +432,10 @@ struct App {
     dust_clock: f32,
     settings: SettingsUi,
     settings_from: Scene,
+    critters: Vec<creatures::Critter>,
+    critters_room: Option<usize>,
+    critter_gfx: creatures::Gfx,
+    music: music::Player,
     room: usize,
     fade: Option<Fade>,
     banner: f32,
@@ -458,8 +467,10 @@ struct SettingsUi {
 }
 
 const ROW_MAP: usize = ACTIONS.len();
-const ROW_RESET: usize = ACTIONS.len() + 1;
-const ROW_BACK: usize = ACTIONS.len() + 2;
+const ROW_HELP: usize = ACTIONS.len() + 1;
+const ROW_MUSIC: usize = ACTIONS.len() + 2;
+const ROW_RESET: usize = ACTIONS.len() + 3;
+const ROW_BACK: usize = ACTIONS.len() + 4;
 
 impl App {
     fn new() -> Self {
@@ -482,6 +493,10 @@ impl App {
             dust_clock: 0.0,
             settings: SettingsUi { row: 0, col: 0, capture: None },
             settings_from: Scene::Title,
+            critters: Vec::new(),
+            critters_room: None,
+            critter_gfx: creatures::Gfx::bake(),
+            music: music::Player::silent(),
             room: 0,
             fade: None,
             banner: 0.0,
@@ -538,6 +553,10 @@ impl App {
     /// One frame of logic and drawing. Returns true when the game should exit.
     fn frame(&mut self, a: &Assets, mouse: Vec2, click: bool, dt: f32) -> bool {
         self.t += dt;
+        // menus play the first tune; in the world each cluster plays its own (or nothing yet)
+        let in_world = matches!(self.scene, Scene::Playing | Scene::Paused | Scene::Map);
+        let want = if in_world { music::track_for(self.room) } else { music::track_for(0) };
+        self.music.update(want, self.options.music_volume(), dt);
         let quit = match self.scene {
             Scene::Title => self.title(a, mouse, click),
             Scene::Slots => {
@@ -603,7 +622,18 @@ impl App {
         // props behind the hero first, then the hero, then the props in front of them
         let split = room.split_at(self.player.pos.y / 2.0);
         a.world.draw_props(room, 0..split, self.t);
+        // animals are in the same depth order as the hero
+        let hero_y = self.player.pos.y / 2.0;
+        let here = self.critters_room == Some(self.room);
+        let mut order: Vec<&creatures::Critter> = if here { self.critters.iter().collect() } else { Vec::new() };
+        order.sort_by(|p, q| p.pos.y.total_cmp(&q.pos.y));
+        for c in order.iter().filter(|c| c.pos.y < hero_y) {
+            self.critter_gfx.draw(c);
+        }
         self.player.draw(&a.heroes);
+        for c in order.iter().filter(|c| c.pos.y >= hero_y) {
+            self.critter_gfx.draw(c);
+        }
         a.world.draw_props(room, split..room.props.len(), self.t);
         ambient::draw(room, self.t);
         use_ui();
@@ -903,14 +933,18 @@ impl App {
         let (row_y0, row_h, box_w, box_h) = (74.0, 23.0, 150.0, 21.0);
         let map_y = row_y0 + ACTIONS.len() as f32 * row_h + 4.0;
         let box_x = [540.0, 700.0];
-        let reset_rect = (VW / 2.0 - 320.0, 448.0, 300.0, 52.0);
-        let back_rect = (VW / 2.0 + 20.0, 448.0, 300.0, 52.0);
+        let reset_rect = (VW / 2.0 - 320.0, 474.0, 300.0, 46.0);
+        let back_rect = (VW / 2.0 + 20.0, 474.0, 300.0, 46.0);
         let moved = mouse_delta_position() != Vec2::ZERO;
 
         let mut start_capture: Option<(usize, usize)> = None;
         let mut reset = false;
         let mut go_back = false;
         let mut toggle_map = false;
+        let mut toggle_help = false;
+        let mut cycle_music = false;
+        let help_y = map_y + row_h;
+        let music_y = map_y + 2.0 * row_h;
         let mut clicked_something = false;
 
         // mouse
@@ -935,6 +969,24 @@ impl App {
             }
             if click {
                 toggle_map = true;
+                clicked_something = true;
+            }
+        }
+        if in_rect(mouse, box_x[0], help_y, box_w, box_h) {
+            if moved && self.settings.capture.is_none() {
+                self.settings.row = ROW_HELP;
+            }
+            if click {
+                toggle_help = true;
+                clicked_something = true;
+            }
+        }
+        if in_rect(mouse, box_x[0], music_y, box_w, box_h) {
+            if moved && self.settings.capture.is_none() {
+                self.settings.row = ROW_MUSIC;
+            }
+            if click {
+                cycle_music = true;
                 clicked_something = true;
             }
         }
@@ -993,6 +1045,10 @@ impl App {
                     self.settings.col = (self.settings.col + 1) % SLOTS_PER_ACTION;
                 } else if self.settings.row == ROW_MAP {
                     toggle_map = true;
+                } else if self.settings.row == ROW_HELP {
+                    toggle_help = true;
+                } else if self.settings.row == ROW_MUSIC {
+                    cycle_music = true;
                 } else {
                     self.settings.row = if self.settings.row == ROW_RESET { ROW_BACK } else { ROW_RESET };
                 }
@@ -1000,6 +1056,8 @@ impl App {
             if is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space) {
                 match self.settings.row {
                     ROW_MAP => toggle_map = true,
+                    ROW_HELP => toggle_help = true,
+                    ROW_MUSIC => cycle_music = true,
                     ROW_RESET => reset = true,
                     ROW_BACK => go_back = true,
                     r => start_capture = Some((r, self.settings.col)),
@@ -1023,6 +1081,14 @@ impl App {
         }
         if toggle_map {
             self.options.world_map = !self.options.world_map;
+            self.persist_options();
+        }
+        if toggle_help {
+            self.options.help_text = !self.options.help_text;
+            self.persist_options();
+        }
+        if cycle_music {
+            self.options.music = self.options.next_music();
             self.persist_options();
         }
         if reset {
@@ -1066,36 +1132,46 @@ impl App {
             }
         }
 
-        // the switch for the world map
-        {
-            let row_sel = self.settings.row == ROW_MAP;
-            rect(120.0, map_y - 2.0, 720.0, row_h - 1.0, Color::from_rgba(0, 0, 0, 80));
-            text_shadow("SHOW WORLD MAP", 150.0, map_y + 4.0, 2.0, if row_sel { WHITE } else { rgb(200, 204, 236) });
-            let on = self.options.world_map;
+        // the switches
+        for (row, y, label, on, note) in [
+            (ROW_MAP, map_y, "SHOW WORLD MAP", self.options.world_map, "OPENS WITH THE MAP KEY ABOVE"),
+            (ROW_HELP, help_y, "SHOW HELP TEXT", self.options.help_text, "THE KEY HINTS AT THE BOTTOM"),
+        ] {
+            let row_sel = self.settings.row == row;
+            rect(120.0, y - 2.0, 720.0, row_h - 1.0, Color::from_rgba(0, 0, 0, 80));
+            text_shadow(label, 150.0, y + 4.0, 2.0, if row_sel { WHITE } else { rgb(200, 204, 236) });
             let border = if row_sel { GOLD } else { rgb(18, 18, 30) };
-            rect(box_x[0] - 2.0, map_y - 2.0, box_w + 4.0, box_h + 4.0, border);
-            rect(
-                box_x[0],
-                map_y,
-                box_w,
-                box_h,
-                if on {
-                    rgb(54, 128, 84)
-                } else if row_sel {
-                    rgb(84, 90, 168)
-                } else {
-                    rgb(48, 52, 100)
-                },
-            );
-            let label = if on { "ON" } else { "OFF" };
-            text_shadow(
-                label,
-                (box_x[0] + (box_w - text_w(label, 2.0)) / 2.0).floor(),
-                map_y + 4.0,
-                2.0,
-                rgb(232, 236, 255),
-            );
-            text_shadow("OPENS WITH THE MAP KEY ABOVE", box_x[1], map_y + 4.0, 1.0, rgb(150, 156, 196));
+            rect(box_x[0] - 2.0, y - 2.0, box_w + 4.0, box_h + 4.0, border);
+            let fill = if on {
+                rgb(54, 128, 84)
+            } else if row_sel {
+                rgb(84, 90, 168)
+            } else {
+                rgb(48, 52, 100)
+            };
+            rect(box_x[0], y, box_w, box_h, fill);
+            let word = if on { "ON" } else { "OFF" };
+            text_shadow(word, (box_x[0] + (box_w - text_w(word, 2.0)) / 2.0).floor(), y + 4.0, 2.0, rgb(232, 236, 255));
+            text_shadow(note, box_x[1], y + 4.0, 1.0, rgb(150, 156, 196));
+        }
+
+        {
+            let row_sel = self.settings.row == ROW_MUSIC;
+            let y = music_y;
+            rect(120.0, y - 2.0, 720.0, row_h - 1.0, Color::from_rgba(0, 0, 0, 80));
+            text_shadow("MUSIC", 150.0, y + 4.0, 2.0, if row_sel { WHITE } else { rgb(200, 204, 236) });
+            rect(box_x[0] - 2.0, y - 2.0, box_w + 4.0, box_h + 4.0, if row_sel { GOLD } else { rgb(18, 18, 30) });
+            let fill = if self.options.music > 0 {
+                rgb(54, 128, 84)
+            } else if row_sel {
+                rgb(84, 90, 168)
+            } else {
+                rgb(48, 52, 100)
+            };
+            rect(box_x[0], y, box_w, box_h, fill);
+            let word = ["OFF", "LOW", "MEDIUM", "HIGH"][self.options.music.min(3) as usize];
+            text_shadow(word, (box_x[0] + (box_w - text_w(word, 2.0)) / 2.0).floor(), y + 4.0, 2.0, rgb(232, 236, 255));
+            text_shadow("CLICK TO CHANGE THE VOLUME", box_x[1], y + 4.0, 1.0, rgb(150, 156, 196));
         }
 
         let hint = if self.settings.capture.is_some() {
@@ -1103,8 +1179,8 @@ impl App {
         } else {
             "CLICK A KEY BOX TO CHANGE IT   ESC GOES BACK"
         };
-        text_center(hint, 396.0, 2.0, rgb(200, 204, 236));
-        text_center("ESC ALWAYS PAUSES THE GAME", 418.0, 2.0, rgb(150, 156, 196));
+        text_center(hint, 432.0, 2.0, rgb(200, 204, 236));
+        text_center("ESC ALWAYS PAUSES THE GAME", 452.0, 2.0, rgb(150, 156, 196));
 
         draw_button(
             "RESET DEFAULTS",
@@ -1129,6 +1205,15 @@ impl App {
         self.play_secs += dt;
         self.banner = (self.banner - dt).max(0.0);
         let room = &a.rooms[self.room];
+        // the room's animals wander while it is on screen
+        if self.critters_room != Some(self.room) {
+            self.critters = creatures::spawn_room(room);
+            self.critters_room = Some(self.room);
+        }
+        let hero = self.player.pos / 2.0;
+        for c in &mut self.critters {
+            c.update(room, hero, dt);
+        }
         let mut near_dock = None;
         if self.voyage.is_some() {
             self.voyage_step(a, dt);
@@ -1214,28 +1299,30 @@ impl App {
             save::fmt_time(self.play_secs)
         );
         text_shadow(&who, 16.0, 9.0, 2.0, rgb(240, 240, 240));
-        let k = &self.controls;
-        let hint = format!(
-            "{}/{}/{}/{} MOVE  {}/{} TURN  {} CROUCH  {} JUMP  {} ATTACK  {} PAUSE",
-            k.hint(Action::Forward),
-            k.hint(Action::StrafeLeft),
-            k.hint(Action::Backward),
-            k.hint(Action::StrafeRight),
-            k.hint(Action::TurnLeft),
-            k.hint(Action::TurnRight),
-            k.hint(Action::Crouch),
-            k.hint(Action::Jump),
-            k.hint(Action::Attack),
-            k.hint(Action::Pause),
-        );
-        let hsc = if text_w(&hint, 2.0) > VW - 40.0 { 1.0 } else { 2.0 };
-        text_shadow(
-            &hint,
-            ((VW - text_w(&hint, hsc)) / 2.0).floor(),
-            VH - 12.0 - 7.0 * hsc / 2.0 - 4.0,
-            hsc,
-            rgb(240, 240, 240),
-        );
+        if self.options.help_text {
+            let k = &self.controls;
+            let hint = format!(
+                "{}/{}/{}/{} MOVE  {}/{} TURN  {} CROUCH  {} JUMP  {} ATTACK  {} PAUSE",
+                k.hint(Action::Forward),
+                k.hint(Action::StrafeLeft),
+                k.hint(Action::Backward),
+                k.hint(Action::StrafeRight),
+                k.hint(Action::TurnLeft),
+                k.hint(Action::TurnRight),
+                k.hint(Action::Crouch),
+                k.hint(Action::Jump),
+                k.hint(Action::Attack),
+                k.hint(Action::Pause),
+            );
+            let hsc = if text_w(&hint, 2.0) > VW - 40.0 { 1.0 } else { 2.0 };
+            text_shadow(
+                &hint,
+                ((VW - text_w(&hint, hsc)) / 2.0).floor(),
+                VH - 12.0 - 7.0 * hsc / 2.0 - 4.0,
+                hsc,
+                rgb(240, 240, 240),
+            );
+        }
 
         let (bx, by, bw, bh) = (VW - 136.0, 4.0, 124.0, 24.0);
         let hover = in_rect(mouse, bx, by, bw, bh);
@@ -1457,6 +1544,7 @@ async fn main() {
         eprintln!("title ready after {:?}", t0.elapsed());
     }
     let mut app = App::new();
+    app.music = music::Player::load().await;
     let mut fullscreen = false;
 
     loop {

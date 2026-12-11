@@ -8,6 +8,7 @@
 #![allow(dead_code)]
 
 use crate::canvas::*;
+use crate::hollows;
 
 pub struct Sprite {
     pub cv: Cv,
@@ -265,12 +266,13 @@ pub fn footprint(k: Kind) -> &'static [(f32, f32, f32, f32)] {
         Tholos => &[(-40.0, -22.0, 40.0, 1.0)],
         WhiteHouse => &[(-24.0, -14.0, 24.0, 1.0)],
         Arena => &[(-160.0, -76.0, 160.0, 1.0)],
-        AncientOak => &[(-6.0, -8.0, 6.0, 1.0)],
-        StandingStone => &[(-6.0, -6.0, 6.0, 1.0)],
-        Trilithon => &[(-24.0, -7.0, -10.0, 1.0), (10.0, -7.0, 24.0, 1.0)],
-        Barrow => &[(-36.0, -18.0, 36.0, 1.0)],
-        Roundhouse => &[(-30.0, -28.0, 30.0, 1.0)],
-        Cauldron | Bonfire => &[(-9.0, -7.0, 9.0, 1.0)],
+        AncientOak => &[(-9.0, -8.0, 9.0, 1.0)],
+        StandingStone => &[(-8.0, -6.0, 8.0, 1.0)],
+        Trilithon => &[(-34.0, -8.0, -14.0, 1.0), (14.0, -8.0, 34.0, 1.0)],
+        Barrow => &[(-54.0, -16.0, 54.0, 1.0)],
+        Roundhouse => &[(-31.0, -24.0, 31.0, 1.0)],
+        Cauldron => &[(-14.0, -8.0, 14.0, 1.0)],
+        Bonfire => &[(-12.0, -8.0, 12.0, 1.0)],
         Currach => &[],
         FeastTable => &[(-44.0, -10.0, 44.0, 1.0)],
         Smithy => &[(-58.0, -46.0, 58.0, 1.0)],
@@ -282,7 +284,7 @@ pub fn footprint(k: Kind) -> &'static [(f32, f32, f32, f32)] {
 // helpers
 // ---------------------------------------------------------------------------------------------------------------
 
-fn finish(mut cv: Cv, ox: i32, oy: i32) -> Sprite {
+pub(crate) fn finish(mut cv: Cv, ox: i32, oy: i32) -> Sprite {
     cv.outline(0.62);
     // keep one transparent pixel around the outline: the outline grew outside, so pad and shift the anchor
     let cv = cv.padded(1);
@@ -340,52 +342,6 @@ fn blocks(cv: &mut Cv, x: i32, y: i32, w: i32, h: i32, course: i32, bw: i32, pal
 // ---------------------------------------------------------------------------------------------------------------
 // trees and plants
 // ---------------------------------------------------------------------------------------------------------------
-
-/// A broad-leaved tree: a trunk under a canopy built from overlapping lumps of leaves.
-fn leafy_cv(seed: u32, canopy: [u8; 3], bark: [u8; 3], size: f32) -> Cv {
-    let mut cv = Cv::new(84, 92);
-    let (cx, base) = (42, 84);
-    let pal = ramp(canopy);
-    let bk = ramp(bark);
-    let s = size;
-    trunk(&mut cv, cx, (base as f32 - 30.0 * s) as i32, base, 9, &bk);
-    let j = |i: i32, k: i32| (rnd(i, k, seed) - 0.5) * 5.0;
-    let top = base as f32 - 42.0 * s;
-    // back lumps first, front lumps last
-    let lumps = [
-        (-17.0, 2.0, 15.0, 13.0),
-        (17.0, 3.0, 15.0, 13.0),
-        (0.0, -9.0, 17.0, 15.0),
-        (-9.0, -2.0, 17.0, 15.0),
-        (9.0, -1.0, 17.0, 15.0),
-        (0.0, 6.0, 21.0, 14.0),
-    ];
-    for (i, (dx, dy, rx, ry)) in lumps.iter().enumerate() {
-        let (x, y) = (cx as f32 + dx * s + j(i as i32, 1), top + 12.0 * s + dy * s + j(i as i32, 2));
-        cv.blob(x, y, rx * s, ry * s, &pal, seed + i as u32 * 7, 0.13);
-    }
-    cv.leaves(cx as f32, top + 12.0 * s, 30.0 * s, 24.0 * s, &pal, (70.0 * s) as i32, seed);
-    cv
-}
-
-fn leafy(seed: u32, canopy: [u8; 3], bark: [u8; 3], size: f32) -> Sprite {
-    finish(leafy_cv(seed, canopy, bark, size), 42, 84)
-}
-
-/// A huge old oak with bunches of mistletoe in its branches.
-fn ancient_oak(seed: u32) -> Sprite {
-    let mut cv = leafy_cv(seed, [40, 88, 54], [74, 56, 42], 1.3);
-    let m = ramp([188, 204, 84]);
-    for i in 0..7 {
-        let (x, y) = (16.0 + rnd(i, 1, seed) * 52.0, 34.0 + rnd(i, 2, seed) * 26.0);
-        if cv.opaque(x as i32, y as i32) {
-            cv.blob(x, y, 3.6, 3.0, &m, seed + i as u32, 0.1);
-            cv.set(x as i32 - 1, y as i32 + 2, [244, 240, 224]);
-            cv.set(x as i32 + 1, y as i32 + 3, [244, 240, 224]);
-        }
-    }
-    finish(cv, 42, 84)
-}
 
 fn pine(seed: u32, snow: bool, col: [u8; 3]) -> Sprite {
     let mut cv = Cv::new(60, 96);
@@ -553,81 +509,9 @@ fn bamboo(seed: u32) -> Sprite {
     finish(cv, cx, base)
 }
 
-fn bush(seed: u32, col: [u8; 3], flower: Option<[u8; 3]>) -> Sprite {
-    let mut cv = Cv::new(36, 26);
-    let pal = ramp(col);
-    cv.blob(11.0, 15.0, 9.0, 8.0, &pal, seed, 0.14);
-    cv.blob(25.0, 15.0, 9.0, 8.0, &pal, seed + 1, 0.14);
-    cv.blob(18.0, 11.0, 11.0, 9.0, &pal, seed + 2, 0.14);
-    cv.leaves(18.0, 13.0, 15.0, 8.0, &pal, 22, seed);
-    if let Some(f) = flower {
-        for i in 0..7 {
-            let (x, y) = (7 + (rnd(i, 1, seed) * 22.0) as i32, 8 + (rnd(i, 2, seed) * 11.0) as i32);
-            if cv.opaque(x, y) {
-                cv.set(x, y, f);
-                cv.set(x + 1, y, shade(f, 1.15));
-            }
-        }
-    }
-    finish(cv, 18, 22)
-}
-
-fn fern(seed: u32) -> Sprite {
-    let mut cv = Cv::new(30, 22);
-    let pal = ramp([54, 124, 62]);
-    for i in 0..7 {
-        let a = -2.6 + i as f32 * 0.35 + (rnd(i, 1, seed) - 0.5) * 0.2;
-        let len = 9.0 + rnd(i, 2, seed) * 5.0;
-        cv.thick(
-            15.0,
-            18.0,
-            15.0 + a.cos() * len,
-            18.0 + a.sin() * len * 0.8,
-            2.0,
-            1.0,
-            pal[if i % 2 == 0 { 3 } else { 2 }],
-        );
-    }
-    finish(cv, 15, 19)
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // rocks
 // ---------------------------------------------------------------------------------------------------------------
-
-fn rock(seed: u32, big: bool, col: [u8; 3], snow: bool) -> Sprite {
-    let (w, h) = if big { (60, 44) } else { (32, 24) };
-    let mut cv = Cv::new(w, h);
-    let pal = ramp(col);
-    let (rx, ry) = (w as f32 * 0.42, h as f32 * 0.36);
-    cv.blob(w as f32 / 2.0, h as f32 * 0.58, rx, ry, &pal, seed, 0.09);
-    if big {
-        cv.blob(w as f32 * 0.32, h as f32 * 0.66, rx * 0.55, ry * 0.7, &pal, seed + 3, 0.1);
-    }
-    // cracks and flecks
-    for i in 0..(if big { 7 } else { 3 }) {
-        let (x, y) = (
-            (w as f32 * 0.25 + rnd(i, 1, seed) * w as f32 * 0.5) as i32,
-            (h as f32 * 0.4 + rnd(i, 2, seed) * h as f32 * 0.3) as i32,
-        );
-        if cv.opaque(x, y) {
-            cv.line(x, y, x + 2, y + 3, pal[0]);
-            cv.set(x - 1, y, pal[3]);
-        }
-    }
-    if snow {
-        for y in 0..h {
-            for x in 0..w {
-                if cv.opaque(x, y)
-                    && (y as f32) < h as f32 * 0.52 + (rnd(x, 3, seed) * 4.0) - (x as f32 - w as f32 * 0.5).abs() * 0.1
-                {
-                    cv.set(x, y, if x < w / 2 { [246, 250, 255] } else { [200, 214, 240] });
-                }
-            }
-        }
-    }
-    finish(cv, w / 2, (h as f32 * 0.9) as i32)
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // vikings
@@ -763,15 +647,6 @@ fn runestone(seed: u32) -> Sprite {
         cv.line(17, y, 17, y + 3, [170, 48, 44]);
     }
     finish(cv, 15, 46)
-}
-
-fn barrel() -> Sprite {
-    let mut cv = Cv::new(20, 24);
-    let w = ramp([128, 84, 48]);
-    cv.blob(10.0, 12.0, 7.0, 9.0, &w, 3, 0.02);
-    cv.rect(3, 7, 14, 1, [80, 80, 88]);
-    cv.rect(3, 16, 14, 1, [80, 80, 88]);
-    finish(cv, 10, 20)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1412,153 +1287,6 @@ fn jungle(seed: u32) -> Sprite {
 // celts and more vikings
 // ---------------------------------------------------------------------------------------------------------------
 
-fn lichen(cv: &mut Cv, seed: u32, n: i32) {
-    for i in 0..n {
-        let (x, y) = ((rnd(i, 1, seed) * cv.w as f32) as i32, (rnd(i, 2, seed) * cv.h as f32) as i32);
-        if cv.opaque(x, y) {
-            cv.set(x, y, [150, 168, 96]);
-            if i % 2 == 0 {
-                cv.set(x + 1, y, [118, 142, 78]);
-            }
-        }
-    }
-}
-
-fn standing_stone(seed: u32) -> Sprite {
-    let mut cv = Cv::new(30, 64);
-    let pal = ramp([122, 126, 122]);
-    let h = 22.0 + rnd(1, 1, seed) * 6.0;
-    cv.blob(15.0, 56.0 - h, 8.5, h, &pal, seed, 0.07);
-    cv.rect(7, 52, 16, 4, pal[1]);
-    lichen(&mut cv, seed, 26);
-    finish(cv, 15, 57)
-}
-
-fn trilithon(seed: u32) -> Sprite {
-    let mut cv = Cv::new(64, 66);
-    let pal = ramp([126, 128, 124]);
-    for x in [8, 42] {
-        cv.bevel(x, 18, 14, 42, &pal);
-        for i in 0..18 {
-            cv.set(
-                x + 1 + (rnd(i, 1, seed + x as u32) * 12.0) as i32,
-                20 + (rnd(i, 2, seed) * 38.0) as i32,
-                pal[if i % 2 == 0 { 1 } else { 3 }],
-            );
-        }
-    }
-    cv.bevel(2, 6, 60, 15, &pal);
-    cv.rect(2, 19, 60, 2, pal[0]);
-    lichen(&mut cv, seed + 5, 40);
-    finish(cv, 32, 60)
-}
-
-fn barrow() -> Sprite {
-    let mut cv = Cv::new(104, 64);
-    let g = ramp([74, 122, 66]);
-    let st = ramp([128, 128, 124]);
-    cv.blob(52.0, 38.0, 46.0, 25.0, &g, 3, 0.05);
-    for i in 0..46 {
-        let (x, y) = (14 + (rnd(i, 1, 4) * 76.0) as i32, 22 + (rnd(i, 2, 4) * 26.0) as i32);
-        if cv.opaque(x, y) {
-            cv.set(x, y, g[3]);
-            cv.set(x, y - 1, g[3]);
-        }
-    }
-    // a stone doorway into the mound
-    cv.bevel(40, 40, 7, 18, &st);
-    cv.bevel(57, 40, 7, 18, &st);
-    cv.rect(47, 44, 10, 14, [24, 22, 28]);
-    cv.bevel(37, 34, 30, 8, &st);
-    finish(cv, 52, 58)
-}
-
-fn roundhouse() -> Sprite {
-    let mut cv = Cv::new(92, 86);
-    let wall = ramp([196, 172, 128]);
-    let thatch = ramp([190, 150, 72]);
-    cv.rect(16, 46, 60, 30, wall[2]);
-    for x in (16..76).step_by(5) {
-        cv.rect(x, 46, 1, 30, wall[1]);
-    }
-    cv.rect(16, 46, 60, 2, wall[3]);
-    cv.rect(16, 72, 60, 4, wall[0]);
-    cv.poly_with(&[(4.0, 50.0), (46.0, 4.0), (88.0, 50.0)], |x, y| {
-        let row = (y - 4) / 4;
-        let off = if row % 2 == 0 { 0 } else { 3 };
-        if (y - 4) % 4 == 3 {
-            thatch[0]
-        } else if (x + off + y / 2) % 7 == 0 {
-            thatch[1]
-        } else if x < 40 && (x + y) % 9 == 0 {
-            thatch[3]
-        } else if x < 46 {
-            thatch[2]
-        } else {
-            thatch[1]
-        }
-    });
-    cv.rect(40, 4, 12, 3, thatch[3]);
-    cv.rect(38, 56, 16, 20, [48, 34, 28]);
-    cv.rect(36, 54, 20, 3, wall[0]);
-    cv.rect(36, 54, 3, 22, wall[0]);
-    cv.rect(53, 54, 3, 22, wall[0]);
-    finish(cv, 46, 78)
-}
-
-fn cauldron() -> Sprite {
-    let mut cv = Cv::new(44, 48);
-    let wood = ramp([112, 82, 52]);
-    let iron = ramp([64, 66, 78]);
-    cv.rect(10, 28, 24, 16, wood[2]);
-    cv.rect(10, 28, 7, 16, wood[3]);
-    cv.rect(28, 28, 6, 16, wood[1]);
-    cv.ell(22.0, 28.0, 12.0, 3.5, wood[3]);
-    cv.blob(22.0, 20.0, 12.0, 11.0, &iron, 5, 0.02);
-    cv.ell(22.0, 12.0, 11.0, 3.4, [18, 18, 26]);
-    cv.ell(22.0, 12.0, 9.0, 2.4, [232, 190, 70]);
-    for i in 0..5 {
-        cv.set(16 + i * 3, 11 + (i % 2), [255, 240, 150]);
-    }
-    finish(cv, 22, 44)
-}
-
-fn currach() -> Sprite {
-    let mut cv = Cv::new(84, 48);
-    let hide = ramp([112, 78, 50]);
-    let hull: Vec<(f32, f32)> = vec![
-        (4.0, 22.0),
-        (14.0, 34.0),
-        (42.0, 40.0),
-        (70.0, 34.0),
-        (80.0, 20.0),
-        (60.0, 28.0),
-        (40.0, 30.0),
-        (22.0, 28.0),
-    ];
-    cv.poly_with(&hull, |_, y| {
-        if y < 28 {
-            hide[3]
-        } else if y < 35 {
-            hide[2]
-        } else {
-            hide[1]
-        }
-    });
-    // wicker ribs showing along the rim, and a lashed rail
-    for x in (10..76).step_by(5) {
-        cv.line(x, 22, x + 1, 30, hide[0]);
-    }
-    cv.line(5, 21, 79, 19, hide[3]);
-    cv.line(6, 22, 78, 20, hide[0]);
-    // two oars resting across the boat
-    cv.thick(22.0, 14.0, 34.0, 34.0, 2.0, 2.0, [150, 112, 70]);
-    cv.thick(54.0, 14.0, 44.0, 34.0, 2.0, 2.0, [150, 112, 70]);
-    cv.ell(22.0, 13.0, 2.5, 3.5, [176, 134, 86]);
-    cv.ell(54.0, 13.0, 2.5, 3.5, [176, 134, 86]);
-    finish(cv, 42, 34)
-}
-
 fn feast_table() -> Sprite {
     let mut cv = Cv::new(108, 44);
     let wood = ramp([124, 86, 52]);
@@ -1672,19 +1400,6 @@ fn hull_on_slip() -> Sprite {
     cv.rect(116, base + 8, 22, 3, wood[3]);
     cv.rect(40, base + 9, 18, 3, wood[2]);
     finish(cv, 88, base + 10)
-}
-
-fn bonfire() -> Sprite {
-    let mut cv = Cv::new(44, 34);
-    let st = ramp([128, 124, 120]);
-    for i in 0..9 {
-        let a = i as f32 / 9.0 * std::f32::consts::TAU;
-        cv.blob(22.0 + a.cos() * 14.0, 22.0 + a.sin() * 6.5, 4.4, 3.4, &st, i as u32, 0.08);
-    }
-    cv.ell(22.0, 22.0, 11.0, 4.5, [26, 22, 24]);
-    cv.thick(12.0, 24.0, 32.0, 18.0, 3.0, 3.0, [96, 66, 40]);
-    cv.thick(12.0, 18.0, 32.0, 24.0, 3.0, 3.0, [116, 80, 48]);
-    finish(cv, 22, 28)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -4041,8 +3756,8 @@ fn waka() -> Sprite {
 pub fn sprite(k: Kind, v: u32) -> Sprite {
     use Kind::*;
     match k {
-        ForestTree => leafy(v, [38, 96, 52], [92, 66, 46], 0.85 + (v % 4) as f32 * 0.09),
-        Cherry => leafy(v, [226, 110, 156], [86, 58, 50], 0.8 + (v % 3) as f32 * 0.1),
+        ForestTree => hollows::leafy(v, [46, 118, 52], [96, 68, 46], 0.85 + (v % 4) as f32 * 0.09),
+        Cherry => hollows::leafy(v, [226, 110, 156], [86, 58, 50], 0.8 + (v % 3) as f32 * 0.1),
         Pine => pine(v, false, [34, 92, 62]),
         SnowPine => pine(v, true, [40, 96, 84]),
         Palm => palm(v),
@@ -4050,16 +3765,16 @@ pub fn sprite(k: Kind, v: u32) -> Sprite {
         Olive => olive(v),
         Bamboo => bamboo(v),
         Jungle => jungle(v),
-        Bush => bush(v, [40, 100, 56], if v % 3 == 0 { Some([240, 120, 150]) } else { None }),
-        Fern => fern(v),
-        Rock => rock(v, false, [128, 126, 128], false),
-        Boulder => rock(v, true, [120, 118, 122], false),
-        SandRock => rock(v, true, [196, 156, 100], false),
-        SnowRock => rock(v, v % 2 == 0, [128, 124, 130], true),
+        Bush => hollows::bush(v, [48, 128, 56], if v % 3 == 0 { Some([240, 120, 150]) } else { None }),
+        Fern => hollows::fern(v),
+        Rock => hollows::rock(v, false, [138, 138, 150], false),
+        Boulder => hollows::rock(v, true, [132, 130, 142], false),
+        SandRock => hollows::rock(v, true, [196, 156, 100], false),
+        SnowRock => hollows::rock(v, v % 2 == 0, [128, 124, 130], true),
         Longhouse => longhouse(),
         Longboat => longboat(),
         Runestone => runestone(v),
-        Barrel => barrel(),
+        Barrel => crate::hollows_props::barrel(v),
         Pyramid => pyramid(200, 130, v),
         SmallPyramid => pyramid(104, 70, v),
         Obelisk => obelisk(),
@@ -4119,7 +3834,7 @@ pub fn sprite(k: Kind, v: u32) -> Sprite {
         Gum => gum(v),
         Termite => termite(v),
         Monolith => monolith(),
-        Outcrop => rock(v, v % 2 == 0, [176, 88, 56], false),
+        Outcrop => hollows::rock(v, v % 2 == 0, [176, 88, 56], false),
         Spinifex => spinifex(v),
         Outrigger => outrigger(),
         WallSection => wall_section(),
@@ -4151,17 +3866,17 @@ pub fn sprite(k: Kind, v: u32) -> Sprite {
         Tholos => tholos(),
         WhiteHouse => white_house(v),
         Arena => colosseum(320),
-        AncientOak => ancient_oak(v),
-        StandingStone => standing_stone(v),
-        Trilithon => trilithon(v),
-        Barrow => barrow(),
-        Roundhouse => roundhouse(),
-        Cauldron => cauldron(),
-        Currach => currach(),
+        AncientOak => crate::hollows_props::ancient_oak(v),
+        StandingStone => crate::hollows_props::standing_stone(v),
+        Trilithon => crate::hollows_props::trilithon(v),
+        Barrow => crate::hollows_props::barrow(),
+        Roundhouse => crate::hollows_props::roundhouse(v),
+        Cauldron => crate::hollows_props::cauldron(),
+        Currach => crate::hollows_props::currach(v),
         FeastTable => feast_table(),
         Smithy => smithy(),
         HullOnSlip => hull_on_slip(),
-        Bonfire => bonfire(),
+        Bonfire => crate::hollows_props::bonfire(),
     }
 }
 
@@ -4318,8 +4033,12 @@ mod tests {
         let (w, h, cols) = (1000, 900, 6);
         let mut sheet = Cv::filled(w, h, [88, 140, 86]);
         let (mut x, mut y, mut row_h) = (4, 4, 0);
-        for k in want {
-            let s = sprite(k, 1);
+        let vlist: Vec<u32> = std::env::var("BN_VS")
+            .or_else(|_| std::env::var("BN_V"))
+            .map(|l| l.split(',').filter_map(|v| v.parse().ok()).collect())
+            .unwrap_or_else(|_| vec![1]);
+        for (k, vs) in want.iter().flat_map(|k| vlist.iter().map(move |v| (*k, *v))) {
+            let s = sprite(k, vs);
             if x + s.cv.w > w {
                 x = 4;
                 y += row_h + 4;

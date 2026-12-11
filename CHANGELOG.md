@@ -5,7 +5,54 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Wandering animals: sheep, deer, hares and bison now graze, walk, rest and move away when the hero comes near, and keep to free ground (`creatures.rs`). The Ring of Giants sheep and the Great Plains bison are real animals now; deer and hares live in the Deep Wood, the Mistletoe Grove and the Hillfort.
+- Music: a looping tune for the Green Hollows, synthesised in code (no audio files). A MUSIC row in Settings cycles off, low (default), medium and high; the choice is saved in `options.cfg`. Menus play the same tune. A machine with no sound device just stays quiet.
+- A "Show help text" switch in Settings turns off the line of key hints along the bottom of the screen. It is saved in
+  `options.cfg` (`help_text=`); it is on by default, and option files written before it existed keep it on.
+- A layout audit (`cargo test audit_report -- --nocapture`, with `BN_AUDIT=1` for every room) that reports props which
+  overlap, stand on a road, a pier or the water, block an exit, are cut off by the room edge, or hide each other's
+  pictures. The four Green Hollows rooms must pass it.
+
 ### Changed
+- Hares no longer freeze mid-hop, deer have a shorter neck, and the Hillfort's chalk horse is kept clear of trees and bushes.
+- The sea's shimmer, glints and foam now change smoothly from frame to frame, which removes the flashing across the screen in the sea rooms.
+- The Hillfort ramparts fade into the ground on either side of the gate instead of ending in a straight cut.
+- `macroquad` is built with its `audio` feature (Linux needs `libasound2-dev` to build; CI already installs it).
+- Roads in the Green Hollows fuse into one surface where they meet (a smooth minimum of their distance fields) instead of
+  being painted one over another; piers have cross planks with nails, stringers, piles, a bollard and a shadow on the
+  water; big props stand in worn earth rather than on bare turf.
+- Trees are four layers of three choices each (trunk, crown shape, leaf tint, blossom or apples), so every kind has 81
+  looks; the sacred oak was redrawn with a tapering trunk, a low offering bough and one wide crown.
+- The Green Hollows' sea has twelve frames that cross-fade into each other, so it flows instead of stepping.
+- The Green Hollows' buildings, boat and monuments are redesigned, not recoloured (`hollows_props.rs`):
+  - The roundhouse has a bell-shaped thatch roof with a smoke turret, a gabled oak porch over the door, a lime-washed
+    wattle wall on a stone plinth and four looks (woodpile, drying rack, clay pots, plain).
+  - The currach is a hide boat on bent laths with ribs, thwarts, a high curled prow, rowlocks and oars.
+  - The barrow is a turf mound whose foot dissolves into the meadow, with a dry-stone forecourt, a lintelled passage,
+    kerb stones and a hawthorn on the crown.
+  - The cauldron hangs from a lashed tripod over a fire; standing stones have three shapes (blade, wedge, carved
+    pillar); trilithons show a lit top, front and dark flank and come whole, leaning or ruined; the sacred oak has a
+    hollow trunk, bare limbs, separate masses of foliage, mistletoe and ribbons; barrels have companions; the camp fire
+    is a tipi of charred logs between two log seats.
+- The four Green Hollows rooms have new floor plans: winding tracks instead of straight ones, a hamlet of four houses
+  round a fire inside irregular ramparts, a stone circle with open ways in, and a great ring of gateways with an inner
+  circle, an altar and an avenue. Large features keep scattered trees away from their pictures.
+- The Green Hollows (the Deep Wood, Mistletoe Grove, the Hillfort of the Chalk Horse and the Ring of Giants) are repainted
+  from scratch, in a richer painterly pixel style with the light always from the upper left, six tones per material and
+  cool shadows against warm lights:
+  - Trees are built from lit clumps of leaves with forked limbs, flared roots and moss; oaks carry mistletoe; bushes, ferns and
+    rocks are lit the same way. Stones are faceted blocks with lit bevels, cracks, moss and lichen: standing stones,
+    trilithons, the barrow doorway and boulders.
+  - Roundhouses have courses of straw, whitewashed daub between oak posts and a stone footing; the cauldron, currach, barrels
+    and bonfire are repainted.
+  - The forest floor has dappled sunlight, bluebells, toadstools, fallen leaves and twigs; the downs have chalky turf,
+    drifts of wild flowers and flint; paths are sunk below the turf with lit and shaded banks, wheel ruts and pebbles.
+  - The sea has depth bands, drifting crests, glints and lapping surf over sandy shallows, with a wet beach and a turf
+    fringe; hillfort ramparts are lit earthworks with chalk on the crest; the chalk horse is cut as a shadowed trench.
+  - Trees, bushes, ferns, rocks, barrels and bonfires are shared with the other clusters, so they look better there too,
+    and the two Broad Lands rooms on the downs get the new meadow. Everything else keeps its old look until its cluster
+    is repainted.
 - The game is called Before Now everywhere: the crate and binary are `before_now`, the save folder is `before_now`,
   the save-folder override is `BEFORE_NOW_SAVE_DIR` and the developer test variables start with `BN_` instead of `PQ_`.
   Saves and settings in the old `pixel_quest` folder are copied to the new folder on first run (the old folder is kept).

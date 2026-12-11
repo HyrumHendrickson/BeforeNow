@@ -91,8 +91,37 @@ All three of fmt, clippy and test must be clean before a change is complete. CI 
 - `voyage.rs` holds the boat journey state and timings (driven by `App::voyage_step`); `ambient.rs` draws smoke, fire,
   wind, leaves, gulls, sheep, koi, reef fish, kangaroos, butterflies, fireflies, water glints and cloud shadows as pure
   functions of time over the finished scene. `WorldGfx::draw_props` adds contact shadows and the wind sway (`shadow_radius`, `sway_of`).
+- `paint.rs` and `hollows.rs`: the painterly toolkit and the first cluster painted with it. `paint.rs` has six-tone
+  hue-shifted ramps (`ramp6`: cool shadows, warm lights), lit spheres (`lump`), faceted lit stone blocks (`faceted`) and
+  cylinder-lit trunks. `hollows.rs` has the Green Hollows sprites and the ground, path, plaza, water, beach, decoration,
+  rampart and chalk-horse painters. `world.rs` calls them only for themes where `hollows::redone(theme)` is true.
+- `creatures.rs`: wandering animals. A room lists `Spawn`s with `B::critter`; the App runs them (`update`) and draws them in the hero's depth order. Poses are painted in code.
+- `music.rs`: tunes written as notes and synthesised at start-up into an in-memory WAV (no audio files). Add a `Track`, its notes and a `track_for` arm when a cluster is redone.
+- `hollows_props.rs`: the Green Hollows' buildings, boat and monuments, each designed from scratch (a roundhouse with a
+  porch, a hide boat, a barrow that melts into the ground, trilithons with three visible faces). Take new clusters' big sprites
+  from here as the model: redo the silhouette and construction, not only the colours.
 - Props are drawn sorted by their base y with the hero in between (`Room::split_at`); keep that order. Bake once,
   keep per-frame drawing cheap.
+
+## Redoing a cluster's art
+
+A redo is total: new silhouettes, new constructions and new floor plans, not recolours. Run the layout audit (`cargo test
+audit_report -- --nocapture`) and keep the redone rooms at zero findings; set `b.clear_art = true` in a room's builder so
+large features keep trees away from their pictures, and use `put_v` to choose a stone's shape or a house's look.
+
+Clusters are repainted one at a time, in id order (the Green Hollows are done). To repaint one:
+
+1. Read `paint.rs` and the sprites in `hollows.rs`, and render the cluster first (`BN_ROOMS=/tmp/room cargo test --release
+   dump_rooms`, then look at the PNGs). The dump applies the game's colour grade, which already boosts saturation by
+   30-85%, so write palettes with moderate chroma: a palette that looks vivid raw turns neon in the game.
+2. Keep every sprite's canvas size, anchor and footprint (the test `sprites_keep_their_old_sizes_and_anchors` pins
+   them), so collision, contact shadows and the layouts in `rooms.rs` do not change.
+3. Paint with the toolkit: light from the upper left, six tones per material, dithering only where two tones meet, no
+   noise standing in for form. Prefer lit volumes (clumps, facets, cylinders) over random speckle.
+4. Add the cluster's themes to `hollows::redone` (or give the cluster its own module and the same kind of switch) so
+   the older painters in `world.rs` keep serving the clusters not yet done. Props shared with other clusters (trees,
+   rocks, barrels) improve everywhere at once; look at them in their other rooms.
+5. Update `CHANGELOG.md`, and run fmt, clippy and the tests.
 
 ## Adding a cluster
 

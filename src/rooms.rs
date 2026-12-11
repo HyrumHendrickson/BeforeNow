@@ -6,6 +6,7 @@
 
 use crate::ambient::Ambient;
 use crate::canvas::{hash, rnd};
+use crate::creatures::{Spawn, Species};
 use crate::props::{self, Kind};
 use crate::world::*;
 
@@ -174,6 +175,23 @@ struct B {
     n: u32,
     /// Ground kept clear of scattered trees, such as the front of a gate.
     reserve: Vec<R>,
+    /// Whether the picture of every large feature put here also keeps scattered props away (rooms already redone).
+    clear_art: bool,
+}
+
+/// How far the picture of a large feature reaches: (half width, height above its anchor, depth below it).
+fn art_reach(kind: Kind) -> Option<(f32, f32, f32)> {
+    Some(match kind {
+        Kind::Roundhouse => (56.0, 84.0, 6.0),
+        Kind::AncientOak => (64.0, 106.0, 8.0),
+        Kind::Barrow => (62.0, 58.0, 10.0),
+        Kind::Trilithon => (44.0, 66.0, 6.0),
+        Kind::StandingStone => (16.0, 66.0, 6.0),
+        Kind::Cauldron => (24.0, 58.0, 6.0),
+        Kind::Bonfire => (38.0, 34.0, 8.0),
+        Kind::Barrel => (20.0, 28.0, 6.0),
+        _ => return None,
+    })
 }
 
 /// The strip of ground just inside an exit that nothing may block.
@@ -206,9 +224,11 @@ impl B {
                 docks: Vec::new(),
                 marks: Vec::new(),
                 ambient: Vec::new(),
+                critters: Vec::new(),
             },
             n: 0,
             reserve: Vec::new(),
+            clear_art: false,
         }
     }
 
@@ -269,9 +289,24 @@ impl B {
         });
     }
 
+    /// A wandering animal that starts at (x, y) and roams within `range` of it.
+    fn critter(&mut self, species: Species, x: f32, y: f32, range: f32) {
+        self.room.critters.push(Spawn { species, x, y, range });
+    }
+
     fn put(&mut self, kind: Kind, x: f32, y: f32) {
-        let v = hash(x as i32, y as i32, self.room.seed) % 8;
+        // trees have 81 looks (see `hollows::crown`); everything else has up to eight
+        let looks = if kind == Kind::ForestTree { 81 } else { 8 };
+        let v = hash(x as i32, y as i32, self.room.seed) % looks;
+        self.put_v(kind, x, y, v);
+    }
+
+    /// Like `put`, but with a chosen variant (a stone's shape, a house's lean-to).
+    fn put_v(&mut self, kind: Kind, x: f32, y: f32, v: u32) {
         self.room.props.push(Prop { kind, x, y, v });
+        if let (true, Some((hw, up, down))) = (self.clear_art, art_reach(kind)) {
+            self.reserve.push(R::new(x - hw, y - up, x + hw, y + down));
+        }
     }
 
     /// Whether a solid `kind` standing at (x, y) would leave room to walk around it.
@@ -305,6 +340,21 @@ impl B {
         for e in r.extra.iter().chain(self.reserve.iter()) {
             if mine.iter().any(|m| hit(m, e)) {
                 return false;
+            }
+        }
+        // in the rooms already redone, a tree's crown must not hide a house or a stone either
+        if self.clear_art {
+            let reach = match kind {
+                Kind::ForestTree | Kind::Cherry => Some((40.0, 84.0, 4.0)),
+                Kind::Bush => Some((18.0, 22.0, 2.0)),
+                Kind::Rock => Some((16.0, 22.0, 2.0)),
+                _ => None,
+            };
+            if let Some((hw, up, down)) = reach {
+                let art = R::new(x - hw, y - up, x + hw, y + down);
+                if self.reserve.iter().any(|e| hit(&art, e)) {
+                    return false;
+                }
             }
         }
         if r.in_water(x, y)
@@ -379,6 +429,9 @@ impl B {
                     if in_gap || self.room.in_water(x, y - 6.0) || self.room.in_water(x, y) {
                         continue;
                     }
+                    if self.clear_art && self.reserve.iter().any(|r| x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) {
+                        continue;
+                    }
                     let mut pick = self.rng() * total;
                     let mut kind = kinds[0].0;
                     for (k, w) in kinds {
@@ -432,15 +485,30 @@ fn side_exit(b: &B, side: Side) -> Exit {
 
 fn deep_wood(ex: &[Vec<Exit>]) -> Room {
     let mut b = B::new(DEEP_WOOD, "THE DEEP WOOD", Theme::Forest, 101, ex);
+    b.clear_art = true;
     b.room.water.push(Water::Sea { edge: 150.0 });
     b.west_pier(310.0, Kind::Currach, vec![(GIANTS_RING, 0)]);
     b.room.path_w = 30.0;
     let c = (480.0, 280.0);
-    let (n, e) = (side_exit(&b, Side::N), side_exit(&b, Side::E));
-    b.room.paths.push(from_gap(&n, c));
-    b.room.paths.push(from_gap(&e, c));
-    b.room.paths.push(vec![c, (390.0, 296.0), (272.0, 310.0)]);
+    // three tracks wander in to a worn crossing; none of them runs straight
+    b.room.paths.push(vec![(480.0, 10.0), (492.0, 70.0), (466.0, 124.0), (488.0, 182.0), (470.0, 236.0), c]);
+    b.room.paths.push(vec![
+        (950.0, 270.0),
+        (884.0, 258.0),
+        (806.0, 284.0),
+        (728.0, 266.0),
+        (648.0, 292.0),
+        (566.0, 270.0),
+        c,
+    ]);
+    b.room.paths.push(vec![c, (424.0, 300.0), (356.0, 288.0), (304.0, 308.0), (272.0, 310.0)]);
     b.room.plazas.push((R::new(c.0 - 40.0, c.1 - 24.0, c.0 + 40.0, c.1 + 24.0), true));
+    // a waymarker where the tracks meet
+    b.put_v(Kind::StandingStone, 538.0, 252.0, 0);
+    b.critter(Species::Deer, 700.0, 400.0, 70.0);
+    b.critter(Species::Deer, 740.0, 420.0, 70.0);
+    b.critter(Species::Hare, 360.0, 200.0, 50.0);
+    b.critter(Species::Hare, 620.0, 130.0, 50.0);
     b.border(&[Side::N, Side::S, Side::W, Side::E], &[(Kind::ForestTree, 0.86), (Kind::Bush, 0.14)], 23.0);
     let wood = R::new(236.0, 56.0, 916.0, 500.0);
     b.scatter(&[(Kind::ForestTree, 1.0)], 30, wood, 14.0);
@@ -452,26 +520,43 @@ fn deep_wood(ex: &[Vec<Exit>]) -> Room {
 
 fn mistletoe_grove(ex: &[Vec<Exit>]) -> Room {
     let mut b = B::new(MISTLETOE_GROVE, "MISTLETOE GROVE", Theme::Forest, 111, ex);
+    b.clear_art = true;
     b.room.path_w = 28.0;
-    let c = (480.0, 292.0);
-    for side in [Side::W, Side::N, Side::S] {
-        let e = side_exit(&b, side);
-        b.room.paths.push(from_gap(&e, c));
+    let c = (480.0, 298.0);
+    // three tracks wander in and stop at the openings of the stone circle
+    b.room.paths.push(vec![
+        (480.0, 10.0),
+        (466.0, 62.0),
+        (494.0, 112.0),
+        (474.0, 168.0),
+        (486.0, 214.0),
+        (480.0, 252.0),
+    ]);
+    b.room.paths.push(vec![
+        (10.0, 270.0),
+        (68.0, 258.0),
+        (132.0, 284.0),
+        (204.0, 268.0),
+        (276.0, 288.0),
+        (340.0, 276.0),
+        (392.0, 298.0),
+    ]);
+    b.room.paths.push(vec![(480.0, 530.0), (494.0, 484.0), (468.0, 436.0), (488.0, 394.0), (480.0, 350.0)]);
+    // the floor of the circle is bare worn stone
+    b.room.plazas.push((R::new(c.0 - 56.0, c.1 - 30.0, c.0 + 56.0, c.1 + 30.0), true));
+    b.reserve.push(R::new(380.0, 230.0, 580.0, 366.0));
+    // a cauldron on its tripod at the heart, ringed by standing stones with the ways in left open
+    b.put(Kind::Cauldron, c.0, c.1 + 10.0);
+    for (k, deg) in [30.0f32, 135.0, 225.0, 330.0].iter().enumerate() {
+        let a = deg.to_radians();
+        b.put_v(Kind::StandingStone, c.0 + a.cos() * 98.0, c.1 + 8.0 + a.sin() * 56.0, k as u32);
     }
-    b.reserve.push(R::new(370.0, 196.0, 590.0, 360.0));
-    // a small circle of standing stones round a cauldron on a stump
-    b.put(Kind::Cauldron, c.0, c.1 + 6.0);
-    for k in 0..8 {
-        let a = k as f32 / 8.0 * std::f32::consts::TAU + 0.3;
-        let (x, y) = (c.0 + a.cos() * 78.0, c.1 + 4.0 + a.sin() * 46.0);
-        // leave the way in from the west, north and south open
-        if ((x - c.0).abs() < 26.0) || ((y - c.1).abs() < 16.0 && x < c.0) {
-            continue;
-        }
-        b.put(Kind::StandingStone, x, y);
-    }
-    for (x, y) in [(190.0, 170.0), (770.0, 160.0), (200.0, 430.0), (760.0, 440.0), (330.0, 110.0), (650.0, 100.0)] {
+    b.critter(Species::Deer, 330.0, 400.0, 60.0);
+    b.critter(Species::Hare, 660.0, 380.0, 50.0);
+    // four great oaks in the corners of the grove, each with clear ground round it
+    for (x, y) in [(190.0, 214.0), (770.0, 206.0), (200.0, 450.0), (770.0, 452.0)] {
         b.put(Kind::AncientOak, x, y);
+        b.reserve.push(R::new(x - 70.0, y - 100.0, x + 70.0, y + 8.0));
     }
     b.border(&[Side::N, Side::S, Side::W, Side::E], &[(Kind::ForestTree, 0.86), (Kind::Bush, 0.14)], 23.0);
     b.scatter(&[(Kind::ForestTree, 1.0)], 14, WALK, 14.0);
@@ -483,64 +568,106 @@ fn mistletoe_grove(ex: &[Vec<Exit>]) -> Room {
 
 fn hillfort(ex: &[Vec<Exit>]) -> Room {
     let mut b = B::new(HILLFORT, "HILLFORT OF THE CHALK HORSE", Theme::Downs, 121, ex);
+    b.clear_art = true;
     b.room.path_w = 26.0;
-    let c = (480.0, 292.0);
-    let (n, s) = (side_exit(&b, Side::N), side_exit(&b, Side::S));
-    b.room.paths.push(from_gap(&n, c));
-    b.room.paths.push(from_gap(&s, c));
-    // two ringed ramparts with a ditch between, open where the paths cross them
+    // one track winds from the north gate through both ramparts to the south gate
+    b.room.paths.push(vec![
+        (480.0, 10.0),
+        (490.0, 66.0),
+        (472.0, 118.0),
+        (484.0, 164.0),
+        (468.0, 214.0),
+        (484.0, 262.0),
+        (470.0, 312.0),
+        (486.0, 366.0),
+        (476.0, 418.0),
+        (488.0, 462.0),
+        (480.0, 530.0),
+    ]);
+    // two ringed ramparts with a ditch between, open where the track crosses them
     b.room.marks.push(Mark::Rampart { cx: 480.0, cy: 290.0, rx: 330.0, ry: 168.0, gap: 46.0 });
     b.room.marks.push(Mark::Rampart { cx: 480.0, cy: 290.0, rx: 262.0, ry: 128.0, gap: 46.0 });
     b.room.marks.push(Mark::ChalkHorse { x: 150.0, y: 104.0, s: 1.0 });
-    b.reserve.push(R::new(440.0, 56.0, 520.0, 130.0));
-    for (x, y) in [(380.0, 262.0), (586.0, 252.0), (390.0, 350.0), (596.0, 346.0)] {
-        b.put(Kind::Roundhouse, x, y);
+    // keep the whole figure clear of trees and bushes
+    b.reserve.push(R::new(60.0, 52.0, 245.0, 142.0));
+    b.reserve.push(R::new(420.0, 56.0, 540.0, 130.0));
+    // the village inside the inner ring: four houses facing a fire, each with something against its wall
+    b.put_v(Kind::Roundhouse, 330.0, 250.0, 0);
+    b.put_v(Kind::Roundhouse, 392.0, 352.0, 1);
+    b.put_v(Kind::Roundhouse, 600.0, 238.0, 2);
+    b.put_v(Kind::Roundhouse, 650.0, 340.0, 3);
+    b.put(Kind::Bonfire, 546.0, 306.0);
+    b.put(Kind::Barrel, 590.0, 392.0);
+    for (x, y) in [(800.0, 400.0), (846.0, 420.0), (170.0, 400.0)] {
+        b.critter(Species::Sheep, x, y, 50.0);
     }
-    b.put(Kind::Bonfire, 480.0, 300.0);
-    b.put(Kind::Barrel, 430.0, 262.0);
-    b.put(Kind::Barrel, 446.0, 268.0);
-    b.put(Kind::StandingStone, 440.0, 150.0);
-    b.put(Kind::StandingStone, 520.0, 150.0);
-    b.border(
-        &[Side::N, Side::S, Side::W, Side::E],
-        &[(Kind::ForestTree, 0.7), (Kind::Bush, 0.2), (Kind::Rock, 0.1)],
-        25.0,
-    );
-    let out = R::new(44.0, 56.0, 916.0, 500.0);
+    b.critter(Species::Hare, 220.0, 240.0, 50.0);
+    // gate stones beside the outer gap
+    b.put_v(Kind::StandingStone, 434.0, 132.0, 0);
+    b.put_v(Kind::StandingStone, 530.0, 132.0, 2);
+    b.border(&[Side::N, Side::S, Side::W, Side::E], &[(Kind::ForestTree, 0.78), (Kind::Bush, 0.22)], 25.0);
+    let out = R::new(60.0, 60.0, 900.0, 490.0);
     b.scatter(&[(Kind::ForestTree, 1.0)], 8, out, 14.0);
     b.scatter(&[(Kind::Bush, 1.0)], 12, out, 8.0);
-    b.scatter(&[(Kind::Rock, 1.0)], 8, out, 8.0);
+    b.scatter(&[(Kind::Rock, 1.0)], 6, out, 8.0);
     b.done()
 }
 
 fn giants_ring(ex: &[Vec<Exit>]) -> Room {
     let mut b = B::new(GIANTS_RING, "THE RING OF GIANTS", Theme::Downs, 131, ex);
+    b.clear_art = true;
     b.room.water.push(Water::Island { cx: 480.0, cy: 285.0, rx: 340.0, ry: 215.0 });
     b.east_pier(300.0, Kind::Currach, vec![(DEEP_WOOD, 0), (GALE_HARBOR, 0)]);
     b.room.path_w = 22.0;
-    let c = (530.0, 280.0);
-    b.room.paths.push(vec![(690.0, 300.0), (620.0, 296.0), (c.0 + 100.0, c.1 + 10.0)]);
-    // the ring: lintelled stones all round, and a few outliers
+    let c = (470.0, 290.0);
+    // a winding way from the landing up to the opening of the ring
+    b.room.paths.push(vec![
+        (720.0, 300.0),
+        (684.0, 288.0),
+        (640.0, 306.0),
+        (596.0, 292.0),
+        (552.0, 302.0),
+        (516.0, 296.0),
+    ]);
+    // the great ring: gateways of paired uprights and a lintel round the island's heart, open towards the landing
+    let mut gate = 0;
     for k in 0..9 {
-        let a = k as f32 / 9.0 * std::f32::consts::TAU + 0.35;
-        let (x, y) = (c.0 + a.cos() * 138.0, c.1 + a.sin() * 82.0 + 28.0);
-        if a.cos() < -0.8 && a.sin().abs() < 0.5 {
+        let a = (k as f32 / 9.0 * 360.0 + 22.0).to_radians();
+        if a.cos() > 0.5 {
             continue;
         }
-        b.put(Kind::Trilithon, x, y);
+        // one gateway leans and one has fallen, so the ring looks as old as it is
+        let v = match gate {
+            3 => 1,
+            5 => 2,
+            _ => 0,
+        };
+        gate += 1;
+        b.put_v(Kind::Trilithon, c.0 + a.cos() * 240.0, c.1 + 14.0 + a.sin() * 118.0, v);
     }
-    b.put(Kind::StandingStone, c.0, c.1 + 6.0);
+    // the inner circle of single stones round the altar
+    for k in 0..7 {
+        let a = (k as f32 / 7.0 * 360.0 + 20.0).to_radians();
+        if a.cos() > 0.8 {
+            continue;
+        }
+        b.put_v(Kind::StandingStone, c.0 + a.cos() * 104.0, c.1 + 14.0 + a.sin() * 68.0, k as u32);
+    }
+    // the altar stone, and the avenue of stones that leads to it
+    b.put_v(Kind::StandingStone, c.0, c.1 + 14.0, 1);
     b.room.ambient.push(Ambient::Dawn { cx: c.0, cy: c.1 + 20.0, rx: 150.0, ry: 90.0 });
-    b.put(Kind::Barrow, 700.0, 190.0);
-    for (x, y) in [(340.0, 420.0), (700.0, 430.0), (350.0, 150.0)] {
-        b.put(Kind::StandingStone, x, y);
+    for (x, y) in [(590.0, 246.0), (590.0, 350.0), (626.0, 252.0), (626.0, 346.0)] {
+        b.put_v(Kind::StandingStone, x, y, 0);
     }
-    for (x, y) in [(330.0, 400.0), (640.0, 396.0), (430.0, 150.0), (250.0, 220.0), (740.0, 330.0)] {
-        b.room.ambient.push(Ambient::Sheep { x, y, range: 26.0 });
+    // a barrow on the north-east rise, and a few fallen and outlying stones
+    b.put(Kind::Barrow, 718.0, 200.0);
+    b.put_v(Kind::StandingStone, 700.0, 440.0, 0);
+    for (x, y) in [(210.0, 250.0), (236.0, 372.0), (420.0, 468.0), (556.0, 450.0), (440.0, 150.0)] {
+        b.critter(Species::Sheep, x, y, 26.0);
     }
     b.border(&[Side::N, Side::S, Side::E], &[(Kind::Bush, 0.6), (Kind::Rock, 0.4)], 34.0);
-    let isle = R::new(190.0, 120.0, 830.0, 440.0);
-    b.scatter(&[(Kind::Bush, 0.7), (Kind::Rock, 0.3)], 12, isle, 8.0);
+    let isle = R::new(190.0, 130.0, 830.0, 440.0);
+    b.scatter(&[(Kind::Bush, 0.7), (Kind::Rock, 0.3)], 12, isle, 10.0);
     b.done()
 }
 
@@ -1737,7 +1864,7 @@ fn great_plains(ex: &[Vec<Exit>]) -> Room {
     }
     b.reserve.push(R::new(440.0, 56.0, 520.0, 500.0));
     for (x, y) in [(260.0, 370.0), (320.0, 410.0), (210.0, 430.0), (360.0, 340.0), (680.0, 400.0)] {
-        b.put(Kind::Bison, x, y);
+        b.critter(Species::Bison, x, y, 46.0);
     }
     b.put(Kind::Tipi, 680.0, 190.0);
     b.put(Kind::Tipi, 740.0, 220.0);
@@ -2393,6 +2520,151 @@ mod tests {
                 out.extend_from_slice(&p[..3]);
             }
             std::fs::write(format!("{prefix}{}.ppm", r.id), out).unwrap();
+        }
+    }
+}
+
+/// The layout audit: finds props that overlap, sit on a road, a pier or the shore, or are cut off by the room edge.
+/// `cargo test audit_report -- --nocapture` prints the findings for every room; the rooms already redone must be clean.
+#[cfg(test)]
+mod audit {
+    use super::*;
+
+    /// Kinds that are meant to crowd together (the forest wall, undergrowth) and are left out of the overlap checks.
+    fn filler(k: Kind) -> bool {
+        matches!(k, Kind::ForestTree | Kind::Bush | Kind::Fern | Kind::Rock | Kind::Boulder | Kind::Cherry)
+    }
+
+    fn rect_hit(a: &R, b: &R, pad: f32) -> bool {
+        a.x0 < b.x1 + pad && a.x1 > b.x0 - pad && a.y0 < b.y1 + pad && a.y1 > b.y0 - pad
+    }
+
+    fn rects(p: &Prop) -> Vec<R> {
+        props::footprint(p.kind).iter().map(|f| R::new(p.x + f.0, p.y + f.1, p.x + f.2, p.y + f.3)).collect()
+    }
+
+    /// The opaque bounding box of a prop's sprite, in room coordinates.
+    fn art_box(p: &Prop) -> R {
+        let s = props::sprite(p.kind, p.v);
+        let (mut x0, mut y0, mut x1, mut y1) = (s.cv.w, s.cv.h, 0, 0);
+        for y in 0..s.cv.h {
+            for x in 0..s.cv.w {
+                if s.cv.opaque(x, y) {
+                    x0 = x0.min(x);
+                    y0 = y0.min(y);
+                    x1 = x1.max(x + 1);
+                    y1 = y1.max(y + 1);
+                }
+            }
+        }
+        R::new(p.x + (x0 - s.ox) as f32, p.y + (y0 - s.oy) as f32, p.x + (x1 - s.ox) as f32, p.y + (y1 - s.oy) as f32)
+    }
+
+    fn area(r: &R) -> f32 {
+        (r.x1 - r.x0).max(0.0) * (r.y1 - r.y0).max(0.0)
+    }
+
+    fn overlap(a: &R, b: &R) -> f32 {
+        area(&R::new(a.x0.max(b.x0), a.y0.max(b.y0), a.x1.min(b.x1), a.y1.min(b.y1)))
+    }
+
+    fn near_path(r: &Room, f: &R, margin: f32) -> bool {
+        r.paths.iter().any(|path| {
+            smooth_path(path).iter().any(|&(x, y)| {
+                let (cx, cy) = (x.clamp(f.x0, f.x1), y.clamp(f.y0, f.y1));
+                ((x - cx).powi(2) + (y - cy).powi(2)).sqrt() < r.path_w / 2.0 + margin
+            })
+        })
+    }
+
+    pub fn audit(r: &Room) -> Vec<String> {
+        let mut out = Vec::new();
+        let name = |p: &Prop| format!("{:?} at ({:.0}, {:.0})", p.kind, p.x, p.y);
+        let walk = R::new(BAND_W, BAND_N, AW as f32 - BAND_E, AH as f32 - BAND_S + 10.0);
+        let boxes: Vec<(R, Vec<R>)> = r.props.iter().map(|p| (art_box(p), rects(p))).collect();
+        for (i, p) in r.props.iter().enumerate() {
+            let (art, fp) = &boxes[i];
+            if filler(p.kind) && !matches!(p.kind, Kind::Rock | Kind::Boulder) {
+                // trees and bushes may stand in the border, but not on a road, a pier or the water
+                if fp.iter().any(|f| near_path(r, f, -2.0)) {
+                    out.push(format!("{} stands on a road", name(p)));
+                }
+                if r.decks.iter().any(|d| rect_hit(&R::new(p.x - 4.0, p.y - 4.0, p.x + 4.0, p.y + 2.0), d, 0.0)) {
+                    out.push(format!("{} stands on a pier", name(p)));
+                }
+                if r.in_water(p.x, p.y) {
+                    out.push(format!("{} stands in the water", name(p)));
+                }
+                continue;
+            }
+            for f in fp {
+                if r.exits.iter().any(|e| rect_hit(f, &exit_zone(e), 0.0)) {
+                    out.push(format!("{} blocks an exit", name(p)));
+                }
+                if fp.iter().any(|f| near_path(r, f, 2.0)) {
+                    out.push(format!("{} stands on a road", name(p)));
+                    break;
+                }
+                if r.decks.iter().any(|d| rect_hit(f, d, 1.0)) {
+                    out.push(format!("{} overlaps a pier", name(p)));
+                }
+                if !matches!(p.kind, Kind::Cauldron | Kind::Bonfire)
+                    && r.plazas.iter().any(|(pr, _)| rect_hit(f, pr, 0.0))
+                {
+                    out.push(format!("{} overlaps a plaza", name(p)));
+                }
+            }
+            if r.in_water(p.x, p.y) || r.in_water(p.x, p.y - 8.0) {
+                out.push(format!("{} stands in the water", name(p)));
+            }
+            if art.x0 < 2.0 || art.x1 > AW as f32 - 2.0 || art.y0 < 2.0 || art.y1 > AH as f32 + 2.0 {
+                out.push(format!("{} is cut off by the room edge", name(p)));
+            }
+            let _ = walk;
+            for (j, q) in r.props.iter().enumerate().skip(i + 1) {
+                if filler(p.kind) && filler(q.kind) {
+                    continue;
+                }
+                let (art2, fp2) = &boxes[j];
+                if fp.iter().any(|a| fp2.iter().any(|b| rect_hit(a, b, 1.0))) {
+                    out.push(format!("{} touches {}", name(p), name(q)));
+                    continue;
+                }
+                if q.kind == Kind::Fern || p.kind == Kind::Fern {
+                    continue;
+                }
+                let small = area(art).min(area(art2));
+                let limit = if filler(p.kind) || filler(q.kind) { 0.3 } else { 0.18 };
+                if small > 0.0 && overlap(art, art2) / small > limit {
+                    out.push(format!("{} and {} overlap in the picture", name(p), name(q)));
+                }
+            }
+        }
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    #[test]
+    fn audit_report() {
+        let rooms = build();
+        for r in &rooms {
+            let found = audit(r);
+            if std::env::var("BN_AUDIT").is_ok() || r.id < 4 {
+                println!("{} ({}): {} findings", r.name, r.id, found.len());
+                for f in &found {
+                    println!("    {f}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_redone_rooms_pass_the_audit() {
+        let rooms = build();
+        for r in rooms.iter().take(4) {
+            let found = audit(r);
+            assert!(found.is_empty(), "{}: {:#?}", r.name, found);
         }
     }
 }
