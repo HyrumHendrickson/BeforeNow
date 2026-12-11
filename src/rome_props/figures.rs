@@ -188,16 +188,6 @@ pub(super) fn ball(cv: &mut Cv, cx: f32, cy: f32, rx: f32, ry: f32, pal: &Pal, l
     }
 }
 
-/// A tapering limb or neck: a string of balls from (x0, y0) to (x1, y1), radius `r0` to `r1`.
-pub(super) fn limb(cv: &mut Cv, x0: f32, y0: f32, x1: f32, y1: f32, r0: f32, r1: f32, pal: &Pal, lift: f32) {
-    let n = ((x1 - x0).hypot(y1 - y0) * 1.5).ceil().max(1.0) as i32;
-    for i in 0..=n {
-        let t = i as f32 / n as f32;
-        let r = r0 + (r1 - r0) * t;
-        ball(cv, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r, r, pal, lift);
-    }
-}
-
 /// The base every statue stands on: two steps and a die with a carved panel and a cornice. Returns the y of its top.
 pub(super) fn statue_plinth(cv: &mut Cv, cx: i32, pal: &Pal, seed: u32) -> i32 {
     for (hw, y, h) in [(28, 113, 5), (23, 108, 5)] {
@@ -217,10 +207,9 @@ pub(super) fn statue_plinth(cv: &mut Cv, cx: i32, pal: &Pal, seed: u32) -> i32 {
     79
 }
 
-/// A statue on a plinth, about 100 pixels tall with its base. `v % 4`: 0 a togate senator holding a scroll, 1 a bronze
-/// rider on a rearing-footed horse (after Marcus Aurelius), 2 the bronze she-wolf over the twins, 3 a winged Victory
-/// holding a wreath above her head on a globe. Every form is built from lit balls, so the figures are round and their
-/// drapery has folds.
+/// A statue on a plinth, about 100 pixels tall with its base. `v % 5`: 0 a togate senator holding a scroll, 1 an orator in
+/// a himation, 2 the bronze she-wolf over the twins, 3 a winged Victory holding a wreath, 4 a cuirassed emperor. The
+/// figures are solid forms rendered by the hero rig (`statuary.rs`), so they are round and their drapery has folds.
 pub fn rome_statue(v: u32) -> Sprite {
     let m = v % 5;
     let mut cv = Cv::new(120, 124);
@@ -228,42 +217,10 @@ pub fn rome_statue(v: u32) -> Sprite {
     let seed = v * 5 + 3;
     let cx = 60;
     let top = statue_plinth(&mut cv, cx, &pal, seed);
-    let c = cx as f32;
     match m {
         0 => statuary::marble_figure(&mut cv, cx, top, statuary::Dress::Toga, 0.0, &pal),
         1 => statuary::marble_figure(&mut cv, cx, top, statuary::Dress::Himation, 0.25, &pal),
-        2 => {
-            let b = bronze();
-            // the she-wolf: lean body with ribs, long legs, head turned back toward the twins
-            for lx in [-12.0f32, -7.0, 7.0, 12.0] {
-                limb(
-                    &mut cv,
-                    c + lx,
-                    62.0,
-                    c + lx + (lx.signum() * 0.5),
-                    top as f32,
-                    3.0,
-                    1.8,
-                    &b,
-                    if lx > 0.0 { 0.0 } else { -0.1 },
-                );
-            }
-            ball(&mut cv, c, 58.0, 17.0, 8.0, &b, 0.0);
-            ball(&mut cv, c + 11.0, 56.0, 8.0, 8.0, &b, 0.06);
-            for k in 0..5 {
-                cv.rect(c as i32 - 9 + k * 3, 56, 1, 6, b[1]);
-            }
-            limb(&mut cv, c + 16.0, 52.0, c + 24.0, 45.0, 5.0, 3.6, &b, 0.08);
-            ball(&mut cv, c + 28.0, 45.0, 5.0, 3.4, &b, 0.1);
-            ball(&mut cv, c + 32.0, 47.0, 2.4, 1.8, &b, 0.0);
-            cv.rect(c as i32 + 25, 40, 2, 4, b[3]);
-            cv.rect(c as i32 + 28, 40, 2, 3, b[2]);
-            limb(&mut cv, c - 15.0, 56.0, c - 23.0, 64.0, 3.0, 1.0, &b, -0.1);
-            for tx in [-4.0f32, 3.0] {
-                ball(&mut cv, c + tx, top as f32 - 4.5, 3.6, 3.4, &pal, 0.0);
-                ball(&mut cv, c + tx - 1.0, top as f32 - 9.0, 2.4, 2.4, &pal, 0.08);
-            }
-        }
+        2 => statuary::she_wolf(&mut cv, cx, top, &bronze()),
         4 => statuary::marble_figure(&mut cv, cx, top, statuary::Dress::Cuirass, -0.2, &pal),
         _ => statuary::marble_figure(&mut cv, cx, top, statuary::Dress::Victory, 0.0, &pal),
     }

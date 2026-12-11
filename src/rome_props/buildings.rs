@@ -380,6 +380,25 @@ pub fn rome_temple(v: u32) -> Sprite {
             let fy = gy as f32 - 16.0 + a.sin() * 16.0;
             column(&mut cv, x as i32, fy as i32, 70, 8, &pal, 2, seed.wrapping_add((a * 10.0) as u32));
         }
+        // the ring architrave: it runs on the capitals all the way round, so it dips towards the viewer in the middle
+        // and rises at the sides, and closes the gap between the columns and the roof
+        for x in (cx as i32 - 76)..=(cx as i32 + 76) {
+            let u = ((x as f32 + 0.5 - cx) / 74.0).clamp(-1.0, 1.0);
+            let nz = (1.0 - u * u).max(0.0).sqrt();
+            let top = (gy as f32 - 16.0 + nz * 16.0 - 71.0) as i32;
+            for y in 96..=top {
+                let k = top - y;
+                let mut l = 0.52 + facing(u * 0.9, 0.0, nz) * 0.36;
+                if k < 2 {
+                    l = 0.3 + (1 - k) as f32 * 0.08;
+                } else if k < 5 {
+                    l += 0.1;
+                } else if k == 5 {
+                    l -= 0.14;
+                }
+                put(&mut cv, x, y, &pal, l);
+            }
+        }
         // the ring entablature and the cone roof
         entablature(&mut cv, 42, 198, 76, &pal, true, seed);
         tiles(&mut cv, &[(38.0, 76.0), (202.0, 76.0), (126.0, 18.0), (114.0, 18.0)], &roof, seed + 4, 0.5, 4);
@@ -639,6 +658,13 @@ pub fn pharos(v: u32) -> Sprite {
     cv.rect(a0 - 4, y1 - 4, t1_w + 8, 4, pal[4]);
     cv.rect(a0 - 4, y1 - 4, t1_w + 8, 1, pal[5]);
     cv.rect(a0 - 3, y1 - 1, t1_w + 6, 1, pal[0]);
+    // the cornice runs back along the side of the tower, and its top is the walkway the second tier stands on
+    let (fa, fy) = ((a1 + 4) as f32, y1 as f32);
+    cv.poly(
+        &[(a0 as f32 - 4.0, fy - 4.0), (fa, fy - 4.0), (fa + 14.0, fy - 11.0), (a0 as f32 + 10.0, fy - 11.0)],
+        pal[4],
+    );
+    cv.poly(&[(fa, fy - 4.0), (fa + 14.0, fy - 11.0), (fa + 14.0, fy - 7.0), (fa, fy)], pal[2]);
     // tier 2: eight-sided, three faces showing, the left lit and the right shaded
     let (t2_w, t2_h) = (30, 56);
     let (b0, b1) = (cx - t2_w / 2, cx + t2_w / 2);
@@ -663,6 +689,12 @@ pub fn pharos(v: u32) -> Sprite {
     }
     cv.rect(b0 - 3, y2 - 3, t2_w + 6, 3, pal[4]);
     cv.rect(b0 - 3, y2 - 3, t2_w + 6, 1, pal[5]);
+    let (fb, fy2) = ((b1 + 3) as f32, y2 as f32);
+    cv.poly(
+        &[(b0 as f32 - 3.0, fy2 - 3.0), (fb, fy2 - 3.0), (fb + 6.0, fy2 - 6.0), (b0 as f32 + 3.0, fy2 - 6.0)],
+        pal[4],
+    );
+    cv.poly(&[(fb, fy2 - 3.0), (fb + 6.0, fy2 - 6.0), (fb + 6.0, fy2 - 3.0), (fb, fy2)], pal[2]);
     // tier 3: a round tower
     let (t3_w, t3_h) = (20, 36);
     let y3 = y2 - 3 - t3_h;
@@ -673,6 +705,25 @@ pub fn pharos(v: u32) -> Sprite {
     }
     cv.rect(cx - 12, y3 - 3, 24, 3, pal[4]);
     cv.rect(cx - 12, y3 - 3, 24, 1, pal[5]);
+    let fy3 = y3 as f32;
+    cv.poly(
+        &[
+            (cx as f32 - 12.0, fy3 - 3.0),
+            (cx as f32 + 12.0, fy3 - 3.0),
+            (cx as f32 + 16.0, fy3 - 5.0),
+            (cx as f32 - 8.0, fy3 - 5.0),
+        ],
+        pal[4],
+    );
+    cv.poly(
+        &[
+            (cx as f32 + 12.0, fy3 - 3.0),
+            (cx as f32 + 16.0, fy3 - 5.0),
+            (cx as f32 + 16.0, fy3 - 2.0),
+            (cx as f32 + 12.0, fy3),
+        ],
+        pal[2],
+    );
     // the lantern: eight small columns round a fire basket under a domed roof of bronze
     let g = bronze();
     cv.rect(cx - 8, y3 - 15, 16, 12, [250, 214, 120]);

@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::art::Part;
-use crate::rig::{Arm, Bone, LEG_K, Leg, Pose, Prim, render, v3};
+use crate::rig::{Arm, Bone, HIP_Y, LEG_K, Leg, Pose, Prim, render, v3};
 
 /// Model units to art pixels: a figure about 64 pixels tall.
 const K: f32 = 0.82;
@@ -242,10 +242,15 @@ fn pose(d: Dress) -> Pose {
     crate::anim::ground(p)
 }
 
-/// Paint a statue of kind `d` into `cv`, its feet at (`cx`, `feet_y`), in the marble ramp `pal`.
-pub fn marble_figure(cv: &mut Cv, cx: i32, feet_y: i32, d: Dress, yaw: f32, pal: &Pal) {
-    let (w, h, ox, oy) = (96, 100, 48, 95);
-    let canvas = render(&parts(d), &pose(d), yaw, K, w, h, ox as f32, oy as f32);
+/// Copy a rendered figure into `cv` with its feet at (`cx`, `feet_y`), in the ramp `pal`.
+fn paint(
+    cv: &mut Cv,
+    canvas: &crate::art::Canvas,
+    (w, h, ox, oy): (i32, i32, i32, i32),
+    cx: i32,
+    feet_y: i32,
+    pal: &Pal,
+) {
     for y in 0..h {
         for x in 0..w {
             let Some(px) = canvas.get(x, y) else { continue };
@@ -265,4 +270,97 @@ pub fn marble_figure(cv: &mut Cv, cx: i32, feet_y: i32, d: Dress, yaw: f32, pal:
             cv.set(cx - ox + x, feet_y - oy + y, c);
         }
     }
+}
+
+/// Paint a statue of kind `d` into `cv`, its feet at (`cx`, `feet_y`), in the marble ramp `pal`.
+pub fn marble_figure(cv: &mut Cv, cx: i32, feet_y: i32, d: Dress, yaw: f32, pal: &Pal) {
+    let (w, h, ox, oy) = (96, 100, 48, 95);
+    let canvas = render(&parts(d), &pose(d), yaw, K, w, h, ox as f32, oy as f32);
+    paint(cv, &canvas, (w, h, ox, oy), cx, feet_y, pal);
+}
+
+/// The she-wolf and the twins, in bronze. A quadruped has no hero skeleton to hang on, so every part is fixed to the
+/// pelvis bone with the animal's own measurements: `g` is a height above the ground, `x` runs towards her head and
+/// `z` towards the viewer. The far legs and ear are a darker material so they stay apart from the near ones.
+fn wolf_parts() -> Vec<Prim> {
+    use Bone::*;
+    let y = |g: f32| g - HIP_Y;
+    // Where each bone sits in the pelvis frame (the default pose has no rotation). Each bone is its own shaded
+    // region, so parts on different bones keep a lit rim and a shadow edge between them.
+    let off = |b: Bone| -> V {
+        match b {
+            Torso => (0.0, 3.0, 0.0),
+            Head => (0.0, 24.0, 0.0),
+            UArmL => (12.2, 20.0, 0.0),
+            UArmR => (-12.2, 20.0, 0.0),
+            ThighL => (5.8, -2.5, 0.0),
+            ThighR => (-5.8, -2.5, 0.0),
+            _ => (0.0, 0.0, 0.0),
+        }
+    };
+    let mv = |b: Bone, p: V| -> V {
+        let o = off(b);
+        (p.0 - o.0, p.1 - o.1, p.2 - o.2)
+    };
+    let mut v: Vec<Prim> = Vec::new();
+    let e = |v: &mut Vec<Prim>, b: Bone, c: V, r: V, m: Part| v.push(ell(b, mv(b, c), r, m));
+    let c = |v: &mut Vec<Prim>, b: Bone, p: V, q: V, ra: f32, rb: f32, m: Part| {
+        v.push(cone(b, mv(b, p), mv(b, q), ra, rb, m))
+    };
+    let s = Part::Skin;
+    let d = Part::Hair;
+    // lean body: deep chest, tucked waist, rounded haunch, and the ridge of the spine
+    e(&mut v, Pelvis, (11.0, y(29.0), 0.0), (11.5, 10.5, 8.0), s);
+    e(&mut v, Pelvis, (-4.0, y(28.5), 0.0), (11.0, 8.0, 6.6), s);
+    e(&mut v, Pelvis, (-16.0, y(29.5), 0.0), (9.0, 9.5, 7.6), s);
+    c(&mut v, Pelvis, (-20.0, y(37.0), 0.0), (17.0, y(38.5), 0.0), 4.6, 5.4, s);
+    // legs: far pair in the darker material, each on its own bone
+    let fore = |v: &mut Vec<Prim>, b: Bone, z: f32, m: Part| {
+        let j = [(14.0, 27.0), (13.0, 16.5), (14.5, 7.0), (16.8, 1.4)];
+        let q = |i: usize| (j[i].0, y(j[i].1), z);
+        c(v, b, q(0), q(1), 4.2, 2.6, m);
+        c(v, b, q(1), q(2), 2.6, 1.9, m);
+        c(v, b, q(2), q(3), 1.9, 1.7, m);
+        e(v, b, (j[3].0 + 1.6, y(1.4), z), (3.2, 1.5, 2.0), m);
+    };
+    let hind = |v: &mut Vec<Prim>, b: Bone, z: f32, m: Part| {
+        let j = [(-15.0, 27.0), (-9.5, 18.0), (-17.5, 9.5), (-15.5, 1.4)];
+        let q = |i: usize| (j[i].0, y(j[i].1), z);
+        c(v, b, q(0), q(1), 6.0, 3.2, m);
+        c(v, b, q(1), q(2), 3.2, 2.0, m);
+        c(v, b, q(2), q(3), 2.0, 1.7, m);
+        e(v, b, (j[3].0 + 1.6, y(1.4), z), (3.2, 1.5, 2.0), m);
+    };
+    fore(&mut v, UArmR, -5.2, d);
+    hind(&mut v, ThighR, -5.2, d);
+    fore(&mut v, UArmL, 5.2, s);
+    hind(&mut v, ThighL, 5.2, s);
+    // tail hanging low, and the neck rising in an arc
+    c(&mut v, Pelvis, (-23.0, y(35.0), 0.0), (-29.0, y(27.0), 0.0), 3.4, 2.4, s);
+    c(&mut v, Pelvis, (-29.0, y(27.0), 0.0), (-31.0, y(16.0), 0.0), 2.4, 1.0, s);
+    c(&mut v, Torso, (19.0, y(36.0), 0.0), (34.0, y(49.0), 0.0), 7.0, 4.4, s);
+    // head turned back over the shoulder towards the twins: skull, muzzle, jaw, nose, eye and ears
+    e(&mut v, Head, (34.0, y(56.0), 0.0), (6.2, 5.2, 4.8), s);
+    c(&mut v, Head, (31.0, y(55.0), 0.0), (20.0, y(52.5), 0.0), 3.6, 2.3, s);
+    c(&mut v, Head, (30.0, y(52.5), 0.0), (21.0, y(50.0), 0.0), 2.3, 1.5, s);
+    e(&mut v, Head, (19.2, y(52.2), 0.0), (1.8, 1.5, 1.6), Part::Outline);
+    e(&mut v, Head, (30.5, y(57.5), 4.0), (1.0, 0.8, 0.6), Part::Eye);
+    c(&mut v, Head, (35.5, y(59.0), 1.5), (37.5, y(66.0), 1.0), 2.2, 0.5, s);
+    c(&mut v, Head, (33.0, y(59.5), -2.5), (33.5, y(65.5), -3.0), 2.0, 0.5, d);
+    // the twins under her, reaching up to be fed (their own region, so they stand out from her belly)
+    for (x0, lean) in [(-5.0f32, 0.0f32), (5.5, 1.0)] {
+        let m = Part::Gold;
+        e(&mut v, Torso, (x0, y(6.5), 1.0), (4.8, 3.4, 3.2), m);
+        e(&mut v, Torso, (x0 + 3.0 + lean, y(11.5), 1.0), (2.9, 3.0, 2.7), m);
+        c(&mut v, Torso, (x0 - 1.0, y(8.0), 3.0), (x0 + 1.0 + lean, y(15.0), 3.0), 1.1, 0.9, m);
+        c(&mut v, Torso, (x0 - 3.0, y(4.0), 2.5), (x0 - 6.0, y(1.2), 2.5), 1.4, 1.2, m);
+    }
+    v
+}
+
+/// Paint the bronze she-wolf into `cv`, her feet at (`cx`, `feet_y`), in the bronze ramp `pal`.
+pub fn she_wolf(cv: &mut Cv, cx: i32, feet_y: i32, pal: &Pal) {
+    let (w, h, ox, oy) = (112, 100, 48, 96);
+    let canvas = render(&wolf_parts(), &Pose::default(), 0.0, 1.08, w, h, ox as f32, oy as f32);
+    paint(cv, &canvas, (w, h, ox, oy), cx, feet_y, pal);
 }

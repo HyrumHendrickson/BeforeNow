@@ -32,6 +32,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   pictures. The four Green Hollows rooms must pass it.
 
 ### Changed
+- The round temple's columns carry a ring architrave that closes the gap to the roof, and each lighthouse tier has a walkway top and a side face on its cornice.
+- The bronze she-wolf of the Marble Dominion is a solid, shaded figure with a turned head, separate legs and twins beneath her, rendered by the same rig as the heroes.
 - Hillfort ramparts are raised banks: they stand up out of the ground, show a lit top and a shaded outer face, and cast their shadow into the ditch like every other object.
 - The forum paving of the Marble Dominion is a floor: slabs foreshortened to the game's slant and set in a plain grid, on a raised platform of blocks with a front face and a contact shadow.
 - Rome's buildings are solid: the podium temple has a flank entablature, a roof as long as the building and a floor under its side columns; the tombs have the top of their base showing; the shrine tomb has a cella end and roof flank; the nymphaeum has a roof flank and a wall top; the triumphal arch's passage is a real tunnel (left wall, vault, paved floor and the far end open); the amphitheatre is bent into an oval so its base, tiers and rim curve together.
