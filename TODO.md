@@ -6,6 +6,8 @@ Keep this file short. Move finished items to `CHANGELOG.md`.
 
 Done: Green Hollows (rooms 0-3), Rimelands (4-7), Marble Dominion (8, 11-13). All other rooms still use the old art.
 
+NOTE: the three finished clusters are all broken, they need serious work to fix. shadows are messed up, lots of visuals break the 3d illusion and dont follow rules of perspective, the northern lights need to be redon, some buildings are missing sections, and the statues need to be fully redone, they need to look as detailed as the charecter (but still white of course).
+
 Next: **repaint the Olive Coast** (Greece; rooms 9, 14-16, 45, 46; see the world guide in `AGENTS.md`) as a total redo, one
 patch, then stop for the user's review. Then the other clusters in id order.
 
