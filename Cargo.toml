@@ -1,9 +1,12 @@
 [package]
-name = "zelda_like"
+name = "before_now"
 version = "0.26.0"
 description = "A 2D pixel-art adventure game inspired by classic top-down action RPGs, built with macroquad"
 license = "MIT"
 readme = "README.md"
+repository = "https://github.com/HyrumHendrickson/BeforeNow"
+homepage = "https://github.com/HyrumHendrickson/BeforeNow"
+publish = false # a game, not a library: releases are built by .github/workflows/release.yml
 keywords = ["game", "pixel-art", "macroquad", "2d"]
 categories = ["games"]
 rust-version = "1.85"
@@ -11,3 +14,7 @@ edition = "2024"
 
 [dependencies]
 macroquad = "0.4.16"
+
+[profile.release]
+lto = "thin"
+strip = true

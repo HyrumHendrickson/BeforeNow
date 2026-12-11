@@ -15,11 +15,14 @@ flamegraph.svg
 /coverage/
 /tarpaulin-report.html
 
-# Local player data (written to the save dir; guards against PIXEL_QUEST_SAVE_DIR pointing into the repo)
+# Local player data (written to the save dir; guards against BEFORE_NOW_SAVE_DIR pointing into the repo)
 slot*.sav
 controls.cfg
 options.cfg
 *.tmp
+
+# Release packaging output
+/dist/
 
 # Screenshots and captures from local testing (docs/images is tracked and unaffected)
 /screenshots/

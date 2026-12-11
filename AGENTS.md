@@ -6,7 +6,7 @@ Guidance for AI coding agents (and humans) working on Before Now.
 
 Before Now is a game about experiencing the beauty of the world: a hero walks and sails through rooms built from humanity's
 old places, art and culture (stone circles, longhouses, forums, pyramids, monasteries, palaces, shrines, reefs, jungle
-temples, island statues). It plays loosely like the first *Zelda* (one screen per room, exits at the edges) at a high pixel
+temples, island statues). It plays like the classic top-down adventure games (one screen per room, exits at the edges) at a high pixel
 resolution, but exploration and looking are the point; combat and items come later and must serve that.
 
 Design principles that follow from this:
@@ -67,7 +67,8 @@ All three of fmt, clippy and test must be clean before a change is complete. CI 
   shared, so draw at most one hero per frame through `draw_world` and one through `draw_live`.
 - `controls.rs`: `Action` enum and `Controls`. Gameplay code asks `controls.down(Action)` or `pressed(Action)`;
   never hardcode gameplay keys. Menus intentionally use fixed navigation keys.
-- `save.rs`: text `key=value` slot files, atomic write (temp file then rename). Validate on decode. Version 1
+- `save.rs`: text `key=value` slot files in `before_now` (the game's first name was Pixel Quest; `migrate_legacy` copies the old
+  `pixel_quest` folder once and must keep working), atomic write (temp file then rename). Validate on decode. Version 1
   saves used a 960x540 world and are scaled by 2 on load; version 3 adds `room`; version 4 renumbers the rooms (older saves start in room 0).
 - `canvas.rs`, `props.rs`, `rooms.rs`, `world.rs`: the map. Everything is painted in code at art resolution (960x540,
   one art pixel is 2x2 render pixels). `props.rs` has one painter per `Kind` plus its blocking `footprint`; `rooms.rs`
@@ -75,15 +76,15 @@ All three of fmt, clippy and test must be clean before a change is complete. CI 
   `WorldGfx` (textures). Room ids are persisted in saves: only add new ids at the end. To add a room, write a builder in
   `rooms.rs`, add it to `build()`, connect it with an entry in `LINKS` (both exits are made from it; a room has at most one exit per side) or a `Dock` for
   boats, and run the tests: they check that
-  exits are reciprocal, arrivals are free and every exit is reachable. `PQ_SPRITES=/tmp/s.ppm cargo test dump_sprites` and
-  `PQ_ROOMS=/tmp/room cargo test dump_rooms` write contact sheets to look at.
+  exits are reciprocal, arrivals are free and every exit is reachable. `BN_SPRITES=/tmp/s.ppm cargo test dump_sprites` and
+  `BN_ROOMS=/tmp/room cargo test dump_rooms` write contact sheets to look at.
 - The world map (`worldmap.rs`) has an overview (cluster tiles at `overview_pos`) and a per-cluster view that uses `POS`; a new
   cluster needs an `overview_pos` entry and a `PALETTE` colour (tests check both).
 - Docks follow a compass rule (pier on the shore facing the destination; arrival on the opposite shore). Update `geo()` in the
   `rooms.rs` tests when adding a docked room: `every_pier_faces_the_way_the_boat_goes` checks it.
 - Loading: `WorldGfx::start_bake` paints rooms on worker threads (room 0 first) and `Baker::pump` uploads the textures a
   little each frame, so the title screen opens at once. Draw code must tolerate missing textures; gameplay shows a progress
-  screen until `Baker::done()`. `PQ_TIMING=1` prints timings; `PQ_TIME=1 cargo test --release where_the_time_goes` profiles painting.
+  screen until `Baker::done()`. `BN_TIMING=1` prints timings; `BN_TIME=1 cargo test --release where_the_time_goes` profiles painting.
 - `options.rs`: `Options` (currently `world_map`, default off) in `options.cfg`. `worldmap.rs`: `POS` gives every room a
   grid square (east is +column, south is +row); a new room needs an entry there, and the tests check that links agree with
   it. The map is only reachable when `Options::world_map` is on.
@@ -203,12 +204,12 @@ developers; they never appear in the game.
 
 ## Previewing heroes and testing the UI
 
-- Every hero from eight angles: `PQ_SHEET=/tmp/sheet.ppm cargo test dump_heroes`.
-- One hero through walking, jumping and swinging: `PQ_ANIM=/tmp/anim.ppm PQ_HERO=1 PQ_YAW=0.6 cargo test dump_anim`
+- Every hero from eight angles: `BN_SHEET=/tmp/sheet.ppm cargo test dump_heroes`.
+- One hero through walking, jumping and swinging: `BN_ANIM=/tmp/anim.ppm BN_HERO=1 BN_YAW=0.6 cargo test dump_anim`
   (view with `convert /tmp/anim.ppm /tmp/anim.png`).
-- Render time per hero: `PQ_TIME=1 cargo test --release time_render -- --nocapture` (about 3 ms in the world).
+- Render time per hero: `BN_TIME=1 cargo test --release time_render -- --nocapture` (about 3 ms in the world).
 - Headless UI checks on Linux: run under `xvfb-run` with `LIBGL_ALWAYS_SOFTWARE=1` and
-  `PIXEL_QUEST_SAVE_DIR=<temp dir>` so real saves are untouched; inject keys with XTEST and capture with
+  `BEFORE_NOW_SAVE_DIR=<temp dir>` so real saves are untouched; inject keys with XTEST and capture with
   `import -window root`.
 
 ## Definition of done

@@ -6,6 +6,21 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- The game is called Before Now everywhere: the crate and binary are `before_now`, the save folder is `before_now`,
+  the save-folder override is `BEFORE_NOW_SAVE_DIR` and the developer test variables start with `BN_` instead of `PQ_`.
+  Saves and settings in the old `pixel_quest` folder are copied to the new folder on first run (the old folder is kept).
+  `PIXEL_QUEST_SAVE_DIR` is no longer read.
+- Release builds on Windows no longer open a console window; release profile uses thin LTO and strips symbols.
+- CI also runs on pushes to `master`, builds on Windows and macOS as well as Linux, and has least-privilege permissions.
+- The README and AGENTS.md no longer compare the game to a named commercial series.
+
+### Added
+- A release workflow: pushing a `v*` tag builds Windows, macOS and Linux packages and attaches them to a GitHub release.
+- `.gitattributes` (stable line endings and binary images), a release checklist in CONTRIBUTING.md, and grouped
+  Dependabot updates.
+- A test that the old save folder is migrated once and never overwrites newer saves.
+
+### Documentation
 - README: a statement of the project's purpose, a status section, an updated feature list and a real roadmap.
 - AGENTS.md: purpose and design principles, a checklist for adding a cluster, and a world guide saying what each cluster and
   room is based on.

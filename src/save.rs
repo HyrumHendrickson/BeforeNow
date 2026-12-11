@@ -1,13 +1,17 @@
 //! Save files: three slots stored as small `key=value` text files.
 //!
-//! Location (override with the `PIXEL_QUEST_SAVE_DIR` environment variable):
-//!   Windows: %APPDATA%\pixel_quest
-//!   macOS:   ~/Library/Application Support/pixel_quest
-//!   Other:   $XDG_DATA_HOME/pixel_quest or ~/.local/share/pixel_quest
+//! Location (override with the `BEFORE_NOW_SAVE_DIR` environment variable):
+//!   Windows: %APPDATA%\before_now
+//!   macOS:   ~/Library/Application Support/before_now
+//!   Other:   $XDG_DATA_HOME/before_now or ~/.local/share/before_now
+//!
+//! The game was first called Pixel Quest and kept its files in a `pixel_quest` folder. On first run the files found
+//! there are copied into the new folder (see `migrate_legacy`); the old folder is left untouched.
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use crate::characters::CHAR_COUNT;
 
@@ -25,11 +29,31 @@ pub struct SaveData {
     pub room: usize,
 }
 
+/// Folder name of the current game and of its first name (see the module comment).
+const DIR_NAME: &str = "before_now";
+const LEGACY_DIR_NAME: &str = "pixel_quest";
+/// The files a player can have in the folder; only these are carried over by `migrate_legacy`.
+const LEGACY_FILES: [&str; 5] = ["slot1.sav", "slot2.sav", "slot3.sav", "controls.cfg", "options.cfg"];
+
+/// The folder that holds saves and settings. Decided once per run; the first call migrates saves from the old
+/// `pixel_quest` folder when there is nothing in the new one yet.
 pub fn save_dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("PIXEL_QUEST_SAVE_DIR") {
-        return PathBuf::from(d);
-    }
-    let base = if cfg!(target_os = "windows") {
+    static DIR: OnceLock<PathBuf> = OnceLock::new();
+    DIR.get_or_init(|| {
+        if let Some(d) = std::env::var_os("BEFORE_NOW_SAVE_DIR") {
+            return PathBuf::from(d);
+        }
+        let base = data_base().unwrap_or_else(|| PathBuf::from("."));
+        let dir = base.join(DIR_NAME);
+        // A failed migration is not fatal: the player simply starts fresh and the old files stay where they are.
+        let _ = migrate_legacy(&base.join(LEGACY_DIR_NAME), &dir);
+        dir
+    })
+    .clone()
+}
+
+fn data_base() -> Option<PathBuf> {
+    if cfg!(target_os = "windows") {
         std::env::var_os("APPDATA").map(PathBuf::from)
     } else if cfg!(target_os = "macos") {
         std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support"))
@@ -37,8 +61,23 @@ pub fn save_dir() -> PathBuf {
         std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
-    };
-    base.unwrap_or_else(|| PathBuf::from(".")).join("pixel_quest")
+    }
+}
+
+/// Copies saves and settings from the old folder to the new one, but only when the old folder exists and the new one
+/// does not, so it never overwrites anything. The old files are kept (copied, not moved).
+pub fn migrate_legacy(old: &Path, new: &Path) -> io::Result<()> {
+    if new.exists() || !old.is_dir() {
+        return Ok(());
+    }
+    fs::create_dir_all(new)?;
+    for name in LEGACY_FILES {
+        let from = old.join(name);
+        if from.is_file() {
+            fs::copy(&from, new.join(name))?;
+        }
+    }
+    Ok(())
 }
 
 fn slot_path(dir: &Path, slot: usize) -> PathBuf {
@@ -176,7 +215,7 @@ mod tests {
 
     #[test]
     fn files_store_load_delete() {
-        let dir = std::env::temp_dir().join(format!("pq_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("bn_test_{}", std::process::id()));
         assert_eq!(load_in(&dir, 1), None);
         store_in(&dir, 1, &sample()).unwrap();
         assert_eq!(load_in(&dir, 1), Some(sample()));
@@ -185,6 +224,31 @@ mod tests {
         assert_eq!(load_in(&dir, 1), None);
         delete_in(&dir, 1).unwrap(); // deleting twice is fine
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn migrates_old_folder_once_and_never_overwrites() {
+        let root = std::env::temp_dir().join(format!("bn_mig_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let (old, new) = (root.join(LEGACY_DIR_NAME), root.join(DIR_NAME));
+        // nothing to migrate: no error, and no folder is created
+        migrate_legacy(&old, &new).unwrap();
+        assert!(!new.exists());
+        // old saves and settings are copied; unrelated files are not
+        store_in(&old, 0, &sample()).unwrap();
+        fs::write(old.join("controls.cfg"), "version=1\n").unwrap();
+        fs::write(old.join("notes.txt"), "keep out").unwrap();
+        migrate_legacy(&old, &new).unwrap();
+        assert_eq!(load_in(&new, 0), Some(sample()));
+        assert!(new.join("controls.cfg").is_file());
+        assert!(!new.join("notes.txt").exists());
+        assert_eq!(load_in(&old, 0), Some(sample()), "the old folder is left as it was");
+        // a second run never overwrites what the player has done since
+        let newer = SaveData { play_secs: 99.0, ..sample() };
+        store_in(&new, 0, &newer).unwrap();
+        migrate_legacy(&old, &new).unwrap();
+        assert_eq!(load_in(&new, 0), Some(newer));
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

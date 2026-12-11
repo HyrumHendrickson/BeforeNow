@@ -4307,11 +4307,11 @@ mod tests {
         }
     }
 
-    /// `PQ_SPRITES=/tmp/s.ppm cargo test dump_sprites` writes every sprite on a green sheet.
+    /// `BN_SPRITES=/tmp/s.ppm cargo test dump_sprites` writes every sprite on a green sheet.
     #[test]
     fn dump_sprites() {
-        let Ok(path) = std::env::var("PQ_SPRITES") else { return };
-        let want: Vec<Kind> = match std::env::var("PQ_KINDS") {
+        let Ok(path) = std::env::var("BN_SPRITES") else { return };
+        let want: Vec<Kind> = match std::env::var("BN_KINDS") {
             Ok(list) => list.split(',').filter_map(|n| ALL.iter().copied().find(|k| format!("{k:?}") == n)).collect(),
             Err(_) => ALL.to_vec(),
         };

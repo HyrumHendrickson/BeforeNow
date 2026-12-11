@@ -381,33 +381,33 @@ mod tests {
         assert_eq!(distinct.len() as f32, FACINGS);
     }
 
-    /// Every hero from eight angles: `PQ_SHEET=/tmp/sheet.ppm cargo test dump_heroes`.
+    /// Every hero from eight angles: `BN_SHEET=/tmp/sheet.ppm cargo test dump_heroes`.
     #[test]
     fn dump_heroes() {
-        let Ok(path) = std::env::var("PQ_SHEET") else { return };
+        let Ok(path) = std::env::var("BN_SHEET") else { return };
         let mut cells = Vec::new();
         for ch in 0..CHAR_COUNT {
             for k in 0..8 {
                 let yaw = k as f32 * std::f32::consts::FRAC_PI_4;
-                let k: f32 = std::env::var("PQ_SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(0.5);
+                let k: f32 = std::env::var("BN_SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(0.5);
                 cells.push(cell(ch, &anim::idle(ch), yaw, k, 240, 330, 120.0, 270.0));
             }
         }
         write_sheet(&path, &cells, 8, 240, 330);
     }
 
-    /// One hero through walking, jumping and swinging: `PQ_ANIM=/tmp/anim.ppm PQ_HERO=1 cargo test dump_anim`.
+    /// One hero through walking, jumping and swinging: `BN_ANIM=/tmp/anim.ppm BN_HERO=1 cargo test dump_anim`.
     #[test]
     fn dump_anim() {
-        let Ok(path) = std::env::var("PQ_ANIM") else { return };
-        let ch: usize = std::env::var("PQ_HERO").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
-        let yaw = std::env::var("PQ_YAW").ok().and_then(|s| s.parse().ok()).unwrap_or(0.6f32);
+        let Ok(path) = std::env::var("BN_ANIM") else { return };
+        let ch: usize = std::env::var("BN_HERO").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
+        let yaw = std::env::var("BN_YAW").ok().and_then(|s| s.parse().ok()).unwrap_or(0.6f32);
         let w = CHARS[ch].weapon;
-        let k: f32 = std::env::var("PQ_SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(0.5) * HERO_SIZE;
+        let k: f32 = std::env::var("BN_SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(0.5) * HERO_SIZE;
         let (cw, chh, ox, oy) = (150, 200, 75.0, 170.0);
         let mut cells = Vec::new();
-        // walking (PQ_MODE=walk|side|idle shows only that, sixteen frames over a full cycle)
-        let mode = std::env::var("PQ_MODE").unwrap_or_default();
+        // walking (BN_MODE=walk|side|idle shows only that, sixteen frames over a full cycle)
+        let mode = std::env::var("BN_MODE").unwrap_or_default();
         let dir = if mode == "side" { vec2(0.0, 1.0) } else { vec2(1.0, 0.0) };
         let moving = if mode == "idle" { Vec2::ZERO } else { dir };
         let mut a = Animator::new(ch);
@@ -462,10 +462,10 @@ mod tests {
 mod timing {
     use super::*;
 
-    /// `PQ_TIME=1 cargo test --release time_render -- --nocapture`
+    /// `BN_TIME=1 cargo test --release time_render -- --nocapture`
     #[test]
     fn time_render() {
-        if std::env::var("PQ_TIME").is_err() {
+        if std::env::var("BN_TIME").is_err() {
             return;
         }
         for (ch, def) in CHARS.iter().enumerate() {

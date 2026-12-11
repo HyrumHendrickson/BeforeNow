@@ -60,7 +60,7 @@ mod tests {
         let on = Options { world_map: true };
         assert_eq!(Options::decode(&on.encode()), on);
         assert_eq!(Options::decode(&Options::default().encode()), Options::default());
-        let dir = std::env::temp_dir().join(format!("pq_opt_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("bn_opt_{}", std::process::id()));
         on.store_in(&dir).unwrap();
         let text = std::fs::read_to_string(dir.join("options.cfg")).unwrap();
         assert_eq!(Options::decode(&text), on);

@@ -1769,10 +1769,10 @@ fn sway_of(kind: Kind) -> f32 {
 mod timing {
     use super::*;
 
-    /// `PQ_TIME=1 cargo test --release where_the_time_goes -- --nocapture` shows where loading time goes.
+    /// `BN_TIME=1 cargo test --release where_the_time_goes -- --nocapture` shows where loading time goes.
     #[test]
     fn where_the_time_goes() {
-        if std::env::var_os("PQ_TIME").is_none() {
+        if std::env::var_os("BN_TIME").is_none() {
             return;
         }
         let rooms = crate::rooms::build();

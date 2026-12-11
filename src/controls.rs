@@ -342,7 +342,7 @@ mod tests {
 
     #[test]
     fn store_and_load_file() {
-        let dir = std::env::temp_dir().join(format!("pq_ctl_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("bn_ctl_{}", std::process::id()));
         let mut c = Controls::default();
         c.rebind(Action::Jump, 0, Some(KeyCode::Tab));
         c.store_in(&dir).unwrap();

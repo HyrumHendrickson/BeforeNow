@@ -5,13 +5,14 @@ world built from humanity's old places, art and culture. The aim is simple: let 
 the world, one screen at a time. Stone circles, longhouses, forums, pyramids, monasteries, palaces, shrines, reefs,
 jungle temples and island statues each get a room of their own, joined by paths, gaps in the tree walls and boats.
 
-It plays loosely like the original *The Legend of Zelda* (one screen per room, a hero with a weapon, exits at the edges)
+It plays like the classic top-down adventure games (one screen per room, a hero with a weapon, exits at the edges)
 but is rendered at a high pixel resolution (1920x1080 render target). Every name in the game is invented, and all art
 is generated procedurally at startup; the repository contains no image assets.
 
 **Status:** an exploration game. The world is large (56 rooms in 13 clusters) and alive with small animations, but
 there are no enemies, items or goals yet; see the [roadmap](#roadmap).
 
+[![CI](https://github.com/HyrumHendrickson/BeforeNow/actions/workflows/ci.yml/badge.svg)](https://github.com/HyrumHendrickson/BeforeNow/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Rust: 2024 edition](https://img.shields.io/badge/rust-2024%20edition-orange.svg)
 
@@ -44,6 +45,12 @@ The world map (switch it on under Settings, then press M):
 Click a land to open it:
 
 ![A cluster on the map](docs/images/map_cluster.png)
+
+## Download
+
+Prebuilt builds for Windows, macOS (Apple silicon) and Linux are attached to each
+[release](https://github.com/HyrumHendrickson/BeforeNow/releases). Unzip and run `before_now`; nothing else needs to be
+installed. The builds are not code-signed, so Windows SmartScreen or macOS Gatekeeper may warn on first launch.
 
 ## Build and run
 
@@ -85,12 +92,12 @@ Saves (`slot1.sav` to `slot3.sav`), `controls.cfg` and `options.cfg` are plain t
 
 | Platform | Directory                                        |
 | -------- | ------------------------------------------------ |
-| Windows  | `%APPDATA%\pixel_quest`                          |
-| macOS    | `~/Library/Application Support/pixel_quest`      |
-| Linux    | `$XDG_DATA_HOME/pixel_quest` or `~/.local/share/pixel_quest` |
+| Windows  | `%APPDATA%\before_now`                           |
+| macOS    | `~/Library/Application Support/before_now`       |
+| Linux    | `$XDG_DATA_HOME/before_now` or `~/.local/share/before_now` |
 
-Set `PIXEL_QUEST_SAVE_DIR` to override the location. (The folder keeps its original `pixel_quest` name so existing
-saves are still found.)
+Set `BEFORE_NOW_SAVE_DIR` to override the location. The game was first called Pixel Quest; on first run, saves and
+settings found in the old `pixel_quest` folder are copied into the new one (the old folder is left untouched).
 
 ## Project layout
 

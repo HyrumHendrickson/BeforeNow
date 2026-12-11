@@ -2368,10 +2368,10 @@ mod tests {
         assert!(p.y >= from.y - 0.01 || !r.blocked(p / 2.0));
     }
 
-    /// `PQ_ROOMS=/tmp/room cargo test dump_rooms` writes /tmp/room0.ppm ... for every room.
+    /// `BN_ROOMS=/tmp/room cargo test dump_rooms` writes /tmp/room0.ppm ... for every room.
     #[test]
     fn dump_rooms() {
-        let Ok(prefix) = std::env::var("PQ_ROOMS") else { return };
+        let Ok(prefix) = std::env::var("BN_ROOMS") else { return };
         for r in &build() {
             let mut cv = paint_ground(r, 0);
             for p in &r.props {
@@ -2379,7 +2379,7 @@ mod tests {
                 cv.blit(&s.cv, p.x.round() as i32 - s.ox, p.y.round() as i32 - s.oy);
             }
             for i in 0..r.exits.len() {
-                if std::env::var("PQ_NOMARK").is_ok() {
+                if std::env::var("BN_NOMARK").is_ok() {
                     break;
                 }
                 let (a, _) = r.arrival(i);

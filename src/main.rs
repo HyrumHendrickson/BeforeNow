@@ -3,6 +3,9 @@
 //! Everything is drawn in a 960x540 virtual pixel space and scaled to the
 //! window (see `gfx.rs`).
 
+// Release builds on Windows are GUI programs: no console window opens behind the game.
+#![cfg_attr(all(target_os = "windows", not(debug_assertions)), windows_subsystem = "windows")]
+
 mod ambient;
 mod anim;
 mod art;
@@ -1450,7 +1453,7 @@ async fn main() {
         baker.pump(&mut assets.world, std::time::Duration::from_millis(8));
         next_frame().await;
     }
-    if std::env::var_os("PQ_TIMING").is_some() {
+    if std::env::var_os("BN_TIMING").is_some() {
         eprintln!("title ready after {:?}", t0.elapsed());
     }
     let mut app = App::new();

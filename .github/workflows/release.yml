@@ -1,0 +1,70 @@
+name: Release
+
+# Push a tag such as v0.27.0 (it must match the version in Cargo.toml) to build and publish a release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  create:
+    name: Create release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the tag matches Cargo.toml
+        run: |
+          ver=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          if [ "v$ver" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match Cargo.toml version $ver" >&2
+            exit 1
+          fi
+      - name: Create the GitHub release
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          awk -v v="$ver" '/^## \[/ { keep = index($0, "[" v "]") > 0 } keep' CHANGELOG.md > notes.md
+          if [ -s notes.md ]; then notes="--notes-file notes.md"; else notes="--generate-notes"; fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Before Now $ver" $notes
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: create
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, name: linux-x86_64, bin: before_now }
+          - { os: windows-latest, name: windows-x86_64, bin: before_now.exe }
+          - { os: macos-latest, name: macos-arm64, bin: before_now }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install system libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libx11-dev libxi-dev
+      - run: cargo build --release --locked
+      - name: Package
+        shell: bash
+        run: |
+          pkg="before_now-${GITHUB_REF_NAME}-${{ matrix.name }}"
+          mkdir -p "dist/$pkg"
+          cp "target/release/${{ matrix.bin }}" README.md LICENSE CHANGELOG.md "dist/$pkg/"
+          cd dist
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            7z a -tzip "$pkg.zip" "$pkg"
+            echo "ASSET=dist/$pkg.zip" >> "$GITHUB_ENV"
+          else
+            tar -czf "$pkg.tar.gz" "$pkg"
+            echo "ASSET=dist/$pkg.tar.gz" >> "$GITHUB_ENV"
+          fi
+      - name: Upload to the release
+        shell: bash
+        run: gh release upload "$GITHUB_REF_NAME" "$ASSET" --repo "$GITHUB_REPOSITORY"
