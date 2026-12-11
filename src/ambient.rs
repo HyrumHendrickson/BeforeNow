@@ -27,8 +27,6 @@ pub enum Ambient {
     Macaws { n: usize },
     /// A line of warriors performing a haka at (x, y), once in a while, between spells of standing quiet.
     Haka { x: f32, y: f32 },
-    /// Dawn over a ring of standing stones centred on (cx, cy): a slow sunrise sends warm light across the stones.
-    Dawn { cx: f32, cy: f32, rx: f32, ry: f32 },
     /// Curtains of green and violet light drifting over the north of the room.
     Aurora,
     /// A kangaroo hopping to and fro about (x, y) within `range` art pixels.
@@ -79,7 +77,6 @@ pub fn draw(room: &Room, t: f32) {
             Ambient::Birds { cx, cy, rx, ry, n } => birds(cx, cy, rx, ry, n, t),
             Ambient::Macaws { n } => macaws(n, t, room.seed),
             Ambient::Haka { x, y } => haka(x, y, t),
-            Ambient::Dawn { cx, cy, rx, ry } => dawn(cx, cy, rx, ry, t),
             Ambient::Aurora => aurora(t),
             Ambient::Roo { x, y, range } => roo(x, y, range, t, (x + y) as i32),
         }
@@ -525,34 +522,6 @@ fn ripples(px: f32, py: f32, t: f32) {
     }
 }
 
-/// A slow sunrise (about 26 seconds from first light to full day and back): a low sun to the east, long bars of
-/// warm light running across the ring, and a golden wash over the stones.
-fn dawn(cx: f32, cy: f32, rx: f32, ry: f32, t: f32) {
-    let ph = (t / 26.0).fract();
-    let k = (ph * std::f32::consts::PI).sin().max(0.0).powf(0.8);
-    if k <= 0.01 {
-        return;
-    }
-    let sun = (cx + rx * 2.05, cy - ry * 0.35 - k * 12.0);
-    for i in -3..=3 {
-        let end = (cx - rx * 1.3, cy + i as f32 * ry * 0.34 + 20.0);
-        draw_line(sun.0 * 2.0, sun.1 * 2.0, end.0 * 2.0, end.1 * 2.0, 26.0, Color::new(1.0, 0.82, 0.46, 0.15 * k));
-    }
-    for j in 0..5 {
-        let s = 1.25 - j as f32 * 0.2;
-        draw_ellipse(
-            cx * 2.0,
-            (cy + 10.0) * 2.0,
-            rx * 2.0 * s,
-            ry * 2.0 * s,
-            0.0,
-            Color::new(1.0, 0.8, 0.42, 0.07 * k),
-        );
-    }
-    draw_circle(sun.0 * 2.0, sun.1 * 2.0, 48.0, Color::new(1.0, 0.8, 0.4, 0.22 * k));
-    draw_circle(sun.0 * 2.0, sun.1 * 2.0, 30.0, Color::new(1.0, 0.94, 0.66, 1.0 * k));
-}
-
 /// Northern lights: three drifting curtains of green, teal and violet, brightest at their lower edge.
 fn aurora(t: f32) {
     let cols: [[u8; 3]; 3] = [[96, 255, 164], [88, 214, 236], [190, 120, 244]];
@@ -618,22 +587,23 @@ fn roo(x: f32, y: f32, range: f32, t: f32, seed: i32) {
 
 /// Cloud shadows sliding slowly across the ground: stacked ellipses make soft edges.
 fn clouds(t: f32, seed: u32) {
+    // faint, wide shadows that drift slowly; they must never read as the whole screen flashing
     for i in 0..3 {
         let h = |k: i32| rnd(i, k, seed ^ 0x51);
-        let w = 240.0 + h(1) * 220.0;
+        let w = 200.0 + h(1) * 160.0;
         let span = AW as f32 + w * 2.0;
-        let x = (t * (5.0 + h(2) * 4.0) + h(3) * span).rem_euclid(span) - w;
+        let x = (t * (2.5 + h(2) * 2.0) + h(3) * span).rem_euclid(span) - w;
         let y = 90.0 + h(4) * 360.0;
-        for j in 0..7 {
-            let k = 1.0 - j as f32 * 0.13;
-            draw_ellipse(x * 2.0, y * 2.0, w * k, w * 0.34 * k, 0.0, Color::new(0.02, 0.05, 0.12, 0.022));
+        for j in 0..10 {
+            let k = 1.0 - j as f32 * 0.09;
+            draw_ellipse(x * 2.0, y * 2.0, w * k, w * 0.3 * k, 0.0, Color::new(0.02, 0.05, 0.12, 0.0075));
             draw_ellipse(
                 (x + w * 0.5) * 2.0,
                 (y + 14.0) * 2.0,
                 w * 0.7 * k,
-                w * 0.26 * k,
+                w * 0.22 * k,
                 0.0,
-                Color::new(0.02, 0.05, 0.12, 0.016),
+                Color::new(0.02, 0.05, 0.12, 0.006),
             );
         }
     }

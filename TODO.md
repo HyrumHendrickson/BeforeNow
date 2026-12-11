@@ -2,29 +2,51 @@
 
 Plans for work that is not finished yet. Move an item to `CHANGELOG.md` when it ships, and keep this file short.
 
-## In progress: finish the Green Hollows (rooms 0-3)
+## Status
 
-The first repaint kept most silhouettes. The standard for every cluster is a total redo of each room, not a new paint job.
+Done: the Green Hollows (rooms 0-3): help-text setting, layout audit and new floor plans, redesigned sprites, fused
+winding roads, ground skirts, layered trees (81 looks), 12-frame cross-faded sea, wandering sheep, deer, hares and
+bison, a procedural tune with a MUSIC setting, canopy fade over the hero, direction-dependent walking speed, jumping
+over low obstacles. See `CHANGELOG.md`.
 
-- [x] Help text: a "Show help text" setting for the bottom hint line, saved in `options.cfg`, on by default.
-- [x] Floor plans: an audit test and debug overlay (prop overlaps, props on paths or exits, props clipped by the room
-      edge, unreachable areas), then rework the four layouts by hand. Room ids and exits stay fixed.
-- [x] New designs, not recolours, for every sprite: roundhouses, boats, barrow, cauldron, standing stones, trilithons,
-      barrels, bonfire, bison and so on. Change the silhouette and the construction, not only the shading.
-- [x] Ground integration (patch 2): mounds painted into the terrain as lit swells with grass skirts, contact shadows and skirts
-      under props.
-- [x] Roads (patch 2): seeded meandering splines merged into one distance field per room, so junctions blend and nothing is
-      straight. Check first whether paths affect gameplay.
-- [ ] Layers (patch 2): backdrop, ground and decals, y-sorted props, canopy and foreground (crowns drawn over the hero and faded
-      where the hero stands behind them, gentle sway).
-- [x] Trees (patch 2): composed from layers (trunk x3, crown x3, tint x3, details x3 = 81 looks per species) with several
-      species, chosen per placement from a seed and cached.
-- [x] Creatures (patch 3): sheep, deer, hare and bison graze, walk, rest and flee (`creatures.rs`). Still to do: herd cohesion,
-      crows, and converting the other rooms' animals (kangaroos, llamas and so on) as their clusters are redone.
-- [x] Water (patch 2): smooth the animation (more frames, cross-faded at draw time instead of 4 frames stepping at 3.2 per second).
-- [x] Music (patch 3): procedural loop for the Green Hollows (`music.rs`), low by default, MUSIC row in Settings, fades between
-      tunes, silent without a sound device. Each later cluster needs its own `Track` (add it to `track_for`).
-- [ ] Open Green Hollows leftovers: a tune that changes with the time of day or with the Ring of Giants being nearer.
+Next job: **repaint the next cluster, the Rimelands (Viking, rooms 4 and following; read the world guide in
+`AGENTS.md`)** as a total redo, one patch per cluster, then stop for the user's review. Then the Marble Dominion (Rome),
+then the rest in id order.
+
+## How the user works (read this first)
+
+- The user (Hyrum) plays and reviews each patch, then reports what looks wrong. Expect feedback like "x looks weird";
+  fix it and send a follow-up. He wants the full redo each time, not a paint job, with vibrant but not neon colour.
+- He does not want to use git beyond applying one file. Deliver **one patch file** that applies cleanly to his current
+  tree with `git apply` (or `git am`), built from `git diff`/`git format-patch` against the last patch he received.
+  Never leave stray files in the diff: check `git status` and `git diff --stat` first. Test that the patch applies to a
+  fresh clone and passes `cargo check --locked`.
+- Do not push to his remote. Keep replies short and professional (no emojis or slang); he is a software engineer with a
+  maths degree and is on Debian (also Windows). Offer the next step in a line.
+- Always run fmt, clippy `-D warnings`, `cargo test --release`, and look at real captures (`/tmp/tools`-style helpers
+  are not in the repo: use `BN_ROOMS`, `BN_ROOM`, and xvfb with `LIBGL_ALWAYS_SOFTWARE=1`, see `AGENTS.md`).
+- Rust 1.85, edition 2024: no let-chains. Room ids and the order of characters are append-only (saves store them).
+
+## Open items for the Green Hollows
+
+- [ ] Herd cohesion for sheep and bison, and crows (small). Hare and deer behaviour can still be tuned.
+- [ ] A tune that changes with the time of day, or a second section near the Ring of Giants.
+- [ ] The Hillfort gate gap is a clean vertical cut in the ramparts (they now taper, but check it in the game).
+- [ ] Sway of tree crowns beyond the existing whole-sprite sway (would need a shader).
+
+## Gameplay still to do
+
+- [ ] Jump heights: only `Rock`, `SnowRock`, `Bush`, `Barrel` and `Amphora` can be jumped (`props::low_height`). Decide
+      with the user about other small props (fences, logs, low walls) when later clusters add them.
+- [ ] The hero can land inside a low obstacle he jumped at the edge of; he can walk out. A push-out on landing would be
+      tidier.
+- [ ] Test the GitHub workflows (CI and release); they have never run on the new audio dependency
+      (`libasound2-dev` is installed in both).
+- [ ] Run the layout audit on all 56 rooms (`BN_AUDIT=1 cargo test --release audit_report -- --nocapture`) and fix what
+      it finds as each cluster is redone.
+- [ ] Convert the remaining ambient animals (kangaroos, koi, llamas and so on) to `creatures.rs` as their clusters are
+      redone; add species there (poses are painted in code, see `animal`).
+- [ ] Parallax backdrops were skipped on purpose; revisit after several clusters are done.
 
 ## The standard for every cluster (read before starting one)
 
@@ -50,15 +72,7 @@ A cluster redo is a rebuild, not a repaint. Anything left looking like the old v
 
 ## Later
 
-- [ ] Movement: walking backwards at half speed and sideways at three-quarter speed.
-- [ ] Jumping clears small obstacles (small rocks, bushes, logs) but not large ones (trees, stones, houses): give each
-      footprint a height and let a jump of enough height pass over low ones.
-
-- [ ] Repaint the other twelve clusters one at a time, in id order, as total redos: the Rimelands (Viking) next, then the
-      Marble Dominion (Rome), then the rest as listed in the world guide in `AGENTS.md`. One patch per cluster, with a
-      review between.
-- [ ] A tune for each cluster as it is redone.
-- [ ] Convert the remaining animals (elephants, yaks, snow monkeys, roos, koi and so on) to the creature system.
-- [ ] Run the floor-plan audit on all 56 rooms and fix each cluster's rooms when it is redone.
-- [ ] Parallax between layers (dropped for now; revisit once the layered rendering exists).
-- [ ] Test the GitHub workflows on a real push and tag; they could not be run during development.
+- [ ] Repaint the other twelve clusters one at a time in id order as total redos (the Rimelands next). One patch per
+      cluster, with a review between, following the standard above.
+- [ ] A tune for each cluster as it is redone: add a `Track`, its notes and a `track_for` arm in `music.rs`
+      (rooms outside the done clusters are silent until then).

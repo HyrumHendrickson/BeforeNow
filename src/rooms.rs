@@ -215,6 +215,7 @@ impl B {
                 exits: exits[id].clone(),
                 props: Vec::new(),
                 solids: Vec::new(),
+                soft: Vec::new(),
                 water: Vec::new(),
                 decks: Vec::new(),
                 paths: Vec::new(),
@@ -655,7 +656,6 @@ fn giants_ring(ex: &[Vec<Exit>]) -> Room {
     }
     // the altar stone, and the avenue of stones that leads to it
     b.put_v(Kind::StandingStone, c.0, c.1 + 14.0, 1);
-    b.room.ambient.push(Ambient::Dawn { cx: c.0, cy: c.1 + 20.0, rx: 150.0, ry: 90.0 });
     for (x, y) in [(590.0, 246.0), (590.0, 350.0), (626.0, 252.0), (626.0, 346.0)] {
         b.put_v(Kind::StandingStone, x, y, 0);
     }
@@ -2490,7 +2490,7 @@ mod tests {
         // walking diagonally into the top wall keeps the sideways motion
         let from = vec2(480.0, 60.0 * 2.0);
         let to = from + vec2(10.0, -30.0);
-        let p = r.resolve(from, to);
+        let p = r.resolve(from, to, 0.0);
         assert!(p.x > from.x, "should slide sideways");
         assert!(p.y >= from.y - 0.01 || !r.blocked(p / 2.0));
     }
@@ -2499,6 +2499,7 @@ mod tests {
     #[test]
     fn dump_rooms() {
         let Ok(prefix) = std::env::var("BN_ROOMS") else { return };
+        assert!(prefix.contains('/'), "BN_ROOMS must be a path prefix such as /tmp/room, not a bare name");
         for r in &build() {
             let mut cv = paint_ground(r, 0);
             for p in &r.props {

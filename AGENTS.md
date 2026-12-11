@@ -37,7 +37,7 @@ cargo clippy --all-targets -- -D warnings    # must pass with no warnings
 cargo test                                   # unit tests
 ```
 
-All three of fmt, clippy and test must be clean before a change is complete. CI enforces them.
+On Linux the build needs `libasound2-dev` (audio), `libx11-dev` and `libxi-dev`. All three of fmt, clippy and test must be clean before a change is complete. CI enforces them.
 
 ## Architecture
 
@@ -114,8 +114,8 @@ Clusters are repainted one at a time, in id order (the Green Hollows are done). 
 1. Read `paint.rs` and the sprites in `hollows.rs`, and render the cluster first (`BN_ROOMS=/tmp/room cargo test --release
    dump_rooms`, then look at the PNGs). The dump applies the game's colour grade, which already boosts saturation by
    30-85%, so write palettes with moderate chroma: a palette that looks vivid raw turns neon in the game.
-2. Keep every sprite's canvas size, anchor and footprint (the test `sprites_keep_their_old_sizes_and_anchors` pins
-   them), so collision, contact shadows and the layouts in `rooms.rs` do not change.
+2. Redesign sprites freely, but set their footprints in `props::footprint` to match the new art, check the layout audit,
+   and add a size/footprint test like `redesigned_sprites_cover_their_footprints` in `hollows.rs`.
 3. Paint with the toolkit: light from the upper left, six tones per material, dithering only where two tones meet, no
    noise standing in for form. Prefer lit volumes (clumps, facets, cylinders) over random speckle.
 4. Add the cluster's themes to `hollows::redone` (or give the cluster its own module and the same kind of switch) so
@@ -240,6 +240,21 @@ developers; they never appear in the game.
 - Headless UI checks on Linux: run under `xvfb-run` with `LIBGL_ALWAYS_SOFTWARE=1` and
   `BEFORE_NOW_SAVE_DIR=<temp dir>` so real saves are untouched; inject keys with XTEST and capture with
   `import -window root`.
+
+## Developer switches and traps
+
+- `BN_ROOM=<id>` starts any save slot in that room (to look at one room in the real game).
+- `BN_ROOMS=/tmp/room cargo test --release dump_rooms` writes `/tmp/room<id>.ppm` for every room. The prefix must be a
+  path; never run it with a bare name, which writes `.ppm` files into the repo (they are git-ignored now, but a past
+  commit shipped 56 of them by accident). Check `git status` before committing, and never `git add -A` blindly.
+- `BN_PROBE=<room> cargo test --release probe_water_frames -- --nocapture` prints brightness per water frame
+  (`BN_PROBE=list` lists the rooms that have water). `BN_CRITTERS`, `BN_WAV`, `BN_SPRITES`, `BN_KINDS`, `BN_V`, `BN_VS`
+  dump animals, the tune and sprites.
+- The game draws into an offscreen target that is shown opaque (`gfx.rs`); any translucent layer would otherwise dim the
+  screen. If the screen ever pulses, measure real captures (see the xvfb note above) rather than trusting the baked
+  frames: the strobe once came from drawing, not from the pictures.
+- Audio: `music.rs` needs no files. quad-snd's audio thread panics when there is no sound device; the game survives
+  that and prints "Audio thread died", so do not call mixer functions needlessly every frame.
 
 ## Definition of done
 

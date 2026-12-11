@@ -56,14 +56,44 @@ pub struct Screen {
     ox: f32,
     oy: f32,
     sharp: bool,
+    /// Shows the virtual screen as fully opaque. Translucent drawing lowers the target's alpha (a half-transparent
+    /// layer leaves it at 0.75), and shown as it is that would darken every faded sprite and cross-fade.
+    present: Option<Material>,
 }
+
+const PRESENT_VERTEX: &str = "#version 100
+attribute vec3 position;
+attribute vec2 texcoord;
+attribute vec4 color0;
+varying lowp vec2 uv;
+varying lowp vec4 color;
+uniform mat4 Model;
+uniform mat4 Projection;
+void main() {
+    gl_Position = Projection * Model * vec4(position, 1.0);
+    color = color0 / 255.0;
+    uv = texcoord;
+}";
+
+const PRESENT_FRAGMENT: &str = "#version 100
+varying lowp vec4 color;
+varying lowp vec2 uv;
+uniform sampler2D Texture;
+void main() {
+    gl_FragColor = vec4((color * texture2D(Texture, uv)).rgb, 1.0);
+}";
 
 impl Screen {
     pub fn new() -> Self {
         let target = render_target(RW as u32, RH as u32);
         target.texture.set_filter(FilterMode::Nearest);
         TARGET.with(|t| *t.borrow_mut() = Some(target.clone()));
-        Screen { target, scale: 1.0, ox: 0.0, oy: 0.0, sharp: true }
+        let present = load_material(
+            ShaderSource::Glsl { vertex: PRESENT_VERTEX, fragment: PRESENT_FRAGMENT },
+            MaterialParams::default(),
+        )
+        .ok();
+        Screen { target, scale: 1.0, ox: 0.0, oy: 0.0, sharp: true, present }
     }
 
     /// Start a frame: everything drawn until `end` lands in the virtual screen.
@@ -86,6 +116,9 @@ impl Screen {
         set_default_camera();
         clear_background(BLACK);
         self.target.texture.set_filter(if self.sharp { FilterMode::Nearest } else { FilterMode::Linear });
+        if let Some(m) = &self.present {
+            gl_use_material(m);
+        }
         draw_texture_ex(
             &self.target.texture,
             self.ox,
@@ -97,6 +130,9 @@ impl Screen {
                 ..Default::default()
             },
         );
+        if self.present.is_some() {
+            gl_use_default_material();
+        }
     }
 
     /// Mouse position in menu (UI) coordinates.

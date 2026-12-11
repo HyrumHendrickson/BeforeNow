@@ -53,3 +53,6 @@ desktop.ini
 
 # Logs
 *.log
+
+# debug images written by the dump tests
+*.ppm

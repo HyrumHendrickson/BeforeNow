@@ -55,8 +55,9 @@ installed. The builds are not code-signed, so Windows SmartScreen or macOS Gatek
 ## Build and run
 
 Requirements: a stable Rust toolchain with edition 2024 support (Rust 1.85 or newer). On Linux, macroquad
-needs the usual X11/ALSA development packages for linking audio and windowing; no GL development
-libraries are required.
+needs the X11 and ALSA development packages to link windowing and audio; no GL development libraries are
+required. On Debian or Ubuntu: `sudo apt install libasound2-dev libx11-dev libxi-dev`. A machine with no
+sound device still runs the game, just without music.
 
 ```sh
 cargo run --release

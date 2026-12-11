@@ -158,6 +158,24 @@ pub enum Kind {
     Bonfire,
 }
 
+/// Trees whose crowns hang over the hero when he walks behind them; the crown fades while he is hidden by it.
+pub fn has_canopy(k: Kind) -> bool {
+    use Kind::*;
+    matches!(k, ForestTree | Pine | SnowPine | Palm | Cypress | Olive | Cherry | Jungle | Kauri | AncientOak)
+}
+
+/// How high a low obstacle is, in the hero's render pixels (the unit of his jump height). A jump that is higher than
+/// this carries him over the obstacle; anything not listed is too big to jump over. A full jump reaches about 75.
+pub fn low_height(k: Kind) -> Option<f32> {
+    use Kind::*;
+    match k {
+        Rock | SnowRock => Some(26.0),
+        Bush => Some(42.0),
+        Barrel | Amphora => Some(40.0),
+        _ => None,
+    }
+}
+
 /// Blocking rectangles of a kind, relative to its anchor: (left, top, right, bottom).
 pub fn footprint(k: Kind) -> &'static [(f32, f32, f32, f32)] {
     use Kind::*;

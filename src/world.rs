@@ -182,6 +182,8 @@ pub struct Room {
     pub exits: Vec<Exit>,
     pub props: Vec<Prop>,
     pub solids: Vec<R>,
+    /// Low obstacles with their heights (see `props::low_height`): solid on foot, but a high enough jump clears them.
+    pub soft: Vec<(R, f32)>,
     pub water: Vec<Water>,
     /// Walkable planks and bridges laid over water.
     pub decks: Vec<R>,
@@ -259,11 +261,17 @@ impl Room {
                 at = hi;
             }
         }
+        let mut soft = Vec::new();
         for p in &self.props {
             for f in props::footprint(p.kind) {
-                s.push(R::new(p.x + f.0, p.y + f.1, p.x + f.2, p.y + f.3));
+                let r = R::new(p.x + f.0, p.y + f.1, p.x + f.2, p.y + f.3);
+                match props::low_height(p.kind) {
+                    Some(h) => soft.push((r, h)),
+                    None => s.push(r),
+                }
             }
         }
+        self.soft = soft;
         s.extend(self.extra.iter().copied());
         // water blocks in strips so the shore can be ragged; decks cut holes in it
         let step = 6.0;
@@ -287,10 +295,15 @@ impl Room {
         self.solids = s;
     }
 
-    /// Is the hero's feet box at `p` (art pixels) overlapping anything solid?
+    /// Is the hero's feet box at `p` (art pixels) overlapping anything solid, with his feet on the ground?
     pub fn blocked(&self, p: Vec2) -> bool {
+        self.blocked_at(p, 0.0)
+    }
+
+    /// The same with his feet `z` render pixels above the ground: low obstacles lower than that are cleared.
+    pub fn blocked_at(&self, p: Vec2, z: f32) -> bool {
         let b = R::new(p.x - FEET_HALF, p.y - FEET_DEPTH, p.x + FEET_HALF, p.y + 1.0);
-        self.solids.iter().any(|r| r.hits(&b))
+        self.solids.iter().any(|r| r.hits(&b)) || self.soft.iter().any(|(r, h)| *h >= z && r.hits(&b))
     }
 
     /// Free ground with some space around it, so a hero put here is not in a tiny pocket.
@@ -301,16 +314,16 @@ impl Room {
     }
 
     /// Move a hero from `old` to `new` (render pixels), sliding along whatever is in the way.
-    pub fn resolve(&self, old: Vec2, new: Vec2) -> Vec2 {
+    pub fn resolve(&self, old: Vec2, new: Vec2, z: f32) -> Vec2 {
         let (o, n) = (old / 2.0, new / 2.0);
-        if self.blocked(o) {
+        if self.blocked_at(o, z) {
             return new; // already stuck inside something: let them walk out
         }
         let mut p = o;
-        if !self.blocked(vec2(n.x, p.y)) {
+        if !self.blocked_at(vec2(n.x, p.y), z) {
             p.x = n.x;
         }
-        if !self.blocked(vec2(p.x, n.y)) {
+        if !self.blocked_at(vec2(p.x, n.y), z) {
             p.y = n.y;
         }
         p * 2.0
@@ -1732,7 +1745,7 @@ impl WorldGfx {
     }
 
     /// Draw props `range` of a room (they are sorted by depth, so the caller splits around the hero).
-    pub fn draw_props(&self, room: &Room, range: std::ops::Range<usize>, t: f32) {
+    pub fn draw_props(&self, room: &Room, range: std::ops::Range<usize>, t: f32, hero: Option<Vec2>) {
         for p in &room.props[range] {
             let Some((tex, ox, oy)) = self.sprites.get(&(p.kind, p.v)) else { continue };
             let (x, y) = (((p.x.round() as i32 - ox) * 2) as f32, ((p.y.round() as i32 - oy) * 2) as f32);
@@ -1755,11 +1768,21 @@ impl WorldGfx {
                 dh = h * (1.0 + k);
                 dy = y + h - dh;
             }
+            // a crown that hides the hero turns see-through so that he can be seen
+            let tint = match hero {
+                Some(h) if props::has_canopy(p.kind) => {
+                    // (the sprite's corners and top edge are empty, so the crown is a little smaller than its picture)
+                    let (l, tp) = (p.x - *ox as f32, p.y - *oy as f32);
+                    let crown = (l + tex.width() * 0.12, tp + 12.0, l + tex.width() * 0.88, p.y - 12.0);
+                    Color::new(1.0, 1.0, 1.0, canopy_alpha(h, crown))
+                }
+                _ => WHITE,
+            };
             draw_texture_ex(
                 tex,
                 x,
                 dy,
-                WHITE,
+                tint,
                 DrawTextureParams {
                     dest_size: Some(vec2(w, dh)),
                     rotation: sway * (t * 1.15 + p.x * 0.07 + p.y * 0.031).sin(),
@@ -1769,6 +1792,16 @@ impl WorldGfx {
             );
         }
     }
+}
+
+/// How opaque a tree's crown should be: `crown` is its area (left, top, right, bottom, art pixels) and `hero` is where
+/// his feet are, behind the tree. The more of him the crown covers, the more it fades (never below half).
+pub fn canopy_alpha(hero: Vec2, crown: (f32, f32, f32, f32)) -> f32 {
+    let (hl, hr, ht, hb) = (hero.x - 8.0, hero.x + 8.0, hero.y - 36.0, hero.y);
+    let across = (hr.min(crown.2) - hl.max(crown.0)).max(0.0) / 16.0;
+    let down = (hb.min(crown.3) - ht.max(crown.1)).max(0.0) / 24.0;
+    let cover = (across.min(1.0) * down.min(1.0)).clamp(0.0, 1.0);
+    1.0 - 0.5 * cover * cover * (3.0 - 2.0 * cover)
 }
 
 impl Room {
@@ -1834,5 +1867,85 @@ mod timing {
             tg += t.elapsed();
         }
         eprintln!("base {tb:?} rest {tr:?} grade {tg:?}");
+    }
+}
+
+#[cfg(test)]
+mod strobe_probe {
+    use super::*;
+
+    /// Prints how much each water frame differs from the next (a steady sea changes a little every frame).
+    #[test]
+    fn probe_water_frames() {
+        let Ok(r) = std::env::var("BN_PROBE") else { return };
+        if r == "list" {
+            for (i, rm) in crate::rooms::build().iter().enumerate() {
+                if !rm.water.is_empty() {
+                    eprintln!("water room {i} {:?}", rm.theme);
+                }
+            }
+            return;
+        }
+        let rooms = crate::rooms::build();
+        let room = &rooms[r.parse::<usize>().unwrap()];
+        let n = frames_for(room) as u32;
+        let frames: Vec<Cv> = (0..n).map(|p| paint_ground(room, p)).collect();
+        for i in 0..n as usize {
+            let (a, b) = (&frames[i], &frames[(i + 1) % n as usize]);
+            let (mut diff, mut lum, mut cnt) = (0.0f64, 0.0f64, 0.0f64);
+            for y in 0..AH {
+                for x in 0..AW {
+                    if let (Some(p), Some(q)) = (a.get(x, y), b.get(x, y)) {
+                        let l = |c: Rgb| c[0] as f64 * 0.3 + c[1] as f64 * 0.59 + c[2] as f64 * 0.11;
+                        diff += (l(p) - l(q)).abs();
+                        lum += l(p);
+                        cnt += 1.0;
+                    }
+                }
+            }
+            let mut reg = 0.0f64;
+            for y in 150..250 {
+                for x in 10..150 {
+                    if let Some(c) = a.get(x, y) {
+                        reg += c[0] as f64 * 0.3 + c[1] as f64 * 0.59 + c[2] as f64 * 0.11;
+                    }
+                }
+            }
+            eprintln!("frame {i}: left-sea luminance {:.2}", reg / 14000.0);
+            eprintln!("frame {i}: mean luminance {:.2}, mean change to next {:.2}", lum / cnt, diff / cnt);
+        }
+    }
+}
+
+#[cfg(test)]
+mod hero_tests {
+    use super::*;
+
+    #[test]
+    fn a_crown_fades_only_while_it_hides_the_hero() {
+        let crown = (100.0, 40.0, 140.0, 100.0);
+        let hidden = canopy_alpha(vec2(120.0, 90.0), crown);
+        let beside = canopy_alpha(vec2(60.0, 90.0), crown);
+        let far = canopy_alpha(vec2(120.0, 260.0), crown);
+        assert!((0.49..0.6).contains(&hidden), "{hidden}");
+        assert_eq!(beside, 1.0);
+        assert_eq!(far, 1.0);
+        let edge = canopy_alpha(vec2(139.0, 90.0), crown);
+        assert!(edge > hidden && edge < 1.0, "the fade is gradual: {edge}");
+    }
+
+    #[test]
+    fn a_high_jump_clears_a_low_obstacle_but_never_a_tree() {
+        let rooms = crate::rooms::build();
+        let room = rooms.iter().find(|r| r.props.iter().any(|p| p.kind == Kind::Rock)).expect("some room has a rock");
+        let rock = room.props.iter().find(|p| p.kind == Kind::Rock).unwrap();
+        let spot = vec2(rock.x, rock.y - 2.0);
+        assert!(room.blocked(spot), "the rock blocks a hero on foot");
+        assert!(room.blocked_at(spot, 10.0), "a hop that is lower than the rock does not clear it");
+        assert!(!room.blocked_at(spot, 60.0), "a full jump clears a small rock");
+        let tree = room.props.iter().find(|p| p.kind == Kind::ForestTree);
+        if let Some(t) = tree {
+            assert!(room.blocked_at(vec2(t.x, t.y - 2.0), 75.0), "no jump clears a tree");
+        }
     }
 }

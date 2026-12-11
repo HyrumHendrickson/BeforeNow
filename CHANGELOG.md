@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Movement: walking backwards is half speed and walking sideways three-quarter speed.
+- Jumping now clears low obstacles (small rocks, bushes, barrels and amphorae) when the jump is high enough; trees, big
+  stones and buildings still block.
+- Tree crowns turn half see-through while they hide the hero, so he can always be seen.
 - Wandering animals: sheep, deer, hares and bison now graze, walk, rest and move away when the hero comes near, and keep to free ground (`creatures.rs`). The Ring of Giants sheep and the Great Plains bison are real animals now; deer and hares live in the Deep Wood, the Mistletoe Grove and the Hillfort.
 - Music: a looping tune for the Green Hollows, synthesised in code (no audio files). A MUSIC row in Settings cycles off, low (default), medium and high; the choice is saved in `options.cfg`. Menus play the same tune. A machine with no sound device just stays quiet.
 - A "Show help text" switch in Settings turns off the line of key hints along the bottom of the screen. It is saved in
@@ -15,6 +19,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   pictures. The four Green Hollows rooms must pass it.
 
 ### Changed
+- The finished frame is shown fully opaque, which stops translucent drawing from dimming parts of the screen.
+- `*.ppm` debug images are ignored by git.
+- Fixed the whole screen flashing in rooms with a sea: the cross-fade between water frames lowered the screen's alpha in its middle, which showed as a dark pulse every few seconds. It now blends without touching alpha. The cloud shadows are also fainter and slower.
+- Removed the dawn effect on the Ring of Giants: its sun was a solid yellow ball sitting on the island.
+- Deer no longer bend down to graze; they stand with their heads up.
 - Hares no longer freeze mid-hop, deer have a shorter neck, and the Hillfort's chalk horse is kept clear of trees and bushes.
 - The sea's shimmer, glints and foam now change smoothly from frame to frame, which removes the flashing across the screen in the sea rooms.
 - The Hillfort ramparts fade into the ground on either side of the gate instead of ending in a straight cut.

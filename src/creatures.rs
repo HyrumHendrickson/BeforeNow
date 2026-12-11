@@ -174,6 +174,8 @@ impl Critter {
 
     pub fn pose(&self) -> Pose {
         match self.act {
+            // deer stand with their heads up instead of bending to the grass
+            Act::Graze if self.species == Species::Deer => Pose::Walk(0),
             Act::Graze => Pose::Graze,
             Act::Rest => Pose::Rest,
             Act::Walk | Act::Flee => Pose::Walk((self.anim as i32).rem_euclid(4) as u8),
@@ -464,7 +466,7 @@ mod tests {
             let mut walked = 0.0;
             for _ in 0..4000 {
                 c.update(room, far, 0.05);
-                let walking = matches!(c.pose(), Pose::Walk(_));
+                let walking = matches!(c.act, Act::Walk | Act::Flee);
                 if walking && c.pos == last && c.pose() == last_pose {
                     stuck += 0.05;
                 } else {

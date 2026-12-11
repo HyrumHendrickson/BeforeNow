@@ -54,6 +54,9 @@ const GRAVITY: f32 = 2400.0;
 const JUMP_WINDUP: f32 = 0.14; // seconds spent squatting before take-off
 const LAND_RECOVER: f32 = 0.12; // seconds spent absorbing the landing
 const TURN_SPEED: f32 = 3.6;
+/// Walking backwards is half speed and sideways three-quarter speed (as a fraction of the forward speed).
+const BACK_FACTOR: f32 = 0.5;
+const SIDE_FACTOR: f32 = 0.75;
 const ACCEL: f32 = 1800.0; // render pixels / second^2 when starting to move
 const DECEL: f32 = 2400.0; // and when stopping
 const TURN_EASE: f32 = 12.0; // how quickly the turn rate follows the keys // radians per second while a turn key is held
@@ -92,6 +95,14 @@ struct Player {
     stepper: Stepper,
     shown: Pose,
     trail: RefCell<Vec<TrailPoint>>,
+}
+
+/// What the movement keys ask for, as (forwards, left) fractions of full speed: backwards is slower than forwards and
+/// sideways is in between, and no mix of keys is faster than walking straight ahead.
+fn move_vector(forward: i32, left: i32) -> Vec2 {
+    let f = if forward > 0 { 1.0 } else { forward as f32 * BACK_FACTOR };
+    let v = vec2(f, left as f32 * SIDE_FACTOR);
+    v.clamp_length_max(1.0)
 }
 
 /// A puff of dust kicked up by jumping and landing.
@@ -162,7 +173,7 @@ impl Player {
     /// Move into the room's rules: slide along whatever blocks the way and stop pushing into it.
     fn collide(&mut self, old: Vec2, room: &Room) {
         let wanted = self.pos;
-        self.pos = room.resolve(old, wanted);
+        self.pos = room.resolve(old, wanted, self.z);
         if (self.pos.x - wanted.x).abs() > 0.01 {
             self.vel.x = 0.0;
         }
@@ -317,12 +328,12 @@ impl Player {
             let left = vec2(fwd.y, -fwd.x);
             let f = ctl.down(Action::Forward) as i32 - ctl.down(Action::Backward) as i32;
             let l = ctl.down(Action::StrafeLeft) as i32 - ctl.down(Action::StrafeRight) as i32;
-            let mut mv = fwd * f as f32 + left * l as f32;
+            let mut mv = move_vector(f, l);
             if self.swing.is_some() || self.landing > LAND_RECOVER * 0.5 {
                 mv = Vec2::ZERO; // no walking mid-swing or while absorbing a hard landing
             }
             let top = if self.crouching { CROUCH_SPEED } else { WALK_SPEED };
-            let want = if mv.length() > 0.0 { mv.normalize() * top } else { Vec2::ZERO };
+            let want = (fwd * mv.x + left * mv.y) * top;
             // ease the velocity towards what the keys ask for instead of jumping to it
             let rate = if want == Vec2::ZERO { DECEL } else { ACCEL };
             let delta = want - self.vel;
@@ -540,6 +551,10 @@ impl App {
         self.slot = slot;
         self.player = Player::from_save(data);
         self.room = data.room.min(ROOM_COUNT - 1);
+        // developer aid: BN_ROOM=3 starts any slot in that room
+        if let Some(r) = std::env::var("BN_ROOM").ok().and_then(|v| v.parse::<usize>().ok()) {
+            self.room = r.min(ROOM_COUNT - 1);
+        }
         // saves from before the rooms existed may stand inside a tree: step out of it
         self.player.pos = a.rooms[self.room].free_spot(self.player.pos);
         self.fade = None;
@@ -621,7 +636,7 @@ impl App {
         }
         // props behind the hero first, then the hero, then the props in front of them
         let split = room.split_at(self.player.pos.y / 2.0);
-        a.world.draw_props(room, 0..split, self.t);
+        a.world.draw_props(room, 0..split, self.t, None);
         // animals are in the same depth order as the hero
         let hero_y = self.player.pos.y / 2.0;
         let here = self.critters_room == Some(self.room);
@@ -634,7 +649,7 @@ impl App {
         for c in order.iter().filter(|c| c.pos.y >= hero_y) {
             self.critter_gfx.draw(c);
         }
-        a.world.draw_props(room, split..room.props.len(), self.t);
+        a.world.draw_props(room, split..room.props.len(), self.t, Some(vec2(self.player.pos.x / 2.0, hero_y)));
         ambient::draw(room, self.t);
         use_ui();
     }
@@ -643,7 +658,7 @@ impl App {
         use_native();
         a.world.draw_ground(rooms::FOREST, self.t);
         let forest = &a.rooms[rooms::FOREST];
-        a.world.draw_props(forest, 0..forest.props.len(), self.t);
+        a.world.draw_props(forest, 0..forest.props.len(), self.t, None);
         use_ui();
         if dim > 0 {
             rect(0.0, 0.0, VW, VH, Color::from_rgba(0, 0, 20, dim));
@@ -1577,5 +1592,26 @@ async fn main() {
             break;
         }
         next_frame().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backwards_is_half_speed_and_sideways_three_quarters() {
+        assert_eq!(move_vector(1, 0), vec2(1.0, 0.0));
+        assert_eq!(move_vector(-1, 0), vec2(-0.5, 0.0));
+        assert_eq!(move_vector(0, 1), vec2(0.0, 0.75));
+        assert_eq!(move_vector(0, -1), vec2(0.0, -0.75));
+        assert_eq!(move_vector(0, 0), Vec2::ZERO);
+        // no mix of keys beats walking straight ahead
+        for f in -1..=1 {
+            for l in -1..=1 {
+                assert!(move_vector(f, l).length() <= 1.0 + 1e-6);
+            }
+        }
+        assert!(move_vector(-1, 1).length() < move_vector(1, 1).length());
     }
 }

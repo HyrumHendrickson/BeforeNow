@@ -438,8 +438,9 @@ pub fn water(d: f32, x: i32, y: i32, phase: u32, frames: u32, seed: u32) -> Rgb 
     const STOPS: [Rgb; 6] =
         [[96, 188, 190], [64, 158, 186], [46, 128, 174], [38, 102, 154], [32, 80, 128], [28, 62, 104]];
     let deep = (d / 70.0).clamp(0.0, 1.0);
-    let swell = vnoise(fx / 26.0 + cs * 1.4, fy / 14.0 + sn * 1.4, seed + 31);
-    let i = (deep * 4.4 + (swell - 0.5) * 1.5 + dither(x, y) * 0.55 + 0.35).floor().clamp(0.0, 5.0) as usize;
+    // the depth bands barely move: a big drift here made whole patches of sea brighten and darken together
+    let swell = vnoise(fx / 26.0 + cs * 0.3, fy / 14.0 + sn * 0.3, seed + 31);
+    let i = (deep * 4.4 + (swell - 0.5) * 0.45 + dither(x, y) * 0.55 + 0.35).floor().clamp(0.0, 5.0) as usize;
     let mut c = STOPS[i];
     // long thin crests of light that roll slowly along the surface, broken into dashes
     let w = (fy * 0.62 + (fx * 0.06 + ph).sin() * 2.4 + swell * 3.2 - ph).sin();
