@@ -56,3 +56,4 @@ desktop.ini
 
 # debug images written by the dump tests
 *.ppm
+/*.png

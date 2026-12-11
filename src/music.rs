@@ -13,6 +13,7 @@ pub const RATE: u32 = 22_050;
 pub enum Track {
     GreenHollows,
     Rimelands,
+    Marble,
 }
 
 /// The tune for a room, if its cluster has one yet.
@@ -20,6 +21,7 @@ pub fn track_for(room: usize) -> Option<Track> {
     match room {
         0..=3 => Some(Track::GreenHollows),
         4..=7 => Some(Track::Rimelands),
+        8 | 11..=13 => Some(Track::Marble),
         _ => None,
     }
 }
@@ -114,6 +116,47 @@ const RL_CHORDS: [(u8, bool); 16] = [
     (45, true),
 ];
 
+/// The Marble Dominion: a stately march in C major, sixteen bars of six eighths, a lead like a processional horn over
+/// a plain bass. Eight bars state the theme, the second eight climb to the A and come home.
+const MARBLE: [&[N]; 16] = [
+    &[(72, 3), (76, 1), (74, 1), (72, 1)],
+    &[(71, 3), (74, 3)],
+    &[(72, 1), (74, 1), (76, 1), (79, 3)],
+    &[(77, 3), (76, 3)],
+    &[(76, 3), (79, 1), (77, 1), (76, 1)],
+    &[(74, 3), (72, 1), (71, 1), (74, 1)],
+    &[(72, 3), (69, 1), (71, 1), (72, 1)],
+    &[(67, 6)],
+    &[(79, 3), (79, 1), (77, 1), (76, 1)],
+    &[(77, 3), (76, 3)],
+    &[(76, 1), (77, 1), (79, 1), (81, 3)],
+    &[(79, 3), (77, 3)],
+    &[(77, 2), (76, 1), (74, 2), (72, 1)],
+    &[(74, 3), (72, 1), (71, 1), (74, 1)],
+    &[(72, 3), (71, 1), (74, 1), (71, 1)],
+    &[(72, 6)],
+];
+
+/// The chord root under each bar of the Marble tune.
+const MB_CHORDS: [(u8, bool); 16] = [
+    (48, false),
+    (43, false),
+    (48, false),
+    (41, false),
+    (48, false),
+    (43, false),
+    (45, true),
+    (43, false),
+    (48, false),
+    (41, false),
+    (45, true),
+    (43, false),
+    (41, false),
+    (43, false),
+    (43, false),
+    (48, false),
+];
+
 struct Voice {
     samples: Vec<f32>,
 }
@@ -173,6 +216,7 @@ pub fn render(track: Track) -> Vec<i16> {
     let (bars, chords, eighth) = match track {
         Track::GreenHollows => (&GREEN_HOLLOWS[..], &GH_CHORDS[..], 0.17f32),
         Track::Rimelands => (&RIMELANDS[..], &RL_CHORDS[..], 0.25f32),
+        Track::Marble => (&MARBLE[..], &MB_CHORDS[..], 0.21f32),
     };
     let bar_len = 6.0 * eighth;
     let total = (bars.len() as f32 * bar_len * RATE as f32) as usize;
@@ -233,6 +277,7 @@ pub fn wav(samples: &[i16]) -> Vec<u8> {
 pub struct Player {
     green_hollows: Option<Sound>,
     rimelands: Option<Sound>,
+    marble: Option<Sound>,
     now: Option<Track>,
     volume: f32,
     /// The volume last sent to the mixer, so that a steady tune sends nothing.
@@ -242,20 +287,22 @@ pub struct Player {
 impl Player {
     /// A player that makes no sound (until the real one is loaded).
     pub fn silent() -> Player {
-        Player { green_hollows: None, rimelands: None, now: None, volume: 0.0, sent: -1.0 }
+        Player { green_hollows: None, rimelands: None, marble: None, now: None, volume: 0.0, sent: -1.0 }
     }
 
     pub async fn load() -> Player {
         let bytes = wav(&render(Track::GreenHollows));
         let green_hollows = load_sound_from_bytes(&bytes).await.ok();
         let rimelands = load_sound_from_bytes(&wav(&render(Track::Rimelands))).await.ok();
-        Player { green_hollows, rimelands, now: None, volume: 0.0, sent: -1.0 }
+        let marble = load_sound_from_bytes(&wav(&render(Track::Marble))).await.ok();
+        Player { green_hollows, rimelands, marble, now: None, volume: 0.0, sent: -1.0 }
     }
 
     fn sound(&self, t: Track) -> Option<&Sound> {
         match t {
             Track::GreenHollows => self.green_hollows.as_ref(),
             Track::Rimelands => self.rimelands.as_ref(),
+            Track::Marble => self.marble.as_ref(),
         }
     }
 
@@ -298,7 +345,7 @@ mod tests {
 
     #[test]
     fn the_tune_is_a_valid_looping_wav() {
-        for track in [Track::GreenHollows, Track::Rimelands] {
+        for track in [Track::GreenHollows, Track::Rimelands, Track::Marble] {
             let pcm = render(track);
             let secs = pcm.len() as f32 / RATE as f32;
             assert!((14.0..40.0).contains(&secs), "{secs} s");
@@ -317,13 +364,14 @@ mod tests {
 
     #[test]
     fn every_bar_adds_up_to_six_eighths() {
-        for tune in [&GREEN_HOLLOWS, &RIMELANDS] {
+        for tune in [&GREEN_HOLLOWS, &RIMELANDS, &MARBLE] {
             for (i, bar) in tune.iter().enumerate() {
                 assert_eq!(bar.iter().map(|n| n.1 as u32).sum::<u32>(), 6, "bar {i}");
             }
         }
         assert_eq!(GREEN_HOLLOWS.len(), GH_CHORDS.len());
         assert_eq!(RIMELANDS.len(), RL_CHORDS.len());
+        assert_eq!(MARBLE.len(), MB_CHORDS.len());
     }
 
     #[test]
@@ -332,7 +380,11 @@ mod tests {
         assert_eq!(track_for(3), Some(Track::GreenHollows));
         assert_eq!(track_for(4), Some(Track::Rimelands));
         assert_eq!(track_for(7), Some(Track::Rimelands));
-        assert_eq!(track_for(8), None);
+        assert_eq!(track_for(8), Some(Track::Marble));
+        assert_eq!(track_for(11), Some(Track::Marble));
+        assert_eq!(track_for(13), Some(Track::Marble));
+        assert_eq!(track_for(9), None);
+        assert_eq!(track_for(14), None);
     }
 
     /// `BN_WAV=/tmp/tune.wav cargo test dump_tune` writes the tune for listening to.

@@ -71,10 +71,14 @@ pub fn draw(room: &Room, t: f32) {
             Kind::Charcoal if p.v % 3 != 2 => smoke(p.x - 4.0, p.y - 34.0, t, 4, [150, 164, 178], 0.7, p.x as i32 + 1),
             Kind::Roundhouse => smoke(p.x, p.y - 76.0, t, 4, [214, 210, 204], 0.8, p.x as i32 + 3),
             Kind::Lighthouse => beacon(p.x, p.y - 118.0, t),
+            Kind::Pharos => beacon(p.x, p.y - 184.0, t),
+            Kind::RomeFountain if p.v % 4 == 0 => fountain(p.x, p.y - 104.0, t),
+            Kind::Taberna if p.v % 4 == 0 => smoke(p.x + 22.0, p.y - 70.0, t, 4, [190, 186, 182], 0.7, p.x as i32 + 2),
             Kind::Fountain => fountain(p.x, p.y - 42.0, t),
             Kind::Bathhouse => {
-                smoke(p.x + 36.0, p.y - 84.0, t, 6, [244, 248, 252], 0.9, p.x as i32);
-                smoke(p.x - 4.0, p.y - 40.0, t, 3, [244, 248, 252], 0.55, p.x as i32 + 5);
+                for (i, (dx, dy)) in crate::rome_props::bath_steam().iter().enumerate() {
+                    smoke(p.x + dx, p.y + dy, t, 6, [244, 248, 252], 0.9, p.x as i32 + i as i32 * 5);
+                }
             }
             Kind::Flags => flutter(p.x, p.y, t),
             Kind::Torii if room.in_water(p.x, p.y) => ripples(p.x, p.y, t),

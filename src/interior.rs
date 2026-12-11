@@ -28,6 +28,10 @@ pub fn enterable(k: Kind) -> bool {
             | Naust
             | MudHut
             | Villa
+            | RomeTemple
+            | Basilica
+            | Taberna
+            | RomanTomb
             | Temple
             | Tholos
             | WhiteHouse
@@ -55,6 +59,11 @@ pub fn label(k: Kind) -> &'static str {
         Roundhouse | MudHut | Tipi | Igloo => "HOME",
         Barrow | ShipMound => "BURIAL MOUND",
         Bathhouse => "BATHS",
+        Taberna => "SHOP",
+        RomanTomb => "TOMB",
+        Basilica => "BASILICA",
+        RomeTemple => "SHRINE",
+        Villa => "VILLA",
         Temple | Tholos | Monastery | Pagoda => "SHRINE",
         _ => "HOUSE",
     }
@@ -68,6 +77,10 @@ enum Style {
     Boatshed,
     Grand,
     Mound,
+    Atrium,
+    Baths,
+    Shop,
+    Cella,
 }
 
 fn style(k: Kind) -> Style {
@@ -75,7 +88,11 @@ fn style(k: Kind) -> Style {
     match k {
         Longhouse => Style::Hall,
         Roundhouse | MudHut | Tipi | Igloo => Style::Hut,
-        Barrow | ShipMound => Style::Mound,
+        Barrow | ShipMound | RomanTomb => Style::Mound,
+        Villa => Style::Atrium,
+        Bathhouse => Style::Baths,
+        Taberna => Style::Shop,
+        RomeTemple | Basilica => Style::Cella,
         Smithy => Style::Workshop,
         Naust => Style::Boatshed,
         _ => Style::Grand,
@@ -330,7 +347,7 @@ pub fn build(kind: Kind, v: u32, theme: Theme, seed: u32) -> Inside {
                 let g = vnoise(x as f32 * 0.5, y as f32 * 0.06, s) - 0.5;
                 let mut l = 0.6 - t * 0.12 + g * 0.2;
                 match st {
-                    Style::Grand => {
+                    Style::Grand | Style::Atrium | Style::Baths | Style::Shop | Style::Cella => {
                         // plaster with painted panels
                         l = 0.62 + g * 0.1 - t * 0.1;
                         if (x - BX0) % 80 < 3 {
@@ -354,7 +371,7 @@ pub fn build(kind: Kind, v: u32, theme: Theme, seed: u32) -> Inside {
             } else {
                 let g = vnoise(x as f32 * 0.05, y as f32 * 0.7, s + 1) - 0.5;
                 let mut l = 0.5 + g * 0.2;
-                if st == Style::Grand {
+                if matches!(st, Style::Grand | Style::Atrium | Style::Baths | Style::Shop | Style::Cella) {
                     let tile = ((x - BX0) / 40 + (y - FLOOR_TOP) / 20) % 2 == 0;
                     l = if tile { 0.62 } else { 0.5 } + g * 0.06;
                     if (x - BX0) % 40 == 0 || (y - FLOOR_TOP) % 20 == 0 {
@@ -601,6 +618,164 @@ pub fn build(kind: Kind, v: u32, theme: Theme, seed: u32) -> Inside {
                 fires.push((x as f32, 150.0, 120.0));
             }
         }
+        Style::Atrium => {
+            // a house round an open atrium: a rain pool in the floor between four columns, couches on three sides, a hearth
+            // shrine at the back with its flame, and a loom beside the wall
+            let col = ramp6(wallc);
+            let water = ramp6([70, 150, 176]);
+            cv.rect(400, 270, 160, 70, col[4]);
+            cv.rect(406, 276, 148, 58, col[2]);
+            for y in 278..332 {
+                for x in 408..552 {
+                    let l = 0.52 + ((x as f32 * 0.35 + y as f32 * 0.2).sin()) * 0.08;
+                    put(&mut cv, x, y, &water, l);
+                }
+            }
+            cv.line(408, 278, 551, 278, water[5]);
+            solids.push(R::new(398.0, 266.0, 562.0, 344.0));
+            for x in [BX0 + 90, BX1 - 90] {
+                post(&mut cv, x - 9, FLOOR_TOP - 30, FLOOR_TOP + 128, 18, &col);
+                cv.rect(x - 12, FLOOR_TOP + 124, 24, 6, col[4]);
+                solids.push(R::new(
+                    x as f32 - 12.0,
+                    FLOOR_TOP as f32 + 100.0,
+                    x as f32 + 12.0,
+                    FLOOR_TOP as f32 + 132.0,
+                ));
+            }
+            let c = ramp6(cloth);
+            for (x, y) in [(300, 290), (300, 330), (600, 290), (600, 330)] {
+                block(&mut cv, x, y, 70, 22, 14, &beam, s + x as u32);
+                cv.rect(x + 4, y - 6, 62, 8, c[3]);
+                cv.rect(x + 4, y - 6, 62, 2, c[5]);
+                solids.push(R::new(x as f32 - 4.0, y as f32 - 8.0, x as f32 + 74.0, y as f32 + 34.0));
+            }
+            block(&mut cv, 450, FLOOR_TOP + 4, 60, 22, 12, &col, s);
+            cv.rect(472, FLOOR_TOP - 6, 16, 10, [60, 50, 50]);
+            cv.ell(480.0, FLOOR_TOP as f32 - 8.0, 8.0, 3.0, [200, 70, 30]);
+            flames.push((480.0, FLOOR_TOP as f32 - 8.0, 0.9));
+            fires.push((480.0, FLOOR_TOP as f32 - 8.0, 120.0));
+            solids.push(R::new(446.0, FLOOR_TOP as f32, 514.0, FLOOR_TOP as f32 + 34.0));
+            sprite(&mut cv, Kind::Amphora, 0, 700, FLOOR_TOP + 46);
+        }
+        Style::Baths => {
+            // a long bathing pool sunk in the floor, with steps and a rim, columns along the walls and braziers that warm it
+            let col = ramp6(wallc);
+            let water = ramp6([76, 168, 190]);
+            cv.rect(300, 262, 360, 96, col[5]);
+            cv.rect(306, 268, 348, 84, col[3]);
+            for y in 270..350 {
+                for x in 308..652 {
+                    let l = 0.5 + (y - 270) as f32 / 80.0 * 0.06 + ((x as f32 * 0.22 + y as f32 * 0.3).sin()) * 0.08;
+                    put(&mut cv, x, y, &water, l);
+                }
+            }
+            for k in 0..4 {
+                cv.line(308, 270 + k * 3, 652, 270 + k * 3, col[4 - k.min(2) as usize]);
+            }
+            solids.push(R::new(298.0, 258.0, 662.0, 362.0));
+            for x in [BX0 + 40, BX0 + 140, BX1 - 140, BX1 - 40] {
+                post(&mut cv, x - 9, FLOOR_TOP - 30, FLOOR_TOP + 128, 18, &col);
+                cv.rect(x - 12, FLOOR_TOP + 124, 24, 6, col[4]);
+                solids.push(R::new(
+                    x as f32 - 12.0,
+                    FLOOR_TOP as f32 + 100.0,
+                    x as f32 + 12.0,
+                    FLOOR_TOP as f32 + 132.0,
+                ));
+            }
+            for x in [360, 600] {
+                cv.rect(x - 3, 126, 6, 22, [90, 80, 80]);
+                cv.ell(x as f32, 124.0, 11.0, 4.0, [64, 54, 56]);
+                cv.ell(x as f32, 122.0, 8.0, 3.0, [200, 70, 30]);
+                flames.push((x as f32, 122.0, 0.8));
+                fires.push((x as f32, 124.0, 110.0));
+            }
+            let c = ramp6(cloth);
+            for x in [BX0 + 20, BX1 - 60] {
+                block(&mut cv, x, 344, 40, 18, 12, &beam, s + x as u32);
+                cv.rect(x + 4, 338, 32, 6, c[3]);
+                solids.push(R::new(x as f32 - 4.0, 334.0, x as f32 + 44.0, 366.0));
+            }
+        }
+        Style::Shop => {
+            // a counter across the room with a till, shelves of jars and cloth behind it, an oven with its flame and sacks
+            let c = ramp6(cloth);
+            block(&mut cv, 330, 318, 300, 22, 16, &beam, s);
+            cv.rect(336, 310, 288, 8, beam[4]);
+            cv.rect(336, 310, 288, 2, beam[5]);
+            solids.push(R::new(326.0, 304.0, 634.0, 346.0));
+            for i in 0..6 {
+                let x = 340 + i * 46;
+                cv.rect(x, 292, 20, 18, [196, 120, 70]);
+                cv.rect(x + 3, 288, 14, 5, [150, 84, 52]);
+            }
+            for row in 0..2 {
+                cv.rect(BX0 + 40, 128 + row * 36, 360, 4, beam[3]);
+                cv.rect(BX1 - 400, 128 + row * 36, 360, 4, beam[3]);
+                for i in 0..9 {
+                    let k = (i + row * 3) as usize % 4;
+                    let col: Rgb = [[196, 120, 70], [150, 150, 120], [176, 60, 48], [220, 190, 120]][k];
+                    cv.rect(BX0 + 50 + i * 38, 112 + row * 36, 22, 16, col);
+                    cv.rect(BX1 - 390 + i * 38, 112 + row * 36, 22, 16, col);
+                }
+            }
+            block(&mut cv, 640, FLOOR_TOP + 4, 90, 30, 16, &ramp6([150, 120, 100]), s);
+            cv.ell(685.0, FLOOR_TOP as f32 + 14.0, 22.0, 8.0, [24, 16, 16]);
+            cv.ell(685.0, FLOOR_TOP as f32 + 14.0, 14.0, 5.0, [240, 130, 40]);
+            flames.push((685.0, FLOOR_TOP as f32 + 14.0, 1.1));
+            fires.push((685.0, FLOOR_TOP as f32 + 18.0, 150.0));
+            solids.push(R::new(636.0, FLOOR_TOP as f32, 734.0, FLOOR_TOP as f32 + 40.0));
+            for (x, y) in [(250, 296), (268, 306), (254, 322)] {
+                cv.ell(x as f32, y as f32, 12.0, 9.0, c[3]);
+                cv.ell(x as f32 - 2.0, y as f32 - 3.0, 8.0, 5.0, c[4]);
+            }
+            solids.push(R::new(230.0, 284.0, 286.0, 336.0));
+            sprite(&mut cv, Kind::Amphora, 0, 700, 340);
+        }
+        Style::Cella => {
+            // the cella of a temple or the apse of a hall: a god on a plinth at the back with an altar flame before him,
+            // columns down both sides and braziers by the door
+            let col = ramp6(wallc);
+            for y in WALL_TOP + 12..FLOOR_TOP {
+                for x in 410..550 {
+                    let hw = 70.0 - ((y - WALL_TOP) as f32 * 0.1);
+                    if ((x as f32) - 480.0).abs() > hw {
+                        continue;
+                    }
+                    put(&mut cv, x, y, &col, 0.34 + (y - WALL_TOP) as f32 * 0.0006);
+                }
+            }
+            cv.ell(480.0, FLOOR_TOP as f32 - 28.0, 12.0, 14.0, col[4]);
+            cv.rect(466, FLOOR_TOP - 20, 28, 40, col[4]);
+            cv.rect(466, FLOOR_TOP - 20, 8, 40, col[5]);
+            block(&mut cv, 440, FLOOR_TOP + 14, 80, 22, 12, &col, s);
+            solids.push(R::new(436.0, FLOOR_TOP as f32 + 10.0, 524.0, FLOOR_TOP as f32 + 44.0));
+            block(&mut cv, 458, FLOOR_TOP + 74, 44, 18, 12, &beam, s + 3);
+            cv.ell(480.0, FLOOR_TOP as f32 + 66.0, 10.0, 4.0, [64, 54, 56]);
+            cv.ell(480.0, FLOOR_TOP as f32 + 64.0, 7.0, 3.0, [200, 70, 30]);
+            flames.push((480.0, FLOOR_TOP as f32 + 64.0, 1.0));
+            fires.push((480.0, FLOOR_TOP as f32 + 64.0, 130.0));
+            solids.push(R::new(454.0, FLOOR_TOP as f32 + 60.0, 506.0, FLOOR_TOP as f32 + 94.0));
+            for x in [BX0 + 50, BX0 + 150, BX1 - 150, BX1 - 50] {
+                post(&mut cv, x - 9, FLOOR_TOP - 30, FLOOR_TOP + 128, 18, &col);
+                cv.rect(x - 12, FLOOR_TOP + 124, 24, 6, col[4]);
+                solids.push(R::new(
+                    x as f32 - 12.0,
+                    FLOOR_TOP as f32 + 100.0,
+                    x as f32 + 12.0,
+                    FLOOR_TOP as f32 + 132.0,
+                ));
+            }
+            for x in [380, 580] {
+                cv.rect(x - 3, 300, 6, 26, [90, 80, 80]);
+                cv.ell(x as f32, 298.0, 12.0, 5.0, [64, 54, 56]);
+                cv.ell(x as f32, 296.0, 9.0, 4.0, [200, 70, 30]);
+                flames.push((x as f32, 296.0, 0.8));
+                fires.push((x as f32, 296.0, 100.0));
+                solids.push(R::new(x as f32 - 12.0, 292.0, x as f32 + 12.0, 328.0));
+            }
+        }
         Style::Grand => {
             // a runner of cloth from the door to a low altar at the back, columns, braziers and banners
             let c = ramp6(cloth);
@@ -705,6 +880,10 @@ mod tests {
             Kind::Pagoda,
             Kind::Castle,
             Kind::Watchtower,
+            Kind::RomeTemple,
+            Kind::Basilica,
+            Kind::Taberna,
+            Kind::RomanTomb,
         ];
         for k in kinds {
             assert!(enterable(k));
@@ -726,6 +905,10 @@ mod tests {
             ("forge", Kind::Smithy, Theme::Viking),
             ("naust", Kind::Naust, Theme::Viking),
             ("grand", Kind::Villa, Theme::Rome),
+            ("baths", Kind::Bathhouse, Theme::Rome),
+            ("shop", Kind::Taberna, Theme::Rome),
+            ("cella", Kind::RomeTemple, Theme::Rome),
+            ("tomb", Kind::RomanTomb, Theme::Rome),
             ("mound", Kind::Barrow, Theme::Downs),
         ] {
             let i = build(k, 0, th, 202);

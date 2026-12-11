@@ -23,7 +23,7 @@ pub const POS: [(i32, i32); ROOM_COUNT] = [
     (2, 4),   // High Citadel
     (4, 4),   // High Meadows
     (1, 5),   // Sand Arena
-    (1, 6),   // Aqueduct Road
+    (1, 6),   // Cypress Road
     (1, 7),   // Lantern Harbor
     (2, 5),   // Stone Theatre
     (3, 5),   // Oracle Cliff

@@ -310,7 +310,7 @@ use std::sync::OnceLock;
 /// Whether a theme is painted by the redone painters (this module for the Green Hollows, `rimelands.rs` for the Rimelands)
 /// instead of the older ones in `world.rs`.
 pub fn redone(theme: Theme) -> bool {
-    matches!(theme, Theme::Forest | Theme::Downs | Theme::Viking)
+    matches!(theme, Theme::Forest | Theme::Downs | Theme::Viking | Theme::Rome)
 }
 
 struct Pals {
@@ -350,6 +350,9 @@ fn pals() -> &'static Pals {
 pub fn terrain(theme: Theme, x: i32, y: i32, seed: u32, n: f32) -> Rgb {
     if theme == Theme::Viking {
         return crate::rimelands::terrain(x, y, seed, n);
+    }
+    if theme == Theme::Rome {
+        return crate::rome::terrain(x, y, seed, n);
     }
     let p = pals();
     let (fx, fy) = (x as f32, y as f32);
@@ -396,6 +399,9 @@ pub fn terrain(theme: Theme, x: i32, y: i32, seed: u32, n: f32) -> Rgb {
 pub fn path_pixel(theme: Theme, t: f32, g: (f32, f32), x: i32, y: i32, seed: u32) -> Rgb {
     if theme == Theme::Viking {
         return crate::rimelands::path_pixel(t, g, x, y, seed);
+    }
+    if theme == Theme::Rome {
+        return crate::rome::path_pixel(t, g, x, y, seed);
     }
     let p = pals();
     let pal = if theme == Theme::Downs { &p.chalk_path } else { &p.earth };
@@ -576,6 +582,9 @@ fn pebble(cv: &mut Cv, x: i32, y: i32, base: Rgb) {
 pub fn decorate(theme: Theme, seed: u32, cv: &mut Cv, ok: &dyn Fn(i32, i32) -> bool) {
     if theme == Theme::Viking {
         return crate::rimelands::decorate(seed, cv, ok);
+    }
+    if theme == Theme::Rome {
+        return crate::rome::decorate(seed, cv, ok);
     }
     let n = |k: u32| (hash(k as i32, 7, seed) % 10_000) as f32 / 10_000.0;
     let p = pals();
@@ -983,8 +992,8 @@ mod tests {
 
     #[test]
     fn only_the_finished_clusters_use_the_new_painters() {
-        assert!(redone(Theme::Forest) && redone(Theme::Downs) && redone(Theme::Viking));
-        for t in [Theme::Rome, Theme::Greece, Theme::Egypt, Theme::China, Theme::Japan, Theme::Arctic] {
+        assert!(redone(Theme::Forest) && redone(Theme::Downs) && redone(Theme::Viking) && redone(Theme::Rome));
+        for t in [Theme::Greece, Theme::Egypt, Theme::China, Theme::Japan, Theme::Arctic] {
             assert!(!redone(t), "{t:?} has not been redone yet");
         }
     }

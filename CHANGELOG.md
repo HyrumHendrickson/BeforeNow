@@ -14,6 +14,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   - New floor plans for all four rooms, composed as a harbour hamlet, a hall court, a ridge of rune stones and a forge yard. They pass the layout audit, which now covers rooms 0-7.
   - Fjord ponies and mountain goats (`Species::Horse` and `Species::Goat`) wander the Rimelands; smoke rises from halls, the furnace and the charcoal clamps.
   - A Nordic tune for the Rimelands, written in A Aeolian (`Track::Rimelands`).
+- The Marble Dominion (rooms 8 and 11-13) is redone from scratch (`rome.rs`, `rome_props.rs`), after Imperial Rome: new ground, basalt roads, forum paving and sea; 12 new kinds (stone pine, forum column, statues, milestone, temple, basilica, arch, colonnade, fountains, pharos, taberna, tomb) and redrawn villa, Colosseum, aqueduct, thermae and galley, each in at least three variants; new floor plans that pass the layout audit; enterable villas, baths, shops, temples, basilicas and tombs with their own interiors; baker's smoke, bath steam, fountain spray and a flashing Pharos lamp; goats, sheep and horses; a tune in C major (`Track::Marble`).
+- Faster start: the game begins as soon as the room you are in is painted instead of waiting for the whole world.
 - Movement: walking backwards is half speed and walking sideways three-quarter speed.
 - Jumping now clears low obstacles (small rocks, bushes, barrels and amphorae) when the jump is high enough; trees, big
   stones and buildings still block.
