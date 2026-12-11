@@ -4,14 +4,13 @@ Plans for work that is not finished yet. Move an item to `CHANGELOG.md` when it 
 
 ## Status
 
-Done: the Green Hollows (rooms 0-3): help-text setting, layout audit and new floor plans, redesigned sprites, fused
+Done: the Rimelands (rooms 4-7), a total redo in `rimelands.rs` and `rimelands_props.rs` (see `CHANGELOG.md`). Before that, the Green Hollows (rooms 0-3): help-text setting, layout audit and new floor plans, redesigned sprites, fused
 winding roads, ground skirts, layered trees (81 looks), 12-frame cross-faded sea, wandering sheep, deer, hares and
 bison, a procedural tune with a MUSIC setting, canopy fade over the hero, direction-dependent walking speed, jumping
 over low obstacles. See `CHANGELOG.md`.
 
-Next job: **repaint the next cluster, the Rimelands (Viking, rooms 4 and following; read the world guide in
-`AGENTS.md`)** as a total redo, one patch per cluster, then stop for the user's review. Then the Marble Dominion (Rome),
-then the rest in id order.
+Next job: **repaint the next cluster, the Marble Dominion (Rome, rooms 8 and 11-13; read the world guide in
+`AGENTS.md`)** as a total redo, one patch per cluster, then stop for the user's review. Then the rest in id order.
 
 ## How the user works (read this first)
 
@@ -72,7 +71,7 @@ A cluster redo is a rebuild, not a repaint. Anything left looking like the old v
 
 ## Later
 
-- [ ] Repaint the other twelve clusters one at a time in id order as total redos (the Rimelands next). One patch per
+- [ ] Repaint the other eleven clusters one at a time in id order as total redos (the Marble Dominion next). One patch per
       cluster, with a review between, following the standard above.
 - [ ] A tune for each cluster as it is redone: add a `Track`, its notes and a `track_for` arm in `music.rs`
       (rooms outside the done clusters are silent until then).

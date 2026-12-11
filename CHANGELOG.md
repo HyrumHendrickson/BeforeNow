@@ -6,6 +6,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- The Rimelands (rooms 4-7) are redone from scratch, in the same way as the Green Hollows (`rimelands.rs`, `rimelands_props.rs`), after Viking-age Scandinavia:
+  - Ground of turf, heather moor, glacier-smoothed granite, spruce litter and bog moss; trodden roads with wheel ruts holding rain; flagstone court; a cold green fjord with kelp, wind crests and surf (12 cross-faded frames); a shingle beach with wrack and driftwood; tarred piers on iron-ringed piles with mooring posts.
+  - Halls in four constructions (tarred planks under turf, Danish wattle-and-daub with raking posts under shingle, an Icelandic sod hall on a stone footing, a Swedish log hall under thatch), each with crossed carved gable beams, a smoke louvre and a carved door, with shields or a woodpile. A clinker-built longship with benches, chests, shields, oars, a furled sail and a serpent, beast or plain stem. Four runestones (Uppland serpent band, a Jelling-style beast, a Gotland picture stone with a ship and spirals, a plain bauta stone), painted. A ship-burial mound with the prow of the buried ship, a smithy with a clay furnace, bellows, anvil and quench trough, a ship on the slip in three stages, boat sheds, stockfish racks, charcoal clamps and a feast table.
+  - New kinds `Spruce`, `Birch`, `Naust`, `FishRack` and `Charcoal`; the shared `Pine` is now a Scots pine. The trees also change in the other rooms that use them.
+  - New floor plans for all four rooms, composed as a harbour hamlet, a hall court, a ridge of rune stones and a forge yard. They pass the layout audit, which now covers rooms 0-7.
+  - Fjord ponies and mountain goats (`Species::Horse` and `Species::Goat`) wander the Rimelands; smoke rises from halls, the furnace and the charcoal clamps.
+  - A Nordic tune for the Rimelands, written in A Aeolian (`Track::Rimelands`).
 - Movement: walking backwards is half speed and walking sideways three-quarter speed.
 - Jumping now clears low obstacles (small rocks, bushes, barrels and amphorae) when the jump is high enough; trees, big
   stones and buildings still block.
@@ -21,6 +28,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Changed
 - The finished frame is shown fully opaque, which stops translucent drawing from dimming parts of the screen.
 - `*.ppm` debug images are ignored by git.
+- `BN_GRADE=1` makes `dump_sprites` apply the game's colour grade, so sprite sheets match what is seen in the game.
 - Fixed the whole screen flashing in rooms with a sea: the cross-fade between water frames lowered the screen's alpha in its middle, which showed as a dark pulse every few seconds. It now blends without touching alpha. The cloud shadows are also fainter and slower.
 - Removed the dawn effect on the Ring of Giants: its sun was a solid yellow ball sitting on the island.
 - Deer no longer bend down to graze; they stand with their heads up.

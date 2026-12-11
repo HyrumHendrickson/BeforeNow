@@ -39,7 +39,18 @@ pub(crate) fn blades(cv: &mut Cv, cx: f32, y: f32, half: f32, n: i32, pal: &[Rgb
 
 /// Small lit clumps of leaves round the rim and over the face of a lump: each is its own little sphere, bright on its
 /// upper left and dark on its lower right, so the crown reads as many bunches of leaves rather than as noise.
-fn clumps(cv: &mut Cv, cx: f32, cy: f32, rx: f32, ry: f32, n: i32, size: f32, pal: &[Rgb; 6], lift: f32, seed: u32) {
+pub(crate) fn clumps(
+    cv: &mut Cv,
+    cx: f32,
+    cy: f32,
+    rx: f32,
+    ry: f32,
+    n: i32,
+    size: f32,
+    pal: &[Rgb; 6],
+    lift: f32,
+    seed: u32,
+) {
     let tau = std::f32::consts::TAU;
     for k in 0..n {
         let a = k as f32 / n as f32 * tau + rnd(k, 1, seed) * 0.6;
@@ -296,9 +307,10 @@ use crate::paint::{LIGHT, facing};
 use crate::world::{AH, AW, Theme, smooth_path};
 use std::sync::OnceLock;
 
-/// Whether a theme is painted by this module instead of the older painters in `world.rs`.
+/// Whether a theme is painted by the redone painters (this module for the Green Hollows, `rimelands.rs` for the Rimelands)
+/// instead of the older ones in `world.rs`.
 pub fn redone(theme: Theme) -> bool {
-    matches!(theme, Theme::Forest | Theme::Downs)
+    matches!(theme, Theme::Forest | Theme::Downs | Theme::Viking)
 }
 
 struct Pals {
@@ -336,6 +348,9 @@ fn pals() -> &'static Pals {
 
 /// The colour of the ground at a pixel. `n` is the room's slow base noise there.
 pub fn terrain(theme: Theme, x: i32, y: i32, seed: u32, n: f32) -> Rgb {
+    if theme == Theme::Viking {
+        return crate::rimelands::terrain(x, y, seed, n);
+    }
     let p = pals();
     let (fx, fy) = (x as f32, y as f32);
     // fine blade-like streaks, stretched up and down
@@ -379,6 +394,9 @@ pub fn terrain(theme: Theme, x: i32, y: i32, seed: u32, n: f32) -> Rgb {
 /// A path pixel. `t` is the distance from the path's centre line as a fraction of its half width (0 centre, 1 edge) and
 /// `g` the unit vector pointing outwards, so the banks can be lit: the one on the upper left is in shadow.
 pub fn path_pixel(theme: Theme, t: f32, g: (f32, f32), x: i32, y: i32, seed: u32) -> Rgb {
+    if theme == Theme::Viking {
+        return crate::rimelands::path_pixel(t, g, x, y, seed);
+    }
     let p = pals();
     let pal = if theme == Theme::Downs { &p.chalk_path } else { &p.earth };
     let bank = ((t - 0.5) / 0.5).clamp(0.0, 1.0);
@@ -556,6 +574,9 @@ fn pebble(cv: &mut Cv, x: i32, y: i32, base: Rgb) {
 
 /// Scattered detail on the ground of a redone room: blades of grass, drifts of flowers, mushrooms, leaves and stones.
 pub fn decorate(theme: Theme, seed: u32, cv: &mut Cv, ok: &dyn Fn(i32, i32) -> bool) {
+    if theme == Theme::Viking {
+        return crate::rimelands::decorate(seed, cv, ok);
+    }
     let n = |k: u32| (hash(k as i32, 7, seed) % 10_000) as f32 / 10_000.0;
     let p = pals();
     let forest = theme == Theme::Forest;
@@ -961,9 +982,9 @@ mod tests {
     }
 
     #[test]
-    fn only_the_green_hollows_themes_use_the_new_painters() {
-        assert!(redone(Theme::Forest) && redone(Theme::Downs));
-        for t in [Theme::Viking, Theme::Rome, Theme::Greece, Theme::Egypt, Theme::China, Theme::Japan, Theme::Arctic] {
+    fn only_the_finished_clusters_use_the_new_painters() {
+        assert!(redone(Theme::Forest) && redone(Theme::Downs) && redone(Theme::Viking));
+        for t in [Theme::Rome, Theme::Greece, Theme::Egypt, Theme::China, Theme::Japan, Theme::Arctic] {
             assert!(!redone(t), "{t:?} has not been redone yet");
         }
     }

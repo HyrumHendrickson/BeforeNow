@@ -23,6 +23,8 @@ mod options;
 mod paint;
 mod props;
 mod rig;
+mod rimelands;
+mod rimelands_props;
 mod rooms;
 mod save;
 mod voyage;

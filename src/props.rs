@@ -156,12 +156,21 @@ pub enum Kind {
     Smithy,
     HullOnSlip,
     Bonfire,
+    // the Rimelands, second pass
+    Spruce,
+    Birch,
+    Naust,
+    FishRack,
+    Charcoal,
 }
 
 /// Trees whose crowns hang over the hero when he walks behind them; the crown fades while he is hidden by it.
 pub fn has_canopy(k: Kind) -> bool {
     use Kind::*;
-    matches!(k, ForestTree | Pine | SnowPine | Palm | Cypress | Olive | Cherry | Jungle | Kauri | AncientOak)
+    matches!(
+        k,
+        ForestTree | Pine | SnowPine | Spruce | Birch | Palm | Cypress | Olive | Cherry | Jungle | Kauri | AncientOak
+    )
 }
 
 /// How high a low obstacle is, in the hero's render pixels (the unit of his jump height). A jump that is higher than
@@ -181,7 +190,7 @@ pub fn footprint(k: Kind) -> &'static [(f32, f32, f32, f32)] {
     use Kind::*;
     match k {
         ForestTree | Cherry | Jungle | Olive => &[(-5.0, -7.0, 5.0, 1.0)],
-        Pine | SnowPine | Cypress | Palm => &[(-4.0, -6.0, 4.0, 1.0)],
+        Pine | SnowPine | Spruce | Birch | Cypress | Palm => &[(-4.0, -6.0, 4.0, 1.0)],
         Bamboo => &[(-8.0, -6.0, 8.0, 1.0)],
         Bush => &[(-9.0, -7.0, 9.0, 1.0)],
         Fern => &[],
@@ -295,6 +304,9 @@ pub fn footprint(k: Kind) -> &'static [(f32, f32, f32, f32)] {
         FeastTable => &[(-44.0, -10.0, 44.0, 1.0)],
         Smithy => &[(-58.0, -46.0, 58.0, 1.0)],
         HullOnSlip => &[(-68.0, -16.0, 68.0, 1.0)],
+        Naust => &[(-36.0, -26.0, 36.0, 1.0)],
+        FishRack => &[(-44.0, -8.0, 44.0, 1.0)],
+        Charcoal => &[(-24.0, -14.0, 24.0, 1.0)],
     }
 }
 
@@ -530,142 +542,6 @@ fn bamboo(seed: u32) -> Sprite {
 // ---------------------------------------------------------------------------------------------------------------
 // rocks
 // ---------------------------------------------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------------------------------------------
-// vikings
-// ---------------------------------------------------------------------------------------------------------------
-
-fn longhouse() -> Sprite {
-    let mut cv = Cv::new(160, 100);
-    let wood = ramp([112, 74, 44]);
-    let roof = ramp([84, 62, 52]);
-    let turf = ramp([70, 112, 58]);
-    // walls
-    cv.rect(10, 52, 140, 38, wood[2]);
-    for x in 10..150 {
-        let plank = (x / 5) % 2 == 0;
-        for y in 52..90 {
-            let t = if plank { wood[2] } else { wood[1] };
-            let c = if x % 5 == 0 {
-                wood[3]
-            } else if x % 5 == 4 {
-                wood[0]
-            } else {
-                t
-            };
-            cv.set(x, y, if rnd(x, y / 6, 3) < 0.07 { wood[0] } else { c });
-        }
-    }
-    cv.rect(10, 86, 140, 4, wood[0]);
-    // roof: a broad low trapezoid with turf on top and shingles below
-    cv.poly(&[(2.0, 56.0), (22.0, 16.0), (138.0, 16.0), (158.0, 56.0)], roof[2]);
-    cv.poly_with(&[(2.0, 56.0), (22.0, 16.0), (138.0, 16.0), (158.0, 56.0)], |x, y| {
-        let row = (y - 16) / 5;
-        let off = if row % 2 == 0 { 0 } else { 3 };
-        let k = (y - 16) as f32 / 40.0;
-        if (y - 16) % 5 == 4 {
-            roof[0]
-        } else if (x + off) % 6 == 5 {
-            roof[1]
-        } else if k < 0.22 {
-            if (x + y) % 5 == 0 { turf[3] } else { turf[2] }
-        } else if rnd(x, y, 9) < 0.15 {
-            roof[3]
-        } else {
-            roof[2]
-        }
-    });
-    // ridge and carved gable ends
-    cv.rect(22, 14, 116, 3, wood[0]);
-    cv.thick(22.0, 15.0, 15.0, 4.0, 3.0, 2.0, wood[1]);
-    cv.thick(138.0, 15.0, 145.0, 4.0, 3.0, 2.0, wood[1]);
-    cv.ell(14.0, 5.0, 3.0, 2.5, wood[3]);
-    cv.ell(146.0, 5.0, 3.0, 2.5, wood[3]);
-    // door with iron straps, shields along the wall
-    cv.rect(68, 60, 24, 30, wood[0]);
-    cv.rect(70, 62, 20, 28, [38, 26, 20]);
-    cv.rect(68, 60, 24, 2, wood[3]);
-    for x in [72, 78, 84] {
-        cv.rect(x, 62, 1, 28, [70, 70, 76]);
-    }
-    for i in 0..5 {
-        let x = 22 + i * 18 + if i > 2 { 24 } else { 0 };
-        let c = [[170, 40, 36], [226, 206, 150], [48, 84, 150], [226, 206, 150], [170, 40, 36]][i as usize];
-        cv.ell(x as f32 + 5.0, 70.0, 5.0, 5.0, c);
-        cv.ell(x as f32 + 5.0, 70.0, 1.5, 1.5, [150, 150, 156]);
-    }
-    finish(cv, 80, 92)
-}
-
-fn longboat() -> Sprite {
-    let mut cv = Cv::new(156, 96);
-    let wood = ramp([120, 78, 46]);
-    let (cx, by) = (78, 72);
-    // hull
-    let hull: Vec<(f32, f32)> = vec![
-        (8.0, 38.0),
-        (34.0, 62.0),
-        (60.0, 70.0),
-        (96.0, 70.0),
-        (124.0, 62.0),
-        (148.0, 36.0),
-        (126.0, 52.0),
-        (100.0, 56.0),
-        (54.0, 56.0),
-        (30.0, 52.0),
-    ];
-    cv.poly_with(&hull, |_, y| {
-        let strake = (y - 38) / 4;
-        if (y - 38) % 4 == 3 {
-            wood[0]
-        } else if strake % 2 == 0 {
-            wood[2]
-        } else {
-            wood[1]
-        }
-        .min(wood[3])
-    });
-    cv.poly(&[(12.0, 38.0), (30.0, 50.0), (126.0, 50.0), (144.0, 38.0), (120.0, 48.0), (34.0, 48.0)], wood[3]);
-    // curved stem and stern posts, dragon head on the prow
-    cv.thick(8.0, 38.0, 4.0, 22.0, 4.0, 3.0, wood[2]);
-    cv.thick(4.0, 22.0, 10.0, 12.0, 3.0, 3.0, wood[2]);
-    cv.ell(12.0, 11.0, 5.0, 4.0, wood[3]);
-    cv.rect(13, 10, 5, 2, wood[0]);
-    cv.set(11, 9, [240, 230, 200]);
-    cv.thick(148.0, 36.0, 152.0, 22.0, 3.0, 3.0, wood[2]);
-    cv.thick(152.0, 22.0, 148.0, 14.0, 3.0, 2.0, wood[2]);
-    // shields along the side
-    for i in 0..9 {
-        let x = 30 + i * 11;
-        let c = if i % 2 == 0 { [176, 44, 40] } else { [232, 212, 150] };
-        cv.ell(x as f32, 46.0, 4.5, 4.5, c);
-        cv.set(x, 46, [150, 150, 156]);
-    }
-    // mast and furled striped sail
-    cv.rect(cx - 1, 6, 3, 52, wood[1]);
-    cv.rect(cx - 1, 6, 1, 52, wood[3]);
-    cv.rect(34, 18, 90, 3, wood[0]);
-    for i in 0..22 {
-        let c = if i % 2 == 0 { [186, 52, 44] } else { [236, 226, 196] };
-        cv.rect(38 + i * 4, 21, 4, 16, c);
-        cv.rect(38 + i * 4, 35, 4, 2, shade(c, 0.78));
-    }
-    finish(cv, cx, by)
-}
-
-fn runestone(seed: u32) -> Sprite {
-    let mut cv = Cv::new(30, 52);
-    let pal = ramp([128, 130, 136]);
-    cv.blob(15.0, 26.0, 9.0, 21.0, &pal, seed, 0.06);
-    cv.rect(8, 40, 14, 6, pal[1]);
-    for i in 0..5 {
-        let y = 14 + i * 6;
-        cv.line(12, y, 12, y + 3, [170, 48, 44]);
-        cv.line(12, y + 1, 17, y - 1 + (i % 2) * 3, [170, 48, 44]);
-        cv.line(17, y, 17, y + 3, [170, 48, 44]);
-    }
-    finish(cv, 15, 46)
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // egypt
@@ -1304,121 +1180,6 @@ fn jungle(seed: u32) -> Sprite {
 // ---------------------------------------------------------------------------------------------------------------
 // celts and more vikings
 // ---------------------------------------------------------------------------------------------------------------
-
-fn feast_table() -> Sprite {
-    let mut cv = Cv::new(108, 44);
-    let wood = ramp([124, 86, 52]);
-    // benches front and back, the table between
-    cv.bevel(6, 8, 96, 6, &wood);
-    cv.bevel(6, 34, 96, 6, &wood);
-    cv.bevel(4, 14, 100, 18, &wood);
-    cv.rect(4, 30, 100, 3, wood[0]);
-    for x in (6..104).step_by(10) {
-        cv.rect(x, 15, 1, 15, wood[1]);
-    }
-    // food and horns: a boar, bread, apples and drinking horns
-    cv.ell(30.0, 21.0, 8.0, 4.0, [150, 88, 52]);
-    cv.ell(30.0, 20.0, 5.0, 2.0, [190, 120, 66]);
-    cv.rect(52, 19, 9, 5, [214, 176, 108]);
-    for (x, c) in [(68, [180, 40, 36]), (72, [180, 40, 36]), (76, [210, 70, 40])] {
-        cv.ell(x as f32, 22.0, 2.0, 2.0, c);
-    }
-    for x in [16, 44, 86, 96] {
-        cv.rect(x, 18, 3, 4, [236, 220, 170]);
-        cv.set(x, 18, [255, 250, 220]);
-    }
-    finish(cv, 54, 40)
-}
-
-fn smithy() -> Sprite {
-    let mut cv = Cv::new(136, 112);
-    let wood = ramp([108, 76, 48]);
-    let stone = ramp([128, 124, 120]);
-    let roof = ramp([84, 70, 60]);
-    // stone chimney on the right
-    cv.bevel(94, 10, 24, 86, &stone);
-    blocks(&mut cv, 95, 12, 22, 82, 7, 10, &stone, 3);
-    cv.rect(92, 6, 28, 6, stone[3]);
-    cv.rect(98, 4, 16, 3, [28, 24, 26]);
-    // timber walls, open at the front to show the forge
-    cv.rect(10, 52, 90, 44, wood[2]);
-    for x in (10..100).step_by(6) {
-        cv.rect(x, 52, 1, 44, wood[1]);
-    }
-    cv.rect(24, 60, 50, 36, [34, 24, 22]);
-    cv.rect(24, 60, 50, 2, wood[0]);
-    // glowing coals and an anvil
-    cv.rect(32, 82, 22, 8, [214, 86, 32]);
-    cv.rect(34, 80, 18, 3, [250, 160, 60]);
-    cv.rect(36, 78, 10, 2, [255, 220, 120]);
-    cv.rect(58, 80, 12, 4, [70, 72, 84]);
-    cv.rect(60, 78, 8, 3, [96, 98, 110]);
-    cv.rect(62, 84, 4, 8, [62, 62, 72]);
-    // low roof with a heavy overhang
-    cv.poly_with(&[(2.0, 56.0), (22.0, 28.0), (96.0, 28.0), (104.0, 56.0)], |x, y| {
-        let row = (y - 28) / 4;
-        let off = if row % 2 == 0 { 0 } else { 3 };
-        if (y - 28) % 4 == 3 {
-            roof[0]
-        } else if (x + off) % 6 == 5 {
-            roof[1]
-        } else {
-            roof[2]
-        }
-    });
-    cv.rect(2, 54, 102, 3, roof[0]);
-    cv.rect(20, 26, 78, 3, wood[0]);
-    // tools hanging from the wall
-    cv.line(16, 62, 16, 76, [150, 150, 162]);
-    cv.rect(14, 76, 5, 2, [150, 150, 162]);
-    finish(cv, 58, 100)
-}
-
-fn hull_on_slip() -> Sprite {
-    let mut cv = Cv::new(176, 88);
-    let wood = ramp([132, 90, 52]);
-    let (x0, x1, base) = (14, 162, 68);
-    // timber stocks and props holding it up
-    for x in (24..156).step_by(22) {
-        cv.rect(x, base - 8, 5, 16, [88, 62, 40]);
-    }
-    cv.rect(x0 - 4, base + 6, x1 - x0 + 8, 5, [88, 62, 40]);
-    // the keel and planks along the lower hull; open ribs above
-    let keel: Vec<(f32, f32)> = vec![
-        (x0 as f32, 34.0),
-        (36.0, 56.0),
-        (70.0, base as f32),
-        (110.0, base as f32),
-        (142.0, 56.0),
-        (x1 as f32, 34.0),
-        (140.0, 44.0),
-        (110.0, 52.0),
-        (70.0, 52.0),
-        (38.0, 44.0),
-    ];
-    cv.poly_with(&keel, |_, y| {
-        if y < 48 {
-            wood[3]
-        } else if (y / 3) % 2 == 0 {
-            wood[2]
-        } else {
-            wood[1]
-        }
-    });
-    for x in (30..150).step_by(9) {
-        let t = (x as f32 - 88.0) / 60.0;
-        let top = 30.0 + t * t * 6.0;
-        cv.line(x, top as i32, x, 50, wood[1]);
-        cv.line(x + 1, top as i32, x + 1, 50, wood[3]);
-    }
-    cv.line(x0, 34, x1, 34, wood[3]);
-    cv.thick(x0 as f32, 34.0, 8.0, 14.0, 4.0, 3.0, wood[2]);
-    cv.thick(x1 as f32, 34.0, 168.0, 14.0, 4.0, 3.0, wood[2]);
-    // a few loose planks and a mallet on the ground
-    cv.rect(116, base + 8, 22, 3, wood[3]);
-    cv.rect(40, base + 9, 18, 3, wood[2]);
-    finish(cv, 88, base + 10)
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -2372,47 +2133,6 @@ fn canoe() -> Sprite {
 }
 
 /// A ship-burial mound: a grassy barrow with the dragon prow and stern post of a longship rising out of it.
-fn ship_mound() -> Sprite {
-    let mut cv = Cv::new(140, 90);
-    let g = ramp([76, 126, 68]);
-    let wood = ramp([96, 62, 40]);
-    cv.blob(70.0, 62.0, 62.0, 22.0, &g, 7, 0.05);
-    for i in 0..60 {
-        let (x, y) = (16 + (rnd(i, 1, 8) * 108.0) as i32, 46 + (rnd(i, 2, 8) * 26.0) as i32);
-        if cv.opaque(x, y) {
-            cv.set(x, y, g[3]);
-            cv.set(x, y - 1, g[3]);
-        }
-    }
-    // the hull, half sunk in the turf
-    cv.poly_with(&[(18.0, 44.0), (30.0, 62.0), (110.0, 62.0), (124.0, 42.0), (110.0, 52.0), (30.0, 52.0)], |_, y| {
-        if y < 54 {
-            wood[3]
-        } else if y < 59 {
-            wood[2]
-        } else {
-            wood[1]
-        }
-    });
-    for i in 0..9 {
-        cv.rect(34 + i * 9, 52, 1, 9, wood[0]);
-    }
-    // curved prow ending in a dragon's head, and a plain stern post
-    cv.thick(20.0, 44.0, 14.0, 22.0, 3.0, 2.0, wood[2]);
-    cv.thick(14.0, 22.0, 20.0, 12.0, 2.0, 2.0, wood[3]);
-    cv.rect(18, 8, 8, 5, wood[3]);
-    cv.rect(24, 9, 4, 2, [196, 150, 60]);
-    cv.set(22, 10, [230, 224, 200]);
-    cv.thick(122.0, 42.0, 126.0, 28.0, 2.0, 2.0, wood[2]);
-    // stones set round the foot of the mound
-    let st = ramp([132, 132, 126]);
-    for (x, y) in [(10, 72), (36, 80), (70, 84), (104, 80), (130, 72), (126, 56)] {
-        cv.rect(x, y - 6, 8, 8, st[2]);
-        cv.rect(x, y - 6, 8, 2, st[3]);
-    }
-    finish(cv, 70, 80)
-}
-
 /// A Roman bathhouse: marble walls and arched windows under a terracotta dome, with a chimney for the steam.
 fn bathhouse() -> Sprite {
     let mut cv = Cv::new(112, 104);
@@ -3776,7 +3496,9 @@ pub fn sprite(k: Kind, v: u32) -> Sprite {
     match k {
         ForestTree => hollows::leafy(v, [46, 118, 52], [96, 68, 46], 0.85 + (v % 4) as f32 * 0.09),
         Cherry => hollows::leafy(v, [226, 110, 156], [86, 58, 50], 0.8 + (v % 3) as f32 * 0.1),
-        Pine => pine(v, false, [34, 92, 62]),
+        Pine => crate::rimelands_props::scots_pine(v),
+        Spruce => crate::rimelands_props::spruce(v),
+        Birch => crate::rimelands_props::birch(v),
         SnowPine => pine(v, true, [40, 96, 84]),
         Palm => palm(v),
         Cypress => cypress(v),
@@ -3789,9 +3511,9 @@ pub fn sprite(k: Kind, v: u32) -> Sprite {
         Boulder => hollows::rock(v, true, [132, 130, 142], false),
         SandRock => hollows::rock(v, true, [196, 156, 100], false),
         SnowRock => hollows::rock(v, v % 2 == 0, [128, 124, 130], true),
-        Longhouse => longhouse(),
-        Longboat => longboat(),
-        Runestone => runestone(v),
+        Longhouse => crate::rimelands_props::longhouse(v),
+        Longboat => crate::rimelands_props::longship(v),
+        Runestone => crate::rimelands_props::runestone(v),
         Barrel => crate::hollows_props::barrel(v),
         Pyramid => pyramid(200, 130, v),
         SmallPyramid => pyramid(104, 70, v),
@@ -3838,7 +3560,7 @@ pub fn sprite(k: Kind, v: u32) -> Sprite {
         Mesa => mesa(),
         Igloo => igloo(),
         Canoe => canoe(),
-        ShipMound => ship_mound(),
+        ShipMound => crate::rimelands_props::ship_mound(v),
         Bathhouse => bathhouse(),
         ChariotRuts => chariot_ruts(),
         Trireme => trireme(),
@@ -3891,9 +3613,12 @@ pub fn sprite(k: Kind, v: u32) -> Sprite {
         Roundhouse => crate::hollows_props::roundhouse(v),
         Cauldron => crate::hollows_props::cauldron(),
         Currach => crate::hollows_props::currach(v),
-        FeastTable => feast_table(),
-        Smithy => smithy(),
-        HullOnSlip => hull_on_slip(),
+        FeastTable => crate::rimelands_props::feast_table(v),
+        Smithy => crate::rimelands_props::smithy(v),
+        HullOnSlip => crate::rimelands_props::hull_on_slip(v),
+        Naust => crate::rimelands_props::naust(v),
+        FishRack => crate::rimelands_props::fish_rack(v),
+        Charcoal => crate::rimelands_props::charcoal(v),
         Bonfire => crate::hollows_props::bonfire(),
     }
 }
@@ -3902,7 +3627,7 @@ pub fn sprite(k: Kind, v: u32) -> Sprite {
 mod tests {
     use super::*;
 
-    const ALL: [Kind; 122] = [
+    const ALL: [Kind; 127] = [
         Kind::ForestTree,
         Kind::Pine,
         Kind::SnowPine,
@@ -4025,6 +3750,11 @@ mod tests {
         Kind::Smithy,
         Kind::HullOnSlip,
         Kind::Bonfire,
+        Kind::Spruce,
+        Kind::Birch,
+        Kind::Naust,
+        Kind::FishRack,
+        Kind::Charcoal,
     ];
 
     #[test]
@@ -4067,6 +3797,8 @@ mod tests {
             row_h = row_h.max(s.cv.h);
         }
         let _ = cols;
+        // BN_GRADE=1 shows the sprites as they look in the game, with the colour grade on top
+        let sheet = if std::env::var_os("BN_GRADE").is_some() { sheet.graded() } else { sheet };
         let mut out = format!("P6\n{w} {h}\n255\n").into_bytes();
         for p in &sheet.px {
             out.extend_from_slice(&p[..3]);

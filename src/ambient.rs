@@ -49,11 +49,14 @@ pub fn draw(room: &Room, t: f32) {
                 fire(p.x, p.y - 4.0, 1.0, t, p.x as i32);
                 smoke(p.x, p.y - 20.0, t, 5, [176, 172, 168], 0.85, p.x as i32);
             }
-            Kind::Longhouse => smoke(p.x + 34.0, p.y - 72.0, t, 6, [214, 210, 204], 1.0, p.x as i32),
-            Kind::Smithy => {
-                smoke(p.x + 48.0, p.y - 96.0, t, 7, [104, 100, 100], 1.0, p.x as i32);
-                coals(p.x - 26.0, p.y - 22.0, 22.0, 12.0, t, p.y as i32);
+            Kind::Longhouse => {
+                smoke(p.x + (p.v % 3) as f32 * 8.0 - 3.0, p.y - 94.0, t, 6, [214, 210, 204], 1.0, p.x as i32)
             }
+            Kind::Smithy => {
+                smoke(p.x + 28.0, p.y - 108.0, t, 7, [104, 100, 100], 1.0, p.x as i32);
+                coals(p.x + 17.0, p.y - 24.0, 22.0, 12.0, t, p.y as i32);
+            }
+            Kind::Charcoal if p.v % 3 != 2 => smoke(p.x - 4.0, p.y - 34.0, t, 4, [150, 164, 178], 0.7, p.x as i32 + 1),
             Kind::Roundhouse => smoke(p.x, p.y - 76.0, t, 4, [214, 210, 204], 0.8, p.x as i32 + 3),
             Kind::Lighthouse => beacon(p.x, p.y - 118.0, t),
             Kind::Fountain => fountain(p.x, p.y - 42.0, t),

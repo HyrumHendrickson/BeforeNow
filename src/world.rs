@@ -7,6 +7,7 @@
 use crate::canvas::*;
 use crate::hollows;
 use crate::props::{self, Kind};
+use crate::rimelands;
 use macroquad::prelude::*;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -650,7 +651,15 @@ fn paint_base(room: &Room) -> Cv {
                         || (r.y1 - y as f32) < 2.0
                 };
                 if hollows::redone(room.theme) {
-                    cv.set(x, y, hollows::plaza_pixel(x, y, edge, sd));
+                    cv.set(
+                        x,
+                        y,
+                        if room.theme == Theme::Viking {
+                            rimelands::plaza_pixel(x, y, edge, sd)
+                        } else {
+                            hollows::plaza_pixel(x, y, edge, sd)
+                        },
+                    );
                     continue;
                 }
                 if room.theme == Theme::Japan {
@@ -792,7 +801,16 @@ fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
                 let (fx, fy) = (x as f32, y as f32);
                 if d > 0.0 {
                     if hollows::redone(room.theme) {
-                        cv.set(x, y, hollows::water(d, x, y, phase, frames_for(room) as u32, sd));
+                        let frames = frames_for(room) as u32;
+                        cv.set(
+                            x,
+                            y,
+                            if room.theme == Theme::Viking {
+                                rimelands::water(d, x, y, phase, frames, sd)
+                            } else {
+                                hollows::water(d, x, y, phase, frames, sd)
+                            },
+                        );
                         continue;
                     }
                     let deep = (d / if matches!(room.theme, Theme::Outback | Theme::Cay | Theme::Pacific) {
@@ -839,7 +857,15 @@ fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
                 } else if d > -7.0 {
                     if hollows::redone(room.theme) {
                         let under = cv.get(x, y).unwrap_or([60, 120, 60]);
-                        cv.set(x, y, hollows::beach(d, x, y, sd, under));
+                        cv.set(
+                            x,
+                            y,
+                            if room.theme == Theme::Viking {
+                                rimelands::beach(d, x, y, sd, under)
+                            } else {
+                                hollows::beach(d, x, y, sd, under)
+                            },
+                        );
                         continue;
                     }
                     // a wet beach or rim of stones around the water
@@ -868,7 +894,11 @@ fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
     let wet = |x: i32, y: i32| room.in_water(x as f32, y as f32);
     for d in &room.decks {
         if hollows::redone(room.theme) {
-            hollows::deck(&mut cv, (d.x0, d.y0, d.x1, d.y1), sd, &wet);
+            if room.theme == Theme::Viking {
+                rimelands::deck(&mut cv, (d.x0, d.y0, d.x1, d.y1), sd, &wet);
+            } else {
+                hollows::deck(&mut cv, (d.x0, d.y0, d.x1, d.y1), sd, &wet);
+            }
             continue;
         }
         let vertical = d.y1 - d.y0 > d.x1 - d.x0;
@@ -902,7 +932,11 @@ fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
 
     // worn ground round the big props, then scattered ground detail
     if hollows::redone(room.theme) {
-        hollows::skirts(&mut cv, &room.props, sd);
+        if room.theme == Theme::Viking {
+            rimelands::skirts(&mut cv, &room.props, sd);
+        } else {
+            hollows::skirts(&mut cv, &room.props, sd);
+        }
     }
     decorate(room, &mut cv);
     paint_marks(room, &mut cv);
@@ -1816,7 +1850,9 @@ fn shadow_radius(kind: Kind, tex_w: f32) -> Option<f32> {
     use Kind::*;
     let w = match kind {
         Raft | Outrigger | Spinifex | Flags | Reed | Lantern | Barrel | Fern => return None,
-        ForestTree | Cherry | Pine | SnowPine | Palm | Cypress | Olive | Jungle | AncientOak | Gum => tex_w * 0.3,
+        ForestTree | Cherry | Pine | Spruce | Birch | SnowPine | Palm | Cypress | Olive | Jungle | AncientOak | Gum => {
+            tex_w * 0.3
+        }
         Bamboo | Bush => tex_w * 0.34,
         k => {
             let fp = props::footprint(k);
@@ -1835,7 +1871,7 @@ fn sway_of(kind: Kind) -> f32 {
     use Kind::*;
     match kind {
         ForestTree | Cherry | Olive | Jungle | AncientOak | Gum => 0.014,
-        Pine | SnowPine | Cypress => 0.009,
+        Pine | Spruce | Birch | SnowPine | Cypress => 0.009,
         Palm => 0.022,
         Bamboo | Reed => 0.03,
         Bush | Fern | Spinifex => 0.012,

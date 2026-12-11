@@ -18,6 +18,10 @@ pub enum Species {
     Deer,
     Hare,
     Bison,
+    /// A fjord pony: dun, with a dark stripe down the back and an upright mane.
+    Horse,
+    /// A mountain goat with a beard and swept-back horns.
+    Goat,
 }
 
 /// Where an animal starts and how far from there it likes to roam (art pixels).
@@ -69,6 +73,8 @@ fn traits(s: Species) -> (f32, f32) {
         Species::Deer => (17.0, 84.0),
         Species::Hare => (30.0, 66.0),
         Species::Bison => (9.0, 40.0),
+        Species::Horse => (15.0, 70.0),
+        Species::Goat => (14.0, 60.0),
     }
 }
 
@@ -350,6 +356,63 @@ fn bison(pose: Pose) -> Cv {
     cv
 }
 
+fn horse(pose: Pose) -> Cv {
+    let mut cv = Cv::new(W, H);
+    let fur = ramp6([204, 170, 118]);
+    let mane = ramp6([52, 44, 46]);
+    let (cx, resting) = (28.0f32, pose == Pose::Rest);
+    let by = if resting { 34.0 } else { 26.0 };
+    if !resting {
+        for (i, lx) in [cx + 9.0, cx + 6.5, cx - 8.0, cx - 10.5].iter().enumerate() {
+            let (st, up) = if let Pose::Walk(k) = pose { swing(k, i) } else { (0, false) };
+            leg(&mut cv, *lx, by + 3.0, st, up, if i % 2 == 0 { fur[2] } else { fur[1] }, mane[0]);
+        }
+    }
+    // the tail, falling from the croup
+    cv.thick(cx - 12.0, by - 2.0, cx - 15.0, by + 9.0, 3.0, 1.6, mane[2]);
+    lump(&mut cv, cx - 1.0, by, 12.0, 6.6, &fur, 7, 0.05, 0.0, 0.1);
+    cv.ell(cx, by + 3.6, 9.0, 1.8, fur[4]);
+    // the dark dorsal stripe
+    cv.thick(cx - 11.0, by - 5.0, cx + 8.0, by - 5.5, 1.2, 1.2, mane[2]);
+    let (hx, hy) = if pose == Pose::Graze { (cx + 17.0, by + 9.0) } else { (cx + 16.0, by - 10.0) };
+    cv.thick(cx + 8.0, by - 3.0, hx - 2.0, hy + 2.0, 5.0, 3.6, fur[3]);
+    // the mane stands up along the crest
+    cv.thick(cx + 8.0, by - 6.0, hx - 4.0, hy - 1.0, 2.4, 1.6, mane[2]);
+    lump(&mut cv, hx + 1.0, hy, 4.4, 3.0, &fur, 8, 0.04, 0.0, 0.0);
+    cv.rect(hx as i32 + 4, hy as i32, 2, 2, mane[1]);
+    cv.set(hx as i32 + 1, hy as i32 - 1, [20, 16, 18]);
+    cv.rect(hx as i32 - 2, hy as i32 - 4, 2, 2, mane[2]);
+    cv
+}
+
+fn goat(pose: Pose) -> Cv {
+    let mut cv = Cv::new(W, H);
+    let fur = ramp6([226, 220, 204]);
+    let dark = ramp6([70, 60, 56]);
+    let horn = ramp6([196, 176, 130]);
+    let (cx, resting) = (28.0f32, pose == Pose::Rest);
+    let by = if resting { 34.0 } else { 30.0 };
+    if !resting {
+        for (i, lx) in [cx + 6.0, cx + 4.0, cx - 5.0, cx - 7.0].iter().enumerate() {
+            let (st, up) = if let Pose::Walk(k) = pose { swing(k, i) } else { (0, false) };
+            leg(&mut cv, *lx, by + 3.0, st, up, dark[3], dark[0]);
+        }
+    }
+    lump(&mut cv, cx, by, 9.0, 5.4, &fur, 5, 0.1, 0.0, 0.2);
+    cv.thick(cx - 9.0, by - 3.0, cx - 11.0, by - 6.0, 1.6, 1.0, fur[3]);
+    let (hx, hy) = if pose == Pose::Graze { (cx + 11.0, by + 6.0) } else { (cx + 11.0, by - 5.0) };
+    cv.thick(cx + 6.0, by - 1.0, hx - 1.0, hy + 1.0, 3.0, 2.4, fur[3]);
+    lump(&mut cv, hx, hy, 3.4, 2.8, &fur, 6, 0.05, 0.0, 0.0);
+    cv.rect(hx as i32 + 2, hy as i32 + 1, 2, 1, dark[1]);
+    cv.set(hx as i32 + 1, hy as i32 - 1, [20, 16, 18]);
+    // beard and horns swept back
+    cv.thick(hx + 1.0, hy + 3.0, hx, hy + 6.0, 1.6, 0.8, fur[4]);
+    cv.thick(hx - 1.0, hy - 3.0, hx - 6.0, hy - 6.0, 1.6, 0.8, horn[3]);
+    cv.set(hx as i32 - 6, hy as i32 - 7, horn[5]);
+    cv.rect(hx as i32 - 1, hy as i32 - 4, 2, 2, dark[2]);
+    cv
+}
+
 /// One pose of an animal facing right, on a canvas whose horizontal centre is the animal's middle.
 pub fn animal(s: Species, pose: Pose) -> Cv {
     match s {
@@ -357,6 +420,8 @@ pub fn animal(s: Species, pose: Pose) -> Cv {
         Species::Deer => deer(pose),
         Species::Hare => hare(pose),
         Species::Bison => bison(pose),
+        Species::Horse => horse(pose),
+        Species::Goat => goat(pose),
     }
 }
 
@@ -368,7 +433,7 @@ pub struct Gfx {
 impl Gfx {
     pub fn bake() -> Gfx {
         let mut tex = HashMap::new();
-        for s in [Species::Sheep, Species::Deer, Species::Hare, Species::Bison] {
+        for s in [Species::Sheep, Species::Deer, Species::Hare, Species::Bison, Species::Horse, Species::Goat] {
             for pose in [Pose::Walk(0), Pose::Walk(1), Pose::Walk(2), Pose::Walk(3), Pose::Graze, Pose::Rest] {
                 let cv = animal(s, pose).padded(1).graded();
                 let t = Texture2D::from_rgba8(cv.w as u16, cv.h as u16, &cv.rgba_bytes());
@@ -389,6 +454,8 @@ impl Gfx {
             Species::Deer => 20.0,
             Species::Sheep => 17.0,
             Species::Hare => 10.0,
+            Species::Horse => 24.0,
+            Species::Goat => 15.0,
         };
         for (k, a) in [(1.0, 0.07), (0.8, 0.07), (0.6, 0.08)] {
             draw_ellipse(
@@ -416,7 +483,7 @@ mod tests {
 
     #[test]
     fn every_pose_paints_something_and_walks_differ() {
-        for s in [Species::Sheep, Species::Deer, Species::Hare, Species::Bison] {
+        for s in [Species::Sheep, Species::Deer, Species::Hare, Species::Bison, Species::Horse, Species::Goat] {
             let frames: Vec<Cv> = (0..4)
                 .map(|k| animal(s, Pose::Walk(k)))
                 .chain([animal(s, Pose::Graze), animal(s, Pose::Rest)])
@@ -497,8 +564,11 @@ mod tests {
     #[test]
     fn dump_critters() {
         let Ok(path) = std::env::var("BN_CRITTERS") else { return };
-        let mut sheet = Cv::filled(W * 6, H * 4, [88, 140, 86]);
-        for (r, s) in [Species::Sheep, Species::Deer, Species::Hare, Species::Bison].iter().enumerate() {
+        let mut sheet = Cv::filled(W * 6, H * 6, [88, 140, 86]);
+        for (r, s) in [Species::Sheep, Species::Deer, Species::Hare, Species::Bison, Species::Horse, Species::Goat]
+            .iter()
+            .enumerate()
+        {
             for (c, pose) in
                 [Pose::Walk(0), Pose::Walk(1), Pose::Walk(2), Pose::Walk(3), Pose::Graze, Pose::Rest].iter().enumerate()
             {

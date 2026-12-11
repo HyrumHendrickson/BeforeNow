@@ -100,6 +100,7 @@ On Linux the build needs `libasound2-dev` (audio), `libx11-dev` and `libxi-dev`.
 - `hollows_props.rs`: the Green Hollows' buildings, boat and monuments, each designed from scratch (a roundhouse with a
   porch, a hide boat, a barrow that melts into the ground, trilithons with three visible faces). Take new clusters' big sprites
   from here as the model: redo the silhouette and construction, not only the colours.
+- `rimelands.rs` and `rimelands_props.rs`: the Rimelands' ground, roads, court, fjord, shore, piers, decoration and skirts, and its sprites (trees, halls, longship, runestones, ship mound, forge, slip, boat shed, fish rack, charcoal clamp, feast table). `hollows::redone` includes `Theme::Viking`; `hollows.rs` hands `terrain`, `path_pixel` and `decorate` to `rimelands`, and `world.rs` branches on the theme for the plaza, water, beach, deck and skirts. Build new clusters the same way: their own module pair and a branch in those places. `rimelands_props.rs` also has helpers for boards, logs, roofs (turf, shingle, sod, thatch), carved doors, shields and stems that follow a path.
 - Props are drawn sorted by their base y with the hero in between (`Room::split_at`); keep that order. Bake once,
   keep per-frame drawing cheap.
 
@@ -109,7 +110,7 @@ A redo is total: new silhouettes, new constructions and new floor plans, not rec
 audit_report -- --nocapture`) and keep the redone rooms at zero findings; set `b.clear_art = true` in a room's builder so
 large features keep trees away from their pictures, and use `put_v` to choose a stone's shape or a house's look.
 
-Clusters are repainted one at a time, in id order (the Green Hollows are done). To repaint one:
+Clusters are repainted one at a time, in id order (the Green Hollows and the Rimelands are done). To repaint one:
 
 1. Read `paint.rs` and the sprites in `hollows.rs`, and render the cluster first (`BN_ROOMS=/tmp/room cargo test --release
    dump_rooms`, then look at the PNGs). The dump applies the game's colour grade, which already boosts saturation by
@@ -150,7 +151,7 @@ developers; they never appear in the game.
 - Gale Harbor: a longship harbour on a cold sea, with wind streaks.
 - The Mead Hall: a longhouse feast hall; aurora overhead.
 - Rune Ridge: rune stones and stone ship settings, plus a ship-burial mound (Oseberg and Gokstad), with aurora.
-- The Ember Forge: a smithy with glowing coals.
+- The Ember Forge: a smithy with glowing coals, charcoal clamps and a shipwright's slip.
 
 **The Marble Dominion** (Imperial Rome; rooms 8, 11-13).
 - The Grand Forum: the Roman Forum, with columns and statues.

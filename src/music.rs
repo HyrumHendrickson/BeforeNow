@@ -12,12 +12,14 @@ pub const RATE: u32 = 22_050;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Track {
     GreenHollows,
+    Rimelands,
 }
 
 /// The tune for a room, if its cluster has one yet.
 pub fn track_for(room: usize) -> Option<Track> {
     match room {
         0..=3 => Some(Track::GreenHollows),
+        4..=7 => Some(Track::Rimelands),
         _ => None,
     }
 }
@@ -69,6 +71,47 @@ const GH_CHORDS: [(u8, bool); 16] = [
     (52, false),
     (57, true),
     (50, true),
+];
+
+/// The Rimelands: a slow, modal tune in A (Aeolian), sixteen bars of six eighths, the long notes of a lyre over a hollow
+/// fifth. The first eight bars state the tune, the second eight lift it a third and settle back on the tonic.
+const RIMELANDS: [&[N]; 16] = [
+    &[(69, 3), (72, 1), (71, 1), (69, 1)],
+    &[(67, 3), (69, 3)],
+    &[(64, 1), (67, 1), (69, 1), (72, 3)],
+    &[(71, 3), (69, 3)],
+    &[(69, 3), (72, 1), (74, 1), (76, 1)],
+    &[(77, 3), (76, 1), (74, 1), (72, 1)],
+    &[(74, 3), (72, 1), (71, 1), (69, 1)],
+    &[(69, 6)],
+    &[(76, 3), (76, 1), (74, 1), (72, 1)],
+    &[(74, 3), (72, 3)],
+    &[(72, 1), (74, 1), (76, 1), (79, 3)],
+    &[(77, 3), (76, 3)],
+    &[(74, 2), (72, 1), (71, 2), (69, 1)],
+    &[(67, 3), (69, 1), (71, 1), (72, 1)],
+    &[(71, 3), (67, 1), (69, 1), (71, 1)],
+    &[(69, 6)],
+];
+
+/// The chord root under each bar of the Rimelands tune.
+const RL_CHORDS: [(u8, bool); 16] = [
+    (45, true),
+    (43, false),
+    (45, true),
+    (40, true),
+    (45, true),
+    (41, false),
+    (43, false),
+    (45, true),
+    (45, true),
+    (43, false),
+    (48, false),
+    (41, false),
+    (43, false),
+    (48, false),
+    (40, true),
+    (45, true),
 ];
 
 struct Voice {
@@ -129,6 +172,7 @@ enum Kind {
 pub fn render(track: Track) -> Vec<i16> {
     let (bars, chords, eighth) = match track {
         Track::GreenHollows => (&GREEN_HOLLOWS[..], &GH_CHORDS[..], 0.17f32),
+        Track::Rimelands => (&RIMELANDS[..], &RL_CHORDS[..], 0.25f32),
     };
     let bar_len = 6.0 * eighth;
     let total = (bars.len() as f32 * bar_len * RATE as f32) as usize;
@@ -188,6 +232,7 @@ pub fn wav(samples: &[i16]) -> Vec<u8> {
 /// Plays the tune that fits the room and fades it in, out and between clusters.
 pub struct Player {
     green_hollows: Option<Sound>,
+    rimelands: Option<Sound>,
     now: Option<Track>,
     volume: f32,
     /// The volume last sent to the mixer, so that a steady tune sends nothing.
@@ -197,18 +242,20 @@ pub struct Player {
 impl Player {
     /// A player that makes no sound (until the real one is loaded).
     pub fn silent() -> Player {
-        Player { green_hollows: None, now: None, volume: 0.0, sent: -1.0 }
+        Player { green_hollows: None, rimelands: None, now: None, volume: 0.0, sent: -1.0 }
     }
 
     pub async fn load() -> Player {
         let bytes = wav(&render(Track::GreenHollows));
         let green_hollows = load_sound_from_bytes(&bytes).await.ok();
-        Player { green_hollows, now: None, volume: 0.0, sent: -1.0 }
+        let rimelands = load_sound_from_bytes(&wav(&render(Track::Rimelands))).await.ok();
+        Player { green_hollows, rimelands, now: None, volume: 0.0, sent: -1.0 }
     }
 
     fn sound(&self, t: Track) -> Option<&Sound> {
         match t {
             Track::GreenHollows => self.green_hollows.as_ref(),
+            Track::Rimelands => self.rimelands.as_ref(),
         }
     }
 
@@ -251,34 +298,41 @@ mod tests {
 
     #[test]
     fn the_tune_is_a_valid_looping_wav() {
-        let pcm = render(Track::GreenHollows);
-        let secs = pcm.len() as f32 / RATE as f32;
-        assert!((14.0..40.0).contains(&secs), "{secs} s");
-        let peak = pcm.iter().map(|s| s.unsigned_abs()).max().unwrap();
-        assert!(peak > 12_000 && peak < 30_000, "peak {peak}");
-        // the loop point is continuous (the echo wraps round): no more than a high note moves between samples
-        let jump = (pcm[0] as i32 - pcm[pcm.len() - 1] as i32).abs();
-        assert!(jump < 9000, "jump of {jump} at the loop point");
-        let w = wav(&pcm);
-        assert_eq!(&w[..4], b"RIFF");
-        assert_eq!(&w[8..16], b"WAVEfmt ");
-        assert_eq!(w.len(), 44 + pcm.len() * 2);
-        assert_eq!(u32::from_le_bytes(w[4..8].try_into().unwrap()) as usize, w.len() - 8);
+        for track in [Track::GreenHollows, Track::Rimelands] {
+            let pcm = render(track);
+            let secs = pcm.len() as f32 / RATE as f32;
+            assert!((14.0..40.0).contains(&secs), "{secs} s");
+            let peak = pcm.iter().map(|s| s.unsigned_abs()).max().unwrap();
+            assert!(peak > 12_000 && peak < 30_000, "peak {peak}");
+            // the loop point is continuous (the echo wraps round): no more than a high note moves between samples
+            let jump = (pcm[0] as i32 - pcm[pcm.len() - 1] as i32).abs();
+            assert!(jump < 9000, "jump of {jump} at the loop point");
+            let w = wav(&pcm);
+            assert_eq!(&w[..4], b"RIFF");
+            assert_eq!(&w[8..16], b"WAVEfmt ");
+            assert_eq!(w.len(), 44 + pcm.len() * 2);
+            assert_eq!(u32::from_le_bytes(w[4..8].try_into().unwrap()) as usize, w.len() - 8);
+        }
     }
 
     #[test]
     fn every_bar_adds_up_to_six_eighths() {
-        for (i, bar) in GREEN_HOLLOWS.iter().enumerate() {
-            assert_eq!(bar.iter().map(|n| n.1 as u32).sum::<u32>(), 6, "bar {i}");
+        for tune in [&GREEN_HOLLOWS, &RIMELANDS] {
+            for (i, bar) in tune.iter().enumerate() {
+                assert_eq!(bar.iter().map(|n| n.1 as u32).sum::<u32>(), 6, "bar {i}");
+            }
         }
         assert_eq!(GREEN_HOLLOWS.len(), GH_CHORDS.len());
+        assert_eq!(RIMELANDS.len(), RL_CHORDS.len());
     }
 
     #[test]
     fn only_the_finished_clusters_have_music() {
         assert_eq!(track_for(0), Some(Track::GreenHollows));
         assert_eq!(track_for(3), Some(Track::GreenHollows));
-        assert_eq!(track_for(4), None);
+        assert_eq!(track_for(4), Some(Track::Rimelands));
+        assert_eq!(track_for(7), Some(Track::Rimelands));
+        assert_eq!(track_for(8), None);
     }
 
     /// `BN_WAV=/tmp/tune.wav cargo test dump_tune` writes the tune for listening to.
