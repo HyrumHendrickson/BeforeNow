@@ -1,0 +1,52 @@
+# Rust build output
+/target/
+
+# Cargo.lock is kept: this crate is a binary (game), so the lockfile belongs in version control.
+
+# Rust tooling backups and debug symbols
+**/*.rs.bk
+*.pdb
+
+# Profiling and coverage output
+perf.data*
+flamegraph.svg
+*.profraw
+*.profdata
+/coverage/
+/tarpaulin-report.html
+
+# Local player data (written to the save dir; guards against PIXEL_QUEST_SAVE_DIR pointing into the repo)
+slot*.sav
+controls.cfg
+options.cfg
+*.tmp
+
+# Screenshots and captures from local testing (docs/images is tracked and unaffected)
+/screenshots/
+/captures/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Editors and IDEs
+.idea/
+.vscode/
+!.vscode/extensions.json
+*.iml
+*.swp
+*.swo
+*~
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# OS files
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log

@@ -1,0 +1,371 @@
+# Changelog
+
+All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and the project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Changed
+- README: a statement of the project's purpose, a status section, an updated feature list and a real roadmap.
+- AGENTS.md: purpose and design principles, a checklist for adding a cluster, and a world guide saying what each cluster and
+  room is based on.
+
+## [0.26.0]
+
+### Added
+- Southern Reach: a rock-art cave (`RockArtCave`) on the Great Monolith, its walls painted with hand stencils, dots, a
+  kangaroo and a lizard; and a billabong below the monolith with galahs flying circuits over it and egrets wading at its
+  edge (`Ambient::Birds`).
+- Vine Kingdoms: scarlet macaws with blue and yellow wings crossing the Jungle Shore, Plaza of Steps, Sacred Sinkhole and
+  Star Tower in pairs (`Ambient::Macaws`).
+- Long Cloud Isles: a marae (`MaraeGround`, stamped earth edged with stones, flanked by carved poles) at Tide Landing, where
+  six warriors stand quietly and every fourteen seconds perform a haka (`Ambient::Haka`): stamping, arms thrown out and up
+  in turn, with dust at their feet.
+
+## [0.25.0]
+
+### Added
+- Lotus Heights: the prayer flags now flutter. The cloth is drawn by `ambient::flutter` (sixteen flags in five colours that
+  ripple along the line, with gusts); the `Flags` sprite keeps only the poles and string. A new string in the Flag Pass.
+- Celestial Court: tea terraces (`TeaTerrace`) in the Vermilion Palace, and junks (`Junk`) with ribbed ochre sails: they are
+  now the boats of the Mist River piers, and two more sail at anchor in its sea.
+- Sunrise Isles: two more torii standing in the tide of Floating Gate Cove, with ripples spreading from the feet of every
+  gate that stands in water; the pond on the Sacred Peak is now a hot spring, with steam and five snow monkeys
+  (`SnowMonkey`, which breathe).
+
+## [0.24.0]
+
+### Added
+- Green Hollows: a slow sunrise over the Ring of Giants (`Ambient::Dawn`): a low sun to the east and long bars of warm light
+  running across the standing stones.
+- Rimelands: northern lights (`Ambient::Aurora`) over Mead Hall and Rune Ridge, and a ship-burial mound (`ShipMound`) on
+  Rune Ridge with a longship's dragon prow rising from the turf.
+- Marble Dominion: a bathhouse (`Bathhouse`) on Aqueduct Road with steam rising from it, and chariot ruts worn into the
+  Sand Arena (`ChariotRuts`).
+- Olive Coast: triremes (`Trireme`, now the boat of Whitewash Harbor, Dolphin Isle and Shrine Isle) and a pottery market
+  of three stalls (`MarketStall`) in Whitewash Harbor.
+- Golden River: papyrus fishing boats (`ReedBoat`) on the Great River and in the Canal Gardens.
+
+## [0.23.0]
+
+### Changed
+- The world map has two levels. The overview shows each cluster as a tile (a mosaic of its rooms) laid out roughly as the
+  lands lie, with the on-foot and boat links between clusters. Clicking a tile opens that cluster: its rooms on their grid,
+  larger, with the ways out to other clusters named. BACK or Escape returns to the overview; Escape on the overview closes
+  the map. There is no fog of war: every room is shown.
+
+## [0.22.0]
+
+### Added
+- The Broad Lands, a thirteenth cluster of four North American rooms: the Great Lakes (the arrival, with tipis, a carved pole
+  and canoes), the Great Plains (bison herds and a tipi camp), the Grand Canyon (red buttes above a river) and the Frozen
+  Shore (igloos, snowfall and an icy sea). New props: `Tipi`, `Bison` (breathes), `Mesa`, `Igloo`, `Canoe`. New theme: `Arctic`.
+- Sea routes: canoe from Gale Harbor and from the Jungle Shore (new north pier) to the Great Lakes. The Great Plains also
+  join the Vine Kingdoms on foot, through the Plaza of Steps.
+### Changed
+- The world map has two more rows and a thirteenth cluster colour; its boxes are slightly smaller to fit.
+
+## [0.21.0]
+
+### Added
+- The Twin Rivers, a twelfth cluster of four Mesopotamian-inspired rooms: the Brick Mountain (a ziggurat above irrigated
+  fields), the Glazed Gate (a walled city gate of blue glazed brick), the Bull Palace (a processional way of winged bulls)
+  and the Canal Gardens (date palms and canals). New props: `Ziggurat`, `GlazedGate`, `WingedBull`.
+- Walking links: Cliff Gompa to the Brick Mountain, and the Great River to the Bull Palace, so the Golden River can now be
+  reached on foot from Lotus Heights.
+### Changed
+- The world map has a twelfth cluster colour.
+
+## [0.20.0]
+
+### Added
+- A Mediterranean sea. Every dock now follows a compass rule: a pier sits on the shore that faces its destination and the
+  boat arrives at the pier on the opposite shore. Rooms gained north and south piers (`north_pier`, `south_pier`), and a
+  test checks every boat route between clusters against a table of where rooms lie on the overview map.
+- Dolphin Isle and Shrine Isle, two Greek island rooms in the Olive Coast (now six rooms), reached from Lantern Harbor,
+  Whitewash Harbor and Reed Landing. New ambient: `Dolphins` (swimming, leaping, splashing).
+- The Great River, a fifth Golden River room: a long river with feluccas, a bridge, shadufs (new prop `Shaduf`), an obelisk
+  and huts, reached on foot from the Great Peaks.
+### Changed
+- Lantern Harbor, Whitewash Harbor and Reed Landing are now on the Mediterranean: Greece and Rome sail south to Egypt.
+- The Giants Ring is entered from its east side. Mist River, Red Plains, White Heron, Tide Landing and Fern Wood gained
+  piers on the sides that face their destinations; the Southern Reach is entered by sea at Red Plains and Shell Beach.
+
+## [0.19.0]
+
+### Added
+- The Watchers Isle, a fifth room in the Long Cloud Isles: a platform of six giant stone heads (moai) facing the sea, with
+  more heads half buried in the grass. New props: `Moai`, `MoaiRow`.
+- The Lamp Temple, a Hindu temple room in Lotus Heights (a painted gopuram gateway tower, a sanctum tower, elephants and
+  stepped ghats down to the sea). The Pearl Tomb returns, so Lotus Heights is again two Tibetan rooms (the Flag Pass and
+  the Cliff Gompa) and two Indian rooms. New prop: `Gopuram`.
+
+### Changed
+- Every room of the Long Cloud Isles is now its own island, reached only by boat, with a pier on each side. Every pier
+  offers two or three destinations (the other islands, Floating Gate Cove and Shell Beach), and a test checks it. A
+  cluster may now hold four or five rooms.
+- Colours are richer: the world grade has more saturation, with extra vibrance for dull colours, and a firmer contrast curve.
+
+## [0.18.0]
+
+### Changed
+- (Partly superseded in 0.19.0.) The cluster became a Tibetan highland: the Flag Pass (yak herds, prayer-flag lines, chortens and mani walls), the Cliff
+  Gompa (a tiered fortress-monastery with a gilded temple, banners and a great doorway), the Hall of Wheels (a temple court
+  with galleries of prayer wheels) and the Turquoise Lake (a high lake with grazing yaks). The Taj-style tomb and the
+  Indian ghats are gone; room ids and links are unchanged.
+- The Southern Reach can no longer be walked to. Its only way in is by outrigger to Shell Beach, from Mist River in the
+  Celestial Court or from Tide Landing; Mist River has lost its south exit and Red Plains its north exit.
+
+### Added
+- New props: the dzong, prayer-wheel galleries and yaks (which breathe, like the elephants).
+
+## [0.17.0]
+
+### Added
+- The Vine Kingdoms (Maya inspired), reached by longboat from Gale Harbor: the Jungle Shore, the Plaza of Steps
+  (a stepped pyramid and a ball court with a stone ring), the Sacred Sinkhole (a deep jungle pool ringed by stelae)
+  and the Star Tower (a domed observatory beside a ruined pyramid).
+- The Long Cloud Isles (Maori, New Zealand and Tonga inspired), reached by war canoe from Floating Gate Cove in the
+  Sunrise Isles or from Shell Beach in the Southern Reach: Tide Landing (carved posts and raised storehouses), the
+  Great Fern Wood (giant pale-trunked trees and tree ferns), the Steaming Vale (a carved meeting house, a palisade and
+  three steaming geothermal pools) and the Stone Gate Isle, a coral isle with a great two-post stone gateway that is
+  reached only by canoe from Tide Landing.
+- Boat menus now offer the new destinations: Gale Harbor, Floating Gate Cove, Shell Beach and Tide Landing.
+- The world map shows both clusters (13 columns, 10 rows, eleven clusters in the legend).
+
+### Changed
+- Loading is much faster: the world is painted on background threads, room 0 first, so the title screen opens in
+  about a fifth of a second. The rest keeps loading while the menus are open, and starting a game before it has
+  finished shows a short progress bar. Ground painting is also about twice as fast (shared base noise and a
+  per-segment path pass). `PQ_TIMING=1` prints the time to the title screen.
+
+## [0.16.0]
+
+### Added
+- Soft contact shadows under every tree, building and statue, so props sit on the ground.
+- Trees, palms, bamboo, reeds and bushes rock gently in the wind; elephants breathe.
+- Cloud shadows drifting across every outdoor room, butterflies over meadows, fireflies in the Deep Wood, and winking
+  glints on all water.
+- Puffs of dust behind the hero when walking on ground (none on planks or in the air).
+- Meadow variety: lush and dry patches, fine grass blades and drifts of wild flowers on the grassy themes.
+
+### Changed
+- Water now loops through four wave frames instead of two, so it flows rather than flickers.
+
+## [0.15.0]
+
+### Added
+- The Southern Reach, entered on foot from Mist River's new south exit: the Red Plains (red earth, ghost gums,
+  termite mounds and hopping kangaroos), the Great Monolith (a huge red rock with ochre paintings at its foot) and
+  Shell Beach (palms and a turquoise sea with an outrigger canoe).
+- The Coral Reef: a sand cay in a coral lagoon with schools of reef fish. It has no walking exit; its only way in or
+  out is the canoe from Shell Beach, so it can be reached only from inside its own cluster.
+- A world map showing every room as a small picture, grouped and coloured by cluster, with walking links as solid
+  lines, boat links as dashed lines and a pulsing frame on the current room. It opens with the WORLD MAP key (M by
+  default) or a MAP button, and closes with the same key, Escape or CLOSE.
+- A **Show world map** switch in Settings. It is off by default; while it is off the key and the button do nothing.
+  The choice is stored in `options.cfg` beside the controls, and Reset Defaults turns it off again.
+- A connection audit in the tests: every link agrees with the map grid, gaps on both sides of a link line up, every
+  arrival is clear and does not bounce back, every boat trip can be made in reverse, only the island rooms need a
+  boat, and the reef is entered only from its own cluster.
+
+### Changed
+- The settings screen is a little more compact to fit the extra rows.
+
+## [0.14.0]
+
+### Added
+- The Celestial Court: the Long Wall (brick wall, watchtowers and a ceremonial gate), the Vermilion Palace (a
+  marble-terraced hall with a gold double roof), the Clay Army (rows of terracotta soldiers in an excavated pit) and
+  Mist River (limestone peaks, drifting mist and a bamboo raft to the islands). It joins the Pearl Tomb by an east exit.
+- The Sunrise Isles, reached by raft from Mist River: Floating Gate Cove (red gates standing in the tide), the Sacred
+  Peak (a snowcapped mountain and a blossom pond), the Castle of the White Heron and the Quiet Garden (raked gravel,
+  a tea house and a koi pond with a red bridge).
+- Small animations: koi circling in the Quiet Garden pond, mist banks, and falling blossom petals in the Sunrise Isles.
+- A Mist River south exit is reserved for the southern lands to come.
+
+## [0.13.0]
+
+### Added
+- The Golden River, reached only by boat from Lantern Harbor or Whitewash Harbor: Reed Landing (a river pier and
+  reed beds), the Great Peaks (pyramids and a lion-bodied guardian), the Hall of Pillars (a temple gate, painted
+  columns and obelisks) and the Valley of Sleepers (rock-cut cliff tombs). Both harbors now ask where to sail.
+- The Snow Kingdom completed: the High Meadows gain east and south exits to the Cliff Monastery (stacked white
+  terraces and golden roofs), the Pearl Tomb (white marble tomb, minarets and twin reflecting pools) and the Stair
+  Ghats (spired temples, river steps and elephants).
+- A lotus-green ground theme with marigolds, a south-edge river, soaring kites over the desert and mountains, and
+  sand-coloured wind in the desert.
+
+### Changed
+- Mountains are now a ground mark rather than a property of the Himalaya theme, so any room can have them.
+
+## [0.12.0]
+
+### Added
+- The Marble Dominion: the Grand Forum (now with a south exit), the Sand Arena (a colosseum and a raked sand ring),
+  Aqueduct Road (a road passing under a long aqueduct) and Lantern Harbor (a striped lighthouse and a galley).
+- The Olive Coast: the High Citadel (now with a south exit), the Stone Theatre (stepped seating and a stage wall),
+  Oracle Cliff (a round shrine beside a misty ravine) and Whitewash Harbor (white and blue houses and a pier on the
+  east shore).
+- A galley ferries the hero between the two harbors; both will gain routes to the Golden River later.
+- New sprites (aqueduct with walkable arches, lighthouse, galley, stage wall, round shrine, whitewashed houses,
+  arena), new ground features (sand ring, theatre seats, chasm), an east sea, a pulsing lighthouse lamp and fountain
+  spray.
+
+## [0.11.0]
+
+The game is now called **Before Now**, a journey through invented lands drawn from old history, art and culture.
+
+### Added
+- Clusters of rooms joined by a link table. First two clusters: the Green Hollows (Deep Wood, Mistletoe Grove, Hillfort
+  of the Chalk Horse, and the boat-only Ring of Giants) and the Rimelands (Gale Harbor, Mead Hall, Rune Ridge, Ember
+  Forge). The marble forum, the high citadel and the high meadows are kept as the first rooms of later clusters.
+- Boats. Walk onto a pier and press E (or click the prompt): the hero walks aboard, the boat sails off, the next room
+  fades in, the boat glides into the far dock and the hero steps ashore. Docks with several routes ask where to sail.
+  New `Use / Board` control.
+- Small animations: chimney, forge and campfire smoke, flickering fires and coals, wind streaks, falling leaves,
+  circling gulls, grazing sheep, rocking boats.
+- Celtic and Viking sprites: ancient oak with mistletoe, standing stones, trilithons, barrow, roundhouse, cauldron,
+  feast table, smithy, ship on the slip, bonfire, currach. Ramparts and a chalk horse are painted into the ground.
+
+### Changed
+- Renamed from Pixel Quest. Saves still live in the `pixel_quest` folder so existing saves are found.
+- Colours are richer and less washed out (a global grade, plus softer highlights in painted sprites).
+- The druid is ragged: patched, torn homespun in faded moss and mud, rope belt, wild hair and a bone-trinketed wreath.
+- Saves are version 4. Rooms were renumbered, so older saves start in the Deep Wood.
+- The settings screen fits the extra control.
+
+## [0.10.0]
+
+### Added
+- A room-based world. The hub is a dark forest ringed by impassable trees with seven gaps; each gap leads to a themed
+  room and each room has one gap back. Walking out fades to black, shows the new room's name and places the hero at
+  the matching entrance.
+- Seven themed rooms: a northern fjord with an ocean, pier and longship; a golden desert with pyramids and an oasis;
+  a marble city with a colosseum and fountain; a white coast with a temple; a blossom garden with a torii gate,
+  pagoda and koi pond; the high meadows at the foot of snowy peaks; and a jungle with a stepped pyramid.
+- Collision: trees, rocks, buildings and water block the hero, who slides along them. Piers and bridges are walkable.
+- Props are depth-sorted with the hero, so the hero walks behind trees and buildings and in front of them.
+- `canvas.rs` (a small pixel painter), `props.rs` (all sprites) and `rooms.rs` (the room layouts).
+
+### Changed
+- Saves are version 3 and store the room. Older saves load into the forest and are moved off any tree.
+- The stone border and the single grass field are gone; the HUD now sits on translucent bars over the trees.
+- The whole world is painted at art resolution (2x2 render pixels), matching the heroes.
+
+## [0.9.0]
+
+### Changed
+- Shorter, sturdier heroes: legs are 30% shorter (`rig::LEG_K`, applied to the leg parts in `hero_parts`), the whole
+  figure is drawn a little smaller and the head and hands are larger.
+- Breathing at rest: the knees ease, the chest and shoulders rise, the head follows a beat late, and the weight shifts
+  slowly from foot to foot. It fades out as the hero starts to move.
+- New walk cycle: lifted, bent knee during the swing, heel strike and toe push-off, a flexing stance knee, a bounce
+  twice per step and a stronger arm swing.
+- Sideways walking keeps a wider stance, leans the body into the step and sways the hips.
+
+## [0.8.0]
+
+### Changed
+- Flat 2D projection: the rig is rendered side-on with no lighting, no camera tilt and no surface normals. Each
+  material is a flat colour with a lit upper-left rim, a shadowed lower-right rim and a glint on metal, like hand-drawn
+  sprites.
+- Heroes are drawn in 32 quantized facings (like a sprite sheet) instead of a continuously rotating model. Movement and
+  weapon aim stay exact.
+- The drawn animation is held at 12 frames per second (`Stepper`); the skeleton still eases every frame, and the start
+  of a swing or jump is shown immediately.
+- Weapons keep their full length: a `Weapon` bone follows the hand but is turned towards the screen, so spears and
+  staffs are no longer foreshortened.
+
+## [0.7.0]
+
+### Changed
+- Heroes are rendered at half resolution and drawn at twice the size, so every art pixel is a clean 2x2 block that
+  matches the world. The hero is snapped to that grid while moving.
+- Flatter 2D look: a lower camera, fewer shading bands, thicker dark outlines, and chunkier weapons and faces so
+  details survive the lower resolution.
+- Menu heroes use the same pixel size (title and save list) or an exact multiple of it (character select).
+
+## [0.6.1]
+
+### Changed
+- Smoother movement: velocity now eases up and down instead of jumping to full speed, turning accelerates and settles,
+  and the walk cycle is driven by ground speed so the feet no longer skate. Landing keeps a little forward momentum.
+- Pixel-art look for the rig: hard three-band shading with a small highlight on metal and gold, stray pixels cleaned up
+  into solid clusters, dark lines wherever one part overlaps another, and a larger head and hands.
+- The carried weapon is held beside the body, so faces stay visible from the front.
+
+## [0.6.0]
+
+### Changed
+- Heroes are no longer pre-drawn sprites. Each hero is a set of solid parts on a skeleton (`rig.rs`, `heroes.rs`) that is
+  posed and rendered every frame at any facing angle and then quantised to the pixel palette. The hero turns through
+  every angle instead of four views.
+- Animation rebuilt (`anim.rs`): a walk cycle with counter-swinging arms, hip sway and torso twist, strafing and
+  backwards steps, a crouch, breathing, and a body that trails and leads the head while turning.
+- Jump: squat wind-up, take-off, tuck at the top, reach for the ground, deep landing crouch that eases out, plus dust.
+- Weapon swings are posed from anticipation, strike and follow-through key poses: the hero plants their feet, twists
+  through the hips and torso, and the weapon stays in the hand the whole time, so the arm moves with it. A fading
+  swoosh follows the weapon tip.
+- The selected hero on the character screen turns slowly and walks on the spot.
+
+### Removed
+- The sprite baker, the weapon overlay and the pixel-by-pixel hero drawing routines.
+
+## [0.5.0]
+
+### Added
+- Smooth turning: holding Left or Right rotates the facing continuously instead of snapping between eight directions.
+  Movement and weapon aim follow the exact angle; the sprite shows the nearest of the eight views.
+- Jump animation: a short squat wind-up, a stretched take-off, a tucked apex, a falling stretch, a squash on landing and dust puffs.
+
+### Changed
+- Weapons scaled down to fit the heroes (all under 100 px long).
+- Attack animation reworked: the hero now plants their feet and swings in place, rocking back before the strike and lunging
+  into it, with a faster, more dynamic arm and trail. Walking and jumping are locked while a swing is in progress.
+- Saves store the facing as an `angle` in radians. Older saves with the eight-way `facing` key still load.
+
+## [0.4.1]
+
+### Fixed
+- Character select: hovering a hero no longer selects it; only a click (or the arrow keys) does, and hovering just highlights the card.
+
+### Changed
+- Weapons redrawn with detailed, shaded art: bearded axe, leaf-bladed short sword, bronze sickle sword, crescent-crowned oak staff and tasselled spear.
+- Full swing animation: the hero's arm winds up, strikes and recovers with the weapon. Slashing weapons chop overhead with a fading
+  motion trail; thrusting weapons draw back and drive forward with a speed streak.
+
+## [0.4.0]
+
+### Added
+- Weapon attack on Space (rebindable): axe, short sword, curved sword, staff and spear, each with its own swing or thrust.
+
+### Changed
+- Render resolution doubled again to 1920x1080; menus keep their layout and are drawn at twice the sharpness.
+- All heroes redrawn at 64x96 pixels with far more detail; the horned raider and the druid are now unmistakable.
+- Character select shows names only (the realms are fictional).
+- Save files now record version 2; older saves are converted to the new world size when loaded.
+
+## [0.3.0]
+
+### Added
+- Settings screen with rebindable controls (two keys per action), saved to `controls.cfg`.
+- Project documentation, MIT license, CI workflow and GitHub templates.
+
+### Changed
+- All heroes redesigned: Leif, Gaius, Thutmose, Vercingetorix and Alexander. Existing saves keep their slots, but the hero
+  stored in a slot now maps to the new roster by index.
+
+## [0.2.0]
+
+### Added
+- Doubled resolution (960x540 virtual screen) with scaling and fullscreen toggle.
+- Three save slots and character selection.
+
+### Changed
+- More detailed sprite art.
+
+## [0.1.0]
+
+### Added
+- Player movement, facing, crouch and jump; title, pause and exit screens.
