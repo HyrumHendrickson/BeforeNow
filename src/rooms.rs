@@ -190,13 +190,13 @@ fn art_reach(kind: Kind) -> Option<(f32, f32, f32)> {
         Kind::Cauldron => (24.0, 58.0, 6.0),
         Kind::Bonfire => (38.0, 34.0, 8.0),
         Kind::Barrel => (20.0, 28.0, 6.0),
-        Kind::Longhouse => (82.0, 100.0, 6.0),
+        Kind::Longhouse => (96.0, 100.0, 6.0),
         Kind::Runestone => (26.0, 78.0, 6.0),
         Kind::ShipMound => (74.0, 86.0, 10.0),
         Kind::FeastTable => (56.0, 56.0, 4.0),
         Kind::Smithy => (78.0, 112.0, 6.0),
         Kind::HullOnSlip => (86.0, 92.0, 8.0),
-        Kind::Naust => (60.0, 82.0, 6.0),
+        Kind::Naust => (64.0, 86.0, 6.0),
         Kind::FishRack => (56.0, 58.0, 6.0),
         Kind::Charcoal => (42.0, 50.0, 6.0),
         _ => return None,
@@ -458,7 +458,31 @@ impl B {
         }
     }
 
+    /// Take away whatever stands in front of the door of a building the hero can enter, so that no door is blocked by a
+    /// rock or a tree (the way to it is the strip below the building, as wide as its door).
+    fn keep_doors_clear(&mut self) {
+        let zones: Vec<(usize, R)> = self
+            .room
+            .props
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| crate::interior::enterable(p.kind))
+            .map(|(i, p)| (i, R::new(p.x - 36.0, p.y - 4.0, p.x + 36.0, p.y + 36.0)))
+            .collect();
+        let hit = |a: &R, b: &R| a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+        let mut i = 0;
+        self.room.props.retain(|p| {
+            let me = i;
+            i += 1;
+            let mine: Vec<R> =
+                props::footprint(p.kind).iter().map(|f| R::new(p.x + f.0, p.y + f.1, p.x + f.2, p.y + f.3)).collect();
+            crate::interior::enterable(p.kind)
+                || !zones.iter().any(|(zi, z)| *zi != me && mine.iter().any(|m| hit(m, z)))
+        });
+    }
+
     fn done(mut self) -> Room {
+        self.keep_doors_clear();
         self.room.finish();
         self.room
     }
@@ -564,11 +588,6 @@ fn mistletoe_grove(ex: &[Vec<Exit>]) -> Room {
     }
     b.critter(Species::Deer, 330.0, 400.0, 60.0);
     b.critter(Species::Hare, 660.0, 380.0, 50.0);
-    // four great oaks in the corners of the grove, each with clear ground round it
-    for (x, y) in [(190.0, 214.0), (770.0, 206.0), (200.0, 450.0), (770.0, 452.0)] {
-        b.put(Kind::AncientOak, x, y);
-        b.reserve.push(R::new(x - 70.0, y - 100.0, x + 70.0, y + 8.0));
-    }
     b.border(&[Side::N, Side::S, Side::W, Side::E], &[(Kind::ForestTree, 0.86), (Kind::Bush, 0.14)], 23.0);
     b.scatter(&[(Kind::ForestTree, 1.0)], 14, WALK, 14.0);
     b.scatter(&[(Kind::Bush, 1.0)], 14, WALK, 8.0);
@@ -640,44 +659,37 @@ fn giants_ring(ex: &[Vec<Exit>]) -> Room {
         (552.0, 302.0),
         (516.0, 296.0),
     ]);
-    // the great ring: gateways of paired uprights and a lintel round the island's heart, open towards the landing
+    // the great ring: twelve places evenly round the island's heart, a gateway of paired uprights at every third and a
+    // single stone between, open towards the landing. One gateway leans and one has fallen, so it looks as old as it is.
     let mut gate = 0;
-    for k in 0..9 {
-        let a = (k as f32 / 9.0 * 360.0 + 22.0).to_radians();
-        if a.cos() > 0.5 {
+    for k in 0..12 {
+        let a = (k as f32 / 12.0 * 360.0 + 15.0).to_radians();
+        if a.cos() > 0.6 {
             continue;
         }
-        // one gateway leans and one has fallen, so the ring looks as old as it is
-        let v = match gate {
-            3 => 1,
-            5 => 2,
-            _ => 0,
-        };
-        gate += 1;
-        b.put_v(Kind::Trilithon, c.0 + a.cos() * 240.0, c.1 + 14.0 + a.sin() * 118.0, v);
-    }
-    // the inner circle of single stones round the altar
-    for k in 0..7 {
-        let a = (k as f32 / 7.0 * 360.0 + 20.0).to_radians();
-        if a.cos() > 0.8 {
-            continue;
+        let (x, y) = (c.0 + a.cos() * 236.0, c.1 + 14.0 + a.sin() * 116.0);
+        if k % 3 == 0 {
+            let v = match gate {
+                1 => 1,
+                3 => 2,
+                _ => 0,
+            };
+            gate += 1;
+            b.put_v(Kind::Trilithon, x, y, v);
+        } else {
+            b.put_v(Kind::StandingStone, x, y, k as u32);
         }
-        b.put_v(Kind::StandingStone, c.0 + a.cos() * 104.0, c.1 + 14.0 + a.sin() * 68.0, k as u32);
     }
-    // the altar stone, and the avenue of stones that leads to it
+    // the altar stone alone in the middle
     b.put_v(Kind::StandingStone, c.0, c.1 + 14.0, 1);
-    for (x, y) in [(590.0, 246.0), (590.0, 350.0), (626.0, 252.0), (626.0, 346.0)] {
-        b.put_v(Kind::StandingStone, x, y, 0);
-    }
     // a barrow on the north-east rise, and a few fallen and outlying stones
     b.put(Kind::Barrow, 718.0, 200.0);
-    b.put_v(Kind::StandingStone, 700.0, 440.0, 0);
     for (x, y) in [(210.0, 250.0), (236.0, 372.0), (420.0, 468.0), (556.0, 450.0), (440.0, 150.0)] {
         b.critter(Species::Sheep, x, y, 26.0);
     }
-    b.border(&[Side::N, Side::S, Side::E], &[(Kind::Bush, 0.6), (Kind::Rock, 0.4)], 34.0);
+    b.border(&[Side::N, Side::S, Side::E], &[(Kind::Bush, 1.0)], 40.0);
     let isle = R::new(190.0, 130.0, 830.0, 440.0);
-    b.scatter(&[(Kind::Bush, 0.7), (Kind::Rock, 0.3)], 12, isle, 10.0);
+    b.scatter(&[(Kind::Bush, 1.0)], 6, isle, 10.0);
     b.done()
 }
 
@@ -707,27 +719,24 @@ fn gale_harbor(ex: &[Vec<Exit>]) -> Room {
     b.room.paths.push(from_gap(&s, (560.0, 312.0)));
     // the chieftain's hall above the road and a farm hall below it
     b.put_v(Kind::Longhouse, 690.0, 196.0, 0);
-    b.put_v(Kind::Longhouse, 800.0, 450.0, 4 + 3);
+    b.put_v(Kind::Longhouse, 790.0, 424.0, 4 + 3);
     // boat sheds on the shingle, their mouths to the sea
     b.put_v(Kind::Naust, 330.0, 196.0, 0);
     b.put_v(Kind::Naust, 436.0, 176.0, 4);
     // stockfish drying in the wind off the water, and a mooring-side heap of barrels and creels
     b.put_v(Kind::FishRack, 338.0, 424.0, 1);
-    b.put_v(Kind::FishRack, 450.0, 410.0, 2);
-    for (x, y) in [(292.0, 338.0), (322.0, 346.0), (290.0, 262.0)] {
+    for (x, y) in [(292.0, 338.0), (322.0, 346.0)] {
         b.put(Kind::Barrel, x, y);
     }
     b.put_v(Kind::Runestone, 548.0, 214.0, 0);
-    b.put_v(Kind::Runestone, 580.0, 436.0, 3);
     b.put(Kind::Bonfire, 610.0, 360.0);
     b.critter(Species::Sheep, 560.0, 410.0, 40.0);
     b.critter(Species::Goat, 690.0, 372.0, 40.0);
-    b.critter(Species::Goat, 710.0, 390.0, 40.0);
-    b.border(&[Side::N, Side::S, Side::E], &NORTH_WOOD, 24.0);
+    b.border(&[Side::N, Side::S, Side::E], &NORTH_WOOD, 34.0);
     let land = R::new(250.0, 56.0, 916.0, 500.0);
-    b.scatter(&[(Kind::Spruce, 0.4), (Kind::Pine, 0.35), (Kind::Birch, 0.25)], 14, land, 14.0);
-    b.scatter(&[(Kind::Rock, 0.7), (Kind::Boulder, 0.3)], 8, land, 8.0);
-    b.scatter(&[(Kind::Bush, 1.0)], 8, land, 8.0);
+    b.scatter(&[(Kind::Spruce, 0.4), (Kind::Pine, 0.35), (Kind::Birch, 0.25)], 5, land, 14.0);
+    b.scatter(&[(Kind::Rock, 0.7), (Kind::Boulder, 0.3)], 3, land, 8.0);
+    b.scatter(&[(Kind::Bush, 1.0)], 3, land, 8.0);
     b.done()
 }
 
@@ -742,8 +751,8 @@ fn mead_hall(ex: &[Vec<Exit>]) -> Room {
     b.room.paths.push(vec![c, (496.0, 290.0), (492.0, 250.0), (500.0, 214.0)]);
     // the great hall at the head of the court, a lesser hall to each side
     b.put_v(Kind::Longhouse, 500.0, 190.0, 0);
-    b.put_v(Kind::Longhouse, 170.0, 150.0, 1);
-    b.put_v(Kind::Longhouse, 842.0, 224.0, 3 + 4);
+    b.put_v(Kind::Longhouse, 170.0, 200.0, 1);
+    b.put_v(Kind::Longhouse, 812.0, 224.0, 3 + 4);
     // the long tables set out for the feast, and the fire between them
     b.put_v(Kind::FeastTable, 330.0, 280.0, 0);
     b.put_v(Kind::FeastTable, 650.0, 280.0, 1);
@@ -751,16 +760,17 @@ fn mead_hall(ex: &[Vec<Exit>]) -> Room {
     b.put_v(Kind::Runestone, 330.0, 190.0, 1);
     b.put_v(Kind::Runestone, 672.0, 192.0, 2);
     b.put(Kind::Barrel, 790.0, 410.0);
-    b.put(Kind::Barrel, 820.0, 420.0);
-    b.put(Kind::Barrel, 232.0, 408.0);
     b.critter(Species::Sheep, 780.0, 480.0, 30.0);
     b.critter(Species::Horse, 250.0, 430.0, 60.0);
-    b.critter(Species::Horse, 300.0, 450.0, 60.0);
+    // the one room of the northern lights: its north edge is open sky over a far ridge, not a wall of trees, and
+    // there is no road north, so the sky is closed all the way across
     b.room.ambient.push(Ambient::Aurora);
-    b.border(&[Side::N, Side::S, Side::W, Side::E], &NORTH_WOOD, 24.0);
-    b.scatter(&[(Kind::Spruce, 0.4), (Kind::Pine, 0.3), (Kind::Birch, 0.3)], 12, WALK, 14.0);
-    b.scatter(&[(Kind::Rock, 0.7), (Kind::Boulder, 0.3)], 6, WALK, 8.0);
-    b.scatter(&[(Kind::Bush, 1.0)], 8, WALK, 8.0);
+    b.room.extra.push(R::new(-400.0, -400.0, AW as f32 + 400.0, crate::ambient::SKY));
+    b.border(&[Side::S, Side::W, Side::E], &NORTH_WOOD, 34.0);
+    b.scatter(&[(Kind::Bush, 1.0)], 7, R::new(60.0, 84.0, 900.0, 120.0), 8.0);
+    b.scatter(&[(Kind::Spruce, 0.4), (Kind::Pine, 0.3), (Kind::Birch, 0.3)], 4, WALK, 14.0);
+    b.scatter(&[(Kind::Rock, 0.7), (Kind::Boulder, 0.3)], 2, WALK, 8.0);
+    b.scatter(&[(Kind::Bush, 1.0)], 3, WALK, 8.0);
     b.done()
 }
 
@@ -793,19 +803,16 @@ fn rune_ridge(ex: &[Vec<Exit>]) -> Room {
         b.put_v(if end { Kind::StandingStone } else { Kind::Rock }, sx + dx, sy + dy, if end { 1 } else { 0 });
     }
     // the runestones that line the way up to the ridge
-    for (x, y, v) in [(330.0, 190.0, 0), (410.0, 150.0, 1), (630.0, 420.0, 2), (800.0, 380.0, 3), (180.0, 400.0, 1)] {
+    for (x, y, v) in [(330.0, 190.0, 0), (630.0, 420.0, 2), (800.0, 380.0, 3)] {
         b.put_v(Kind::Runestone, x, y, v);
     }
     // the ship burial, its prow breaking out of the mound
     b.put_v(Kind::ShipMound, 190.0, 220.0, 1);
     b.critter(Species::Goat, 520.0, 130.0, 50.0);
-    b.critter(Species::Goat, 560.0, 150.0, 50.0);
     b.critter(Species::Goat, 300.0, 460.0, 50.0);
-    b.room.ambient.push(Ambient::Aurora);
-    b.border(&[Side::N, Side::S, Side::W, Side::E], &NORTH_WOOD, 24.0);
-    b.scatter(&[(Kind::Spruce, 0.5), (Kind::Pine, 0.3), (Kind::Birch, 0.2)], 8, WALK, 14.0);
-    b.scatter(&[(Kind::Boulder, 0.5), (Kind::Rock, 0.5)], 10, WALK, 8.0);
-    b.scatter(&[(Kind::Bush, 1.0)], 6, WALK, 8.0);
+    b.border(&[Side::N, Side::S, Side::W, Side::E], &NORTH_WOOD, 34.0);
+    b.scatter(&[(Kind::Spruce, 0.5), (Kind::Pine, 0.3), (Kind::Birch, 0.2)], 3, WALK, 14.0);
+    b.scatter(&[(Kind::Bush, 1.0)], 2, WALK, 8.0);
     b.done()
 }
 
@@ -831,18 +838,17 @@ fn ember_forge(ex: &[Vec<Exit>]) -> Room {
     b.put_v(Kind::Longhouse, 760.0, 194.0, 1 + 4);
     // charcoal burners' clamps in the wood behind
     b.put_v(Kind::Charcoal, 150.0, 400.0, 0);
-    b.put_v(Kind::Charcoal, 250.0, 440.0, 1);
-    b.put_v(Kind::Charcoal, 130.0, 340.0, 2);
-    for (x, y) in [(364.0, 262.0), (396.0, 270.0), (640.0, 250.0), (96.0, 300.0)] {
+    b.put_v(Kind::Charcoal, 262.0, 416.0, 1);
+    for (x, y) in [(364.0, 262.0), (640.0, 250.0)] {
         b.put(Kind::Barrel, x, y);
     }
     b.put(Kind::Bonfire, 370.0, 366.0);
     b.critter(Species::Horse, 600.0, 470.0, 50.0);
     b.critter(Species::Goat, 170.0, 280.0, 40.0);
-    b.border(&[Side::N, Side::S, Side::W, Side::E], &NORTH_WOOD, 24.0);
-    b.scatter(&[(Kind::Spruce, 0.5), (Kind::Pine, 0.3), (Kind::Birch, 0.2)], 10, WALK, 14.0);
-    b.scatter(&[(Kind::Rock, 0.6), (Kind::Boulder, 0.4)], 8, WALK, 8.0);
-    b.scatter(&[(Kind::Bush, 1.0)], 6, WALK, 8.0);
+    b.border(&[Side::N, Side::S, Side::W, Side::E], &NORTH_WOOD, 34.0);
+    b.scatter(&[(Kind::Spruce, 0.5), (Kind::Pine, 0.3), (Kind::Birch, 0.2)], 4, WALK, 14.0);
+    b.scatter(&[(Kind::Rock, 0.6), (Kind::Boulder, 0.4)], 3, WALK, 8.0);
+    b.scatter(&[(Kind::Bush, 1.0)], 2, WALK, 8.0);
     b.done()
 }
 
@@ -2753,6 +2759,22 @@ mod audit {
         for r in rooms.iter().take(8) {
             let found = audit(r);
             assert!(found.is_empty(), "{}: {:#?}", r.name, found);
+        }
+    }
+
+    #[test]
+    fn no_door_is_blocked_by_a_stone_or_a_tree() {
+        for r in &build() {
+            for b in r.props.iter().filter(|p| crate::interior::enterable(p.kind)) {
+                let z = R::new(b.x - 36.0, b.y - 4.0, b.x + 36.0, b.y + 36.0);
+                for p in r.props.iter().filter(|p| !std::ptr::eq(*p, b) && !crate::interior::enterable(p.kind)) {
+                    let hit = props::footprint(p.kind).iter().any(|f| {
+                        let (x0, y0, x1, y1) = (p.x + f.0, p.y + f.1, p.x + f.2, p.y + f.3);
+                        x0 < z.x1 && x1 > z.x0 && y0 < z.y1 && y1 > z.y0
+                    });
+                    assert!(!hit, "{}: a {:?} stands in front of a {:?}", r.name, p.kind, b.kind);
+                }
+            }
         }
     }
 }

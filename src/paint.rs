@@ -25,6 +25,11 @@ pub fn ramp6(c: Rgb) -> [Rgb; 6] {
     ]
 }
 
+/// Set one pixel from a ramp at lightness `l` (0..1), dithered a little between tones.
+pub fn put(cv: &mut Cv, x: i32, y: i32, pal: &[Rgb; 6], l: f32) {
+    cv.set(x, y, pal[tone(l, x, y, 0.5)]);
+}
+
 /// Which of the six tones a lighting value `l` (0..1) falls on, with an ordered dither of `amount` tones.
 pub fn tone(l: f32, x: i32, y: i32, amount: f32) -> usize {
     ((l * 6.0 + dither(x, y) * amount).floor() as i32).clamp(0, 5) as usize

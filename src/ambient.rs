@@ -27,7 +27,7 @@ pub enum Ambient {
     Macaws { n: usize },
     /// A line of warriors performing a haka at (x, y), once in a while, between spells of standing quiet.
     Haka { x: f32, y: f32 },
-    /// Curtains of green and violet light drifting over the north of the room.
+    /// A night sky along the top edge with the northern lights rising over a far ridge.
     Aurora,
     /// A kangaroo hopping to and fro about (x, y) within `range` art pixels.
     Roo { x: f32, y: f32, range: f32 },
@@ -54,7 +54,7 @@ pub fn draw(room: &Room, t: f32) {
             }
             Kind::Smithy => {
                 smoke(p.x + 28.0, p.y - 108.0, t, 7, [104, 100, 100], 1.0, p.x as i32);
-                coals(p.x + 17.0, p.y - 24.0, 22.0, 12.0, t, p.y as i32);
+                coals(p.x + 28.0, p.y - 12.0, 22.0, 10.0, t, p.y as i32);
             }
             Kind::Charcoal if p.v % 3 != 2 => smoke(p.x - 4.0, p.y - 34.0, t, 4, [150, 164, 178], 0.7, p.x as i32 + 1),
             Kind::Roundhouse => smoke(p.x, p.y - 76.0, t, 4, [214, 210, 204], 0.8, p.x as i32 + 3),
@@ -80,7 +80,14 @@ pub fn draw(room: &Room, t: f32) {
             Ambient::Birds { cx, cy, rx, ry, n } => birds(cx, cy, rx, ry, n, t),
             Ambient::Macaws { n } => macaws(n, t, room.seed),
             Ambient::Haka { x, y } => haka(x, y, t),
-            Ambient::Aurora => aurora(t),
+            Ambient::Aurora => {
+                let gap = room
+                    .exits
+                    .iter()
+                    .find(|e| e.side == crate::world::Side::N)
+                    .map_or((-1.0e4, -1.0e4), |e| (e.lo, e.hi));
+                aurora(t, gap)
+            }
             Ambient::Roo { x, y, range } => roo(x, y, range, t, (x + y) as i32),
         }
     }
@@ -525,26 +532,98 @@ fn ripples(px: f32, py: f32, t: f32) {
     }
 }
 
-/// Northern lights: three drifting curtains of green, teal and violet, brightest at their lower edge.
-fn aurora(t: f32) {
-    let cols: [[u8; 3]; 3] = [[96, 255, 164], [88, 214, 236], [190, 120, 244]];
-    for (band, c) in cols.iter().enumerate() {
-        let b = band as f32;
+/// How tall the sky of the northern-lights room is, in art pixels (the ridge that closes it stands at the bottom), and
+/// how tall it stays over the pass where the north road leaves.
+pub const SKY: f32 = 76.0;
+const PASS_SKY: f32 = 40.0;
+
+/// The northern lights over the horizon: a strip of night sky along the top of the room, stars, the dark line of a far
+/// ridge, and two soft curtains of light rising from behind it. Each curtain is a fan of thin vertical rays, violet and
+/// dim at the top, green and brightest low down, so the glow stays smooth instead of banded. A pass through the ridge
+/// is left where the room's north exit is (`gap`, the exit's span along the edge).
+fn aurora(t: f32, gap: (f32, f32)) {
+    let w = AW as f32;
+    // the skyline: the ridge stands at the bottom of the sky and sinks into a valley where the north road leaves
+    let skyline = |x: f32| -> f32 {
+        let to_pass = if x < gap.0 {
+            gap.0 - x
+        } else if x > gap.1 {
+            x - gap.1
+        } else {
+            0.0
+        };
+        let k = (to_pass / 90.0).clamp(0.0, 1.0);
+        PASS_SKY + (SKY - PASS_SKY) * k * k * (3.0 - 2.0 * k)
+    };
+    let in_pass = |x: f32| x >= gap.0 && x < gap.1;
+    // the sky, deep blue and paler towards the horizon, in bands of four rows
+    let mut x = 0.0;
+    while x < w {
+        let d = skyline(x);
+        let mut row = 0.0;
+        while row < d {
+            let k = row / SKY;
+            let c = mix_rgb([6, 10, 30], [44, 80, 110], k * k);
+            let a = if in_pass(x) { 0.97 * (1.0 - ((row - (d - 12.0)) / 12.0).clamp(0.0, 1.0)) } else { 0.97 };
+            dot(x, row, 4.0, (d - row).min(4.0), rgba(c.0, c.1, c.2, a));
+            row += 4.0;
+        }
+        x += 4.0;
+    }
+    for i in 0..90 {
+        let (x, y) = (rnd(i, 1, 77) * w, rnd(i, 2, 77) * (SKY - 30.0));
+        let tw = 0.45 + 0.4 * (t * (0.8 + rnd(i, 3, 77) * 1.6) + i as f32).sin();
+        dot(x, y, 1.0, 1.0, rgba(236, 240, 255, tw));
+    }
+    // the curtains rise from the ridge
+    for (k, (lift, speed)) in [(0.0f32, 1.0f32), (8.0, 0.7)].iter().enumerate() {
+        let kf = k as f32;
         let mut x = 0.0;
-        while x < AW as f32 {
-            let drift = (x * 0.016 + t * (0.28 + b * 0.07) + b * 2.0).sin();
-            let ripple = (x * 0.047 - t * 0.5 + b).sin();
-            let top = 52.0 + b * 12.0 + drift * 14.0;
-            let h = 66.0 + ripple * 18.0 + drift * 10.0;
-            let glow = 0.5 + 0.5 * (t * 0.35 + x * 0.01 + b * 1.7).sin();
-            for s in 0..5 {
-                let f = (s + 1) as f32 / 5.0;
-                let a = 0.08 + 0.32 * f * f * (0.4 + 0.6 * glow);
-                dot(x, top + h * s as f32 / 5.0, 6.0, h / 5.0 + 1.0, rgba(c[0], c[1], c[2], a));
+        while x < w {
+            let fold =
+                (x * 0.011 + t * 0.13 * speed + kf * 2.3).sin() * 6.0 + (x * 0.027 - t * 0.17 * speed).sin() * 3.0;
+            let base = skyline(x) - 6.0 + lift * 0.3 + fold;
+            let len = (skyline(x) * 0.6 + 12.0 * (x * 0.019 + t * 0.09 + kf).sin()).max(10.0);
+            let ray = 0.55 + 0.45 * (x * 0.31 + (x * 0.043 + t * 0.35).sin() * 3.0 + kf).sin();
+            let swell = 0.6 + 0.4 * (t * 0.22 + x * 0.008 + kf * 1.9).sin();
+            // no lights over the pass itself, where there is little sky to hold them
+            let open = if in_pass(x) { 0.0 } else { 1.0 };
+            let n = 16;
+            for i in 0..n {
+                let s = (i as f32 + 0.5) / n as f32;
+                let up = s.powf(2.0);
+                let fall = if s > 0.9 { 1.0 - (s - 0.9) / 0.1 } else { 1.0 };
+                let a = 0.62 * up * fall * (0.35 + 0.65 * ray) * swell * open;
+                if a < 0.01 {
+                    continue;
+                }
+                let m = ((s - 0.15) / 0.6).clamp(0.0, 1.0);
+                let (r, g, bl) = (150.0 + (96.0 - 150.0) * m, 120.0 + (236.0 - 120.0) * m, 232.0 + (166.0 - 232.0) * m);
+                dot(x, base - len + len * s, 3.0, len / n as f32 + 1.0, rgba(r as u8, g as u8, bl as u8, a));
             }
-            x += 6.0;
+            x += 3.0;
         }
     }
+    // the far ridge: a dark jagged line with a cold rim over the foot of the lights, sinking into the pass
+    let mut x = 0.0;
+    while x < w {
+        if !in_pass(x) {
+            let d = skyline(x);
+            let jag = 3.0
+                + 3.0 * (x * 0.021).sin().abs()
+                + 2.0 * (x * 0.053 + 1.0).sin().abs()
+                + 1.4 * (x * 0.17).sin().abs();
+            let top = d - jag;
+            dot(x, top, 4.0, jag + 4.0, rgba(12, 18, 32, 0.97));
+            dot(x, top, 4.0, 1.0, rgba(120, 150, 190, 0.5));
+        }
+        x += 4.0;
+    }
+}
+
+fn mix_rgb(a: [u8; 3], b: [u8; 3], k: f32) -> (u8, u8, u8) {
+    let m = |i: usize| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * k) as u8;
+    (m(0), m(1), m(2))
 }
 
 /// A kangaroo hopping back and forth: each bound is a parabola, it pauses at the ends to look about.

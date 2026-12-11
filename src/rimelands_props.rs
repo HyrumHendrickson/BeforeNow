@@ -8,7 +8,7 @@
 
 use crate::canvas::{Cv, Rgb, mix, rnd, shade, vnoise};
 use crate::hollows::{blades, clumps};
-use crate::paint::{Stone, faceted, facing, lichen6, lump, ramp6, specks, tone};
+use crate::paint::{Stone, faceted, facing, lichen6, lump, put, ramp6, specks, tone};
 use crate::props::{Sprite, finish};
 use crate::world::smooth_path;
 use std::f32::consts::{PI, TAU};
@@ -36,7 +36,7 @@ fn stem(cv: &mut Cv, path: &[(f32, f32)], w0: f32, w1: f32, bark: &dyn Fn(f32) -
                 let uu = u / half;
                 let nz = (1.0 - uu * uu).max(0.0).sqrt();
                 // the side facing the light is the one whose normal points up and to the left
-                let d = facing(nx.signum() * uu.abs() * uu.signum() * 0.9 * if nx < 0.0 { -1.0 } else { 1.0 }, 0.0, nz);
+                let d = facing(uu * 0.9, 0.0, nz);
                 let furrow = vnoise(px * 0.9, py * 0.12, seed);
                 let mut l = 0.42 + d * 0.38 - (furrow - 0.5) * 0.3;
                 if furrow > 0.7 && ((px as i32) + (py as i32) / 4) % 3 == 0 {
@@ -220,11 +220,10 @@ pub fn scots_pine(v: u32) -> Sprite {
     };
     let crown_x = cx + lean;
     // limbs first
-    for (i, (dx, dy, _, _)) in pads.iter().enumerate() {
+    for (dx, dy, _, _) in pads.iter() {
         let (px, py) = (crown_x + dx, top_y + 10.0 + dy);
         let from = (crown_x + dx * 0.1, top_y + 14.0 + dy.max(0.0) * 0.7);
         cv.thick(from.0, from.1, px, py + 3.0, 2.8, 1.6, high[if *dx < 0.0 { 3 } else { 2 }]);
-        let _ = i;
     }
     for (i, (dx, dy, rx, ry)) in pads.iter().enumerate() {
         let (px, py) = (crown_x + dx, top_y + 10.0 + dy);
@@ -416,22 +415,28 @@ fn painted_cross(cv: &mut Cv, cx: f32, cy: f32, s: f32, paint: Rgb) {
     }
 }
 
-/// A spiral, lit on its lower lip like a groove in the stone.
-fn spiral(cv: &mut Cv, sx: f32, sy: f32, turns: f32, grow: f32, paint: Rgb, flip: bool) {
-    let mut last = (sx, sy);
-    let steps = (turns * 18.0) as i32;
-    for k in 1..steps {
-        let t = k as f32 * 0.35;
-        let r = 0.6 + t * grow;
-        let a = if flip { -t } else { t };
-        let p = (sx + a.cos() * r, sy + a.sin() * r * 0.92);
-        cv.thick(last.0, last.1, p.0, p.1, 1.6, 1.6, paint);
-        last = p;
+/// A rune cut into the stone: a dark groove with a pale lip below it.
+fn incised(cv: &mut Cv, x: i32, y: i32, h: i32, seed: u32, stone: Rgb) {
+    rune(cv, x, y + 1, h, seed, shade(stone, 1.25));
+    rune(cv, x, y, h, seed, shade(stone, 0.36));
+}
+
+/// A filled disc ringed by `rings` rings of paint, as on the Gotland stones.
+fn whorl(cv: &mut Cv, cx: f32, cy: f32, r: f32, paint: Rgb, ground: Rgb) {
+    for y in (cy - r - 1.0) as i32..=(cy + r + 1.0) as i32 {
+        for x in (cx - r - 1.0) as i32..=(cx + r + 1.0) as i32 {
+            let d = ((x as f32 - cx).powi(2) + (y as f32 - cy).powi(2)).sqrt();
+            if d <= r + 0.5 {
+                let ring = (d / 2.4) as i32;
+                cv.set(x, y, if ring % 2 == 0 { paint } else { ground });
+            }
+        }
     }
+    cv.set(cx as i32, cy as i32, shade(paint, 0.5));
 }
 
 /// A runestone. `v % 4`: an Uppland slab ringed by a serpent band round a painted cross; a squat Jelling-like stone with a
-/// great curling beast; a Gotland picture stone, pale limestone with spirals above a sailing ship; a plain bauta stone
+/// great serpent; a Gotland picture stone, pale limestone with a sun whorl above a sailing ship; a plain bauta stone
 /// with one column of runes and a little cairn. `v / 4` changes the stone and the paint.
 pub fn runestone(v: u32) -> Sprite {
     let shape = v % 4;
@@ -474,21 +479,16 @@ pub fn runestone(v: u32) -> Sprite {
             (47.0, 76.0),
         ],
         2 => vec![
-            (18.0, 76.0),
-            (18.5, 60.0),
-            (17.0, 44.0),
-            (13.0, 32.0),
-            (9.0, 22.0),
-            (10.0, 12.0),
-            (17.0, 5.0),
-            (26.0, 3.0),
-            (35.0, 5.0),
-            (42.0, 12.0),
-            (43.0, 22.0),
-            (39.0, 32.0),
-            (35.0, 44.0),
-            (34.0, 60.0),
-            (34.0, 76.0),
+            (8.0, 76.0),
+            (9.0, 56.0),
+            (10.0, 34.0),
+            (14.0, 16.0),
+            (22.0, 7.0),
+            (31.0, 7.0),
+            (39.0, 16.0),
+            (43.0, 34.0),
+            (44.0, 56.0),
+            (45.0, 76.0),
         ],
         _ => vec![
             (19.0, 76.0),
@@ -527,23 +527,12 @@ pub fn runestone(v: u32) -> Sprite {
     faceted(&mut cv, &pts, &st, Some((&moss, &mf)));
     match shape {
         0 => {
-            // an Uppland stone: the serpent runs up the left edge, round the top and down the right, a cross in the middle
-            let band: Vec<(f32, f32)> = vec![
-                (18.0, 70.0),
-                (20.0, 54.0),
-                (21.0, 34.0),
-                (22.0, 18.0),
-                (26.0, 12.0),
-                (30.0, 18.0),
-                (30.0, 40.0),
-                (31.0, 58.0),
-                (28.0, 68.0),
-            ];
-            serpent_band(&mut cv, &band, 4.0, red, glyph, v);
-            painted_cross(&mut cv, 26.0, 36.0, 6.0, red);
-            for (i, y) in [48, 54, 60].iter().enumerate() {
-                rune(&mut cv, 23 + (i as i32 % 2) * 3, *y, 3, v, glyph);
+            // an Uppland slab: rows of runes cut above a big painted cross
+            for (i, y) in [20, 27, 34, 41].iter().enumerate() {
+                incised(&mut cv, 22, *y, 4, v + i as u32, stone_col);
+                incised(&mut cv, 30, *y, 4, v + 5 + i as u32, stone_col);
             }
+            painted_cross(&mut cv, 26.0, 60.0, 7.0, red);
         }
         1 => {
             // a great beast curled in the middle of the stone, painted dark, with a ring of runes round the top
@@ -558,44 +547,29 @@ pub fn runestone(v: u32) -> Sprite {
             painted_cross(&mut cv, 36.0, 62.0, 4.0, red);
         }
         2 => {
-            // a Gotland picture stone: two great spirals, a longship under sail, a border of ribbon
-            let ring = [
-                (17.0, 70.0),
-                (17.0, 46.0),
-                (12.0, 28.0),
-                (13.0, 12.0),
-                (26.0, 7.0),
-                (39.0, 12.0),
-                (40.0, 28.0),
-                (35.0, 46.0),
-                (35.0, 70.0),
-            ];
-            for seg in smooth_path(&ring).windows(2) {
-                cv.thick(seg[0].0, seg[0].1, seg[1].0, seg[1].1, 1.6, 1.6, [160, 62, 52]);
-            }
-            spiral(&mut cv, 19.0, 21.0, 2.4, 0.46, red, false);
-            spiral(&mut cv, 33.0, 21.0, 2.4, 0.46, red, true);
-            cv.thick(26.0, 8.0, 26.0, 40.0, 1.0, 1.0, [110, 90, 80]);
-            // the ship: a curved hull, a mast and a striped sail
-            cv.thick(19.0, 56.0, 33.0, 56.0, 3.0, 3.0, blue);
-            cv.thick(17.0, 52.0, 19.0, 56.0, 1.6, 1.6, blue);
-            cv.thick(35.0, 52.0, 33.0, 56.0, 1.6, 1.6, blue);
-            cv.line(26, 36, 26, 56, [90, 70, 60]);
-            for y in 38..52 {
-                for x in 20..33 {
-                    let w = 6 + (y - 38) / 3;
-                    if (x - 26_i32).abs() <= w / 2 + 1 {
-                        cv.set(x, y, if (x + y / 2) % 3 == 0 { [236, 226, 200] } else { red });
+            // a Gotland picture stone: a sun whorl above a longship under a striped sail on the sea
+            whorl(&mut cv, 26.0, 20.0, 8.0, red, [236, 226, 200]);
+            cv.line(26, 34, 26, 56, [90, 70, 60]);
+            cv.thick(16.0, 34.0, 36.0, 34.0, 1.4, 1.4, [90, 70, 60]);
+            for y in 35..52 {
+                for x in 14..39 {
+                    let w = 16 + (y - 35) / 3;
+                    if (x - 26_i32).abs() <= w / 2 {
+                        cv.set(x, y, if ((y - 35) / 3) % 2 == 0 { red } else { [240, 232, 208] });
                     }
                 }
             }
-            for k in 0..9 {
-                let x = 18 + k * 2;
-                cv.set(x, 60 + (k % 2), blue);
+            cv.thick(15.0, 57.0, 37.0, 57.0, 3.2, 3.2, blue);
+            cv.thick(12.0, 52.0, 15.0, 57.0, 1.8, 1.8, blue);
+            cv.thick(40.0, 52.0, 37.0, 57.0, 1.8, 1.8, blue);
+            for k in 0..15 {
+                let x = 12 + k * 2;
+                cv.set(x, 64 + (k % 2), blue);
+                cv.set(x + 1, 64 + ((k + 1) % 2), shade(blue, 1.3));
             }
         }
         _ => {
-            // a bauta stone: one column of runes and a ring cross scratched near the top
+            // a bauta stone: one column of runes and a cross bar scratched near the top
             for (i, y) in (16..60).step_by(6).enumerate() {
                 rune(&mut cv, 26, y, 4, v + i as u32, glyph);
                 cv.set(27, y, shade(stone_col, 0.5));
@@ -616,11 +590,6 @@ pub fn runestone(v: u32) -> Sprite {
 // ---------------------------------------------------------------------------------------------------------------
 // shared brushwork for the timber buildings
 // ---------------------------------------------------------------------------------------------------------------
-
-/// Set one pixel from a ramp at lightness `l` (0..1).
-fn put(cv: &mut Cv, x: i32, y: i32, pal: &[Rgb; 6], l: f32) {
-    cv.set(x, y, pal[tone(l, x, y, 0.5)]);
-}
 
 /// Light across a flat face: brighter to the upper left, so a whole building is lit as one object.
 fn flat_light(x: f32, y: f32, w: f32, h: f32) -> f32 {
@@ -765,30 +734,18 @@ fn carved_door(cv: &mut Cv, x: i32, y: i32, w: i32, h: i32, pal: &[Rgb; 6], seed
     cv.line(x - 2, y + h, x + w + 1, y + h, [196, 188, 178]);
 }
 
-/// A round painted shield with a boss.
-fn shield(cv: &mut Cv, cx: i32, cy: i32, r: f32, c: Rgb, alt: Rgb) {
-    cv.ell(cx as f32 + 0.5, cy as f32 + 0.5, r + 0.8, r + 0.8, shade(c, 0.42));
-    cv.ell(cx as f32 + 0.5, cy as f32 + 0.5, r, r, c);
-    cv.ell(cx as f32 - 0.5, cy as f32 - 0.5, r * 0.55, r * 0.55, alt);
-    for k in 0..(r as i32 * 2) {
-        cv.set(cx - r as i32 + k, cy - k / 3 + (r as i32 / 2) - 1, shade(c, 1.2));
-    }
-    cv.set(cx, cy, [226, 218, 196]);
-    cv.set(cx - 1, cy - 1, [250, 246, 230]);
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // the hall
 // ---------------------------------------------------------------------------------------------------------------
 
 /// A long hall, 140 pixels from wall to wall. `v % 4` picks the building: the tarred plank hall of western Norway under
 /// turf; the Danish wattle-and-daub hall of the ring fortresses, braced with raking posts under shingle; the Icelandic
-/// sod hall on a stone footing; the Swedish log hall under thatch. `v / 4 % 2` adds shields along the eave or a woodpile
+/// sod hall on a stone footing; the Swedish log hall under thatch. `v / 4 % 2` adds a bench with pots or a woodpile
 /// and drying nets. Every one has the crossed carved beams at the gable and a smoke louvre on the ridge.
 pub fn longhouse(v: u32) -> Sprite {
     let m = v % 4;
     let extra = (v / 4) % 2;
-    let mut cv = Cv::new(164, 110);
+    let mut cv = Cv::new(190, 110);
     let (wx0, wx1, wy0, wy1) = (12, 152, 70, 100);
     let wood = ramp6(match m {
         0 => [92, 66, 52],
@@ -886,6 +843,55 @@ pub fn longhouse(v: u32) -> Sprite {
             }
         }
     }
+    // the end of the hall, seen at an angle: the gable and the wall under it recede up and to the right, in shade, which
+    // is what makes the hall a solid building rather than a front elevation
+    let depth = 22i32;
+    let endpal = match m {
+        1 => ramp6([190, 172, 142]),
+        2 => foot,
+        _ => wood,
+    };
+    for px in 0..depth {
+        for y in (wy0 - px / 2 + 1)..(wy1 - px / 2 + 1) {
+            let x = wx1 + px;
+            let mut l = 0.27 + (vnoise(x as f32 * 0.9, y as f32 * 0.07, seed + 40) - 0.5) * 0.14;
+            if m == 3 {
+                if (y + px / 2 - wy0) % 5 == 4 {
+                    l -= 0.1;
+                }
+            } else if m == 2 {
+                if (y + px / 2 - wy0) % 7 == 0 || (x + (y - wy0) / 7 * 9) % 13 == 0 {
+                    l -= 0.1;
+                }
+            } else if px % 4 == 0 {
+                l -= 0.08;
+            }
+            put(&mut cv, x, y, &endpal, l);
+        }
+    }
+    // the gable above it: boards under the eave, lit a little where the roof's edge catches the sky
+    let top = (142.0f32, 24.0f32);
+    let tri = [top, (161.0, ey as f32), (161.0 + depth as f32, ey as f32 - depth as f32 / 2.0)];
+    cv.poly(&tri, [250, 0, 250]);
+    for y in 20..(ey + 2) {
+        for x in 141..(165 + depth) {
+            if cv.get(x, y) == Some([250, 0, 250]) {
+                let mut l = 0.3 + (vnoise(x as f32 * 0.9, y as f32 * 0.07, seed + 41) - 0.5) * 0.14;
+                if x % 4 == 0 {
+                    l -= 0.1;
+                }
+                put(&mut cv, x, y, &wood, l);
+            }
+        }
+    }
+    // the rafter ends along the eave, and the roof's thickness: a ragged lip of turf or a course of boards
+    for x in (6..160).step_by(4) {
+        cv.line(x, ey + 2, x, ey + 3, wood[1]);
+    }
+    cv.line(150, ey, 150 + depth, ey - depth / 2, [30, 22, 26]);
+    // a corner post at the front of the end wall
+    cv.line(wx1 - 1, wy0 + 3, wx1 - 1, wy1, wood[4]);
+    cv.line(wx1, wy0 + 3, wx1, wy1, wood[2]);
     // gable beams: two crossed timbers rising over each end of the ridge, each ending in a carved head
     for (bx, dir) in [(24.0f32, -1.0f32), (140.0, 1.0)] {
         cv.thick(bx - 1.0 * dir, 25.0, bx + 8.0 * dir, 6.0, 2.6, 2.0, wood[3]);
@@ -917,17 +923,18 @@ pub fn longhouse(v: u32) -> Sprite {
         cv.rect(wxp - 1, wy0 + 7, 10, 1, wood[4]);
     }
     if extra == 0 {
-        // shields hung along the eave, alternately red, yellow and blue
-        let cols: [Rgb; 3] = [[184, 56, 48], [226, 184, 60], [56, 98, 156]];
-        let mut k = 0;
-        let mut x = wx0 + 8;
-        while x < wx1 - 6 {
-            if (x - dx).abs() > 16 {
-                shield(&mut cv, x, wy0 + 6, 3.4, cols[k % 3], [236, 224, 196]);
-            }
-            k += 1;
-            x += 13;
+        // a bench under the eave, a stack of pots, and a plough leaning on the wall
+        cv.rect(wx0 + 8, wy1 - 9, 30, 2, wood[4]);
+        cv.line(wx0 + 8, wy1 - 9, wx0 + 37, wy1 - 9, wood[5]);
+        for lx in [wx0 + 10, wx0 + 34] {
+            cv.rect(lx, wy1 - 7, 2, 7, wood[2]);
         }
+        for (k, px) in [wx0 + 14, wx0 + 22, wx0 + 29].iter().enumerate() {
+            cv.ell(*px as f32, (wy1 - 13) as f32, 3.4, 3.0, [150 + k as u8 * 8, 104, 76]);
+            cv.ell(*px as f32 - 1.0, (wy1 - 14) as f32, 1.6, 1.4, [196, 150, 114]);
+        }
+        cv.line(wx1 - 20, wy0 + 6, wx1 - 12, wy1 - 1, [120, 90, 66]);
+        cv.line(wx1 - 12, wy1 - 1, wx1 - 4, wy1 - 3, [96, 96, 108]);
     } else {
         // firewood stacked against the wall, and cod hung to dry
         for r in 0..4 {
@@ -1061,12 +1068,12 @@ pub fn longship(v: u32) -> Sprite {
             cv.set(x + (s % 2) * 2, y as i32, shade(hullc, 1.4));
         }
     }
-    // shields along the gunwale, alternately painted
-    let cols: [Rgb; 4] = [[196, 62, 50], [232, 188, 62], [60, 100, 160], [236, 226, 200]];
-    for k in 0..11 {
-        let x = 30.0 + k as f32 * 9.4;
+    // oar ports along the top strake, one at every bench
+    for k in 0..12 {
+        let x = 28.0 + k as f32 * 8.6;
         let y = near(x) + 4.0;
-        shield(&mut cv, x as i32, y as i32, 3.3, cols[(k + v as usize) % 4], cols[(k + 1 + v as usize) % 4]);
+        cv.rect(x as i32, y as i32, 3, 2, [24, 18, 20]);
+        cv.line(x as i32, y as i32 - 1, x as i32 + 2, y as i32 - 1, hp[5]);
     }
     // the two stems: curving posts whose heads are carved
     for (side, ex) in [(-1.0f32, 12.0f32), (1.0, 152.0)] {
@@ -1114,7 +1121,7 @@ pub fn longship(v: u32) -> Sprite {
             }
         }
     }
-    // oars, one hung out of an oar-port every so often, resting on the shields
+    // oars, one hung out of an oar-port every so often, resting on the gunwale
     for k in 0..4 {
         let x = 44.0 + k as f32 * 22.0;
         let y = near(x) + 5.0;
@@ -1318,124 +1325,183 @@ pub fn feast_table(v: u32) -> Sprite {
     finish(cv, 56, 56)
 }
 
-/// An open-fronted forge under a turf roof: a clay furnace with its glowing mouth and chimney, a bellows worked by a
-/// lever, an anvil on its stump, a quench trough, a heap of charcoal and the tools on the posts. The mouth is at
-/// (ox + 30, oy - 24) and the chimney top at (ox + 30, oy - 100) for the ambient effects.
+/// A forge house with a lean-to for the anvil: a timber building on a stone footing under turf or shingle, great doors
+/// folded back on the glowing furnace, a stone chimney through the roof, the end wall shown at an angle. The fire is at
+/// (ox + 28, oy - 12) and the chimney top at (ox + 28, oy - 108) for the ambient effects.
 pub fn smithy(v: u32) -> Sprite {
     let mut cv = Cv::new(156, 124);
-    let post = ramp6([96, 68, 52]);
-    let clay = ramp6([176, 112, 86]);
+    let wood = ramp6(if v % 2 == 0 { [88, 62, 50] } else { [118, 88, 64] });
     let stone = ramp6([132, 130, 136]);
     let seed = v * 3 + 7;
-    // back wall, boards in shadow, and the floor of trampled black earth
-    for y in 52..114 {
-        for x in 10..146 {
-            let n = vnoise(x as f32 * 0.8, y as f32 * 0.07, seed) - 0.5;
-            put(&mut cv, x, y, &post, 0.16 + n * 0.14 + if (x - 10) % 5 == 0 { -0.06 } else { 0.0 });
+    // the forge house: a timber wall on a stone footing, with a lean-to shelter for the anvil on its left
+    let (wx0, wx1, wy0, wy1) = (60, 132, 52, 108);
+    boards(&mut cv, wx0, wy0, wx1, wy1, &wood, 4, seed);
+    for x in (wx0 - 1)..(wx1 + 1) {
+        for y in (wy1 - 4)..(wy1 + 1) {
+            let mut l = 0.48 + (rnd((x + (y - wy1)) / 9, 4, seed) - 0.5) * 0.28;
+            if (x + 4) % 9 == 0 || y == wy1 - 4 {
+                l -= 0.2;
+            }
+            put(&mut cv, x, y, &stone, l);
         }
     }
-    for y in 100..116 {
-        for x in 6..150 {
+    // the shelter: black earth floor, the back wall in shade, two posts and a sloping roof
+    for y in 70..112 {
+        for x in 20..wx0 {
+            let n = vnoise(x as f32 * 0.8, y as f32 * 0.07, seed) - 0.5;
+            put(&mut cv, x, y, &wood, 0.17 + n * 0.14 + if (x - 20) % 5 == 0 { -0.06 } else { 0.0 });
+        }
+    }
+    for y in 104..114 {
+        for x in 14..wx0 {
             put(&mut cv, x, y, &ramp6([58, 46, 50]), 0.4 + (vnoise(x as f32 * 0.3, y as f32 * 0.3, seed) - 0.5) * 0.4);
         }
     }
-    // the furnace: a fat clay stack with a glowing mouth and a tapering chimney
+    // the great doors of the forge, folded back, and the fire seen through them
     let fx = 106.0f32;
-    lump(&mut cv, fx, 92.0, 22.0, 20.0, &clay, seed, 0.08, 0.0, 0.0);
-    cv.poly(&[(fx - 10.0, 80.0), (fx + 10.0, 80.0), (fx + 6.0, 4.0), (fx - 6.0, 4.0)], clay[3]);
-    for y in 4..80 {
-        let t = (y - 4) as f32 / 76.0;
-        let hw = 6.0 + t * 4.0;
-        for x in (fx - hw) as i32..=(fx + hw) as i32 {
-            let u = (x as f32 - fx) / hw;
-            let l = 0.5
-                + facing(u * 0.9, 0.0, (1.0 - u * u).max(0.0).sqrt()) * 0.36
-                + (vnoise(x as f32 * 0.4, y as f32 * 0.4, seed) - 0.5) * 0.2;
-            put(&mut cv, x, y, &clay, l - t * 0.04);
+    cv.rect(94, 66, 24, 42, [20, 14, 16]);
+    cv.rect(95, 67, 22, 41, [30, 20, 20]);
+    cv.ell(fx, 98.0, 9.0, 8.0, [120, 34, 20]);
+    cv.ell(fx, 99.0, 7.0, 6.0, [214, 78, 26]);
+    cv.ell(fx, 100.0, 5.0, 4.2, [250, 150, 44]);
+    cv.ell(fx, 101.0, 2.8, 2.4, [255, 230, 140]);
+    for k in 0..8 {
+        let (x, y) = (fx as i32 - 12 + k * 3, 105 + (k % 2));
+        cv.set(x, y, [220, 96, 36]);
+    }
+    for (x0, dir) in [(94, -1.0f32), (118, 1.0)] {
+        cv.poly(
+            &[(x0 as f32, 66.0), (x0 as f32 + 10.0 * dir, 69.0), (x0 as f32 + 10.0 * dir, 108.0), (x0 as f32, 108.0)],
+            [66, 46, 36],
+        );
+        cv.line(x0 + (10.0 * dir) as i32, 69, x0 + (10.0 * dir) as i32, 107, wood[4]);
+        for y in [72, 100] {
+            cv.line(x0, y, x0 + (10.0 * dir) as i32, y + 2, [50, 50, 58]);
         }
     }
-    for k in 0..6 {
-        let y = 14 + k * 12;
-        let hw = 6.0 + (y - 4) as f32 / 76.0 * 4.0;
-        cv.line((fx - hw) as i32, y, (fx + hw) as i32, y, clay[1]);
+    cv.rect(91, 64, 30, 3, wood[5]);
+    cv.rect(91, 106, 30, 3, stone[4]);
+    // the roof of the forge house
+    let ey = wy0 + 4;
+    roof(&mut cv, v % 2 * 2, 70.0, 120.0, 54.0, 138.0, 24, ey, seed);
+    cv.line(54, ey + 1, 138, ey + 1, [36, 26, 30]);
+    for y in (ey + 2)..(ey + 9) {
+        for x in wx0..wx1 {
+            if let Some(c) = cv.get(x, y) {
+                cv.set(x, y, shade(c, (0.62 + (y - ey - 2) as f32 * 0.055).min(1.0)));
+            }
+        }
+    }
+    for x in (56..138).step_by(4) {
+        cv.line(x, ey + 2, x, ey + 3, wood[1]);
+    }
+    // the end of the house at an angle, in shade, so the building has a body
+    let depth = 16i32;
+    for px in 0..depth {
+        for y in (wy0 - px / 2 + 1)..(wy1 - px / 2 + 1) {
+            let x = wx1 + px;
+            let mut l = 0.27 + (vnoise(x as f32 * 0.9, y as f32 * 0.07, seed + 40) - 0.5) * 0.14;
+            if px % 4 == 0 {
+                l -= 0.08;
+            }
+            put(&mut cv, x, y, &wood, l);
+        }
+    }
+    let tri = [(120.0f32, 24.0f32), (138.0, ey as f32), (138.0 + depth as f32, ey as f32 - depth as f32 / 2.0)];
+    cv.poly(&tri, [250, 0, 250]);
+    for y in 20..(ey + 2) {
+        for x in 118..(142 + depth) {
+            if cv.get(x, y) == Some([250, 0, 250]) {
+                let mut l = 0.3 + (vnoise(x as f32 * 0.9, y as f32 * 0.07, seed + 41) - 0.5) * 0.14;
+                if x % 4 == 0 {
+                    l -= 0.1;
+                }
+                put(&mut cv, x, y, &wood, l);
+            }
+        }
+    }
+    cv.line(wx1 - 1, wy0 + 3, wx1 - 1, wy1, wood[4]);
+    cv.line(wx1, wy0 + 3, wx1, wy1, wood[2]);
+    // the stone chimney through the front slope of the roof, tapering to a smoking cap
+    for y in 4..ey {
+        let t = (y - 4) as f32 / (ey - 4) as f32;
+        let hw = 6.0 + t * 3.0;
+        for x in (fx - hw) as i32..=(fx + hw) as i32 {
+            let u = (x as f32 - fx) / hw;
+            let course = (y - 4) / 5;
+            let mut l = 0.5
+                + facing(u * 0.9, 0.0, (1.0 - u * u).max(0.0).sqrt()) * 0.3
+                + (rnd((x + course * 5) / 5, course, seed) - 0.5) * 0.22;
+            if (y - 4) % 5 == 0 {
+                l -= 0.16;
+            }
+            put(&mut cv, x, y, &stone, l);
+        }
     }
     cv.rect(fx as i32 - 8, 2, 16, 3, stone[3]);
+    cv.line(fx as i32 - 8, 2, fx as i32 + 7, 2, stone[5]);
     cv.rect(fx as i32 - 6, 3, 12, 1, [30, 24, 26]);
-    // mouth
-    cv.ell(fx, 94.0, 11.0, 9.0, [34, 20, 20]);
-    cv.ell(fx, 96.0, 9.0, 7.0, [196, 52, 24]);
-    cv.ell(fx, 97.0, 6.4, 5.0, [250, 140, 40]);
-    cv.ell(fx, 98.0, 3.6, 3.0, [255, 226, 130]);
-    // glow spilling on the hearth stone
-    cv.rect(fx as i32 - 14, 104, 28, 3, stone[3]);
-    cv.line(fx as i32 - 14, 104, fx as i32 + 13, 104, stone[5]);
-    // the bellows: a leather bag between two boards, worked by a lever, with the nozzle into the furnace
-    let bx = 74.0;
-    cv.poly(&[(bx - 12.0, 84.0), (bx + 12.0, 80.0), (bx + 10.0, 98.0), (bx - 12.0, 100.0)], [136, 92, 60]);
-    for k in 0..4 {
-        cv.line(bx as i32 - 11, 86 + k * 3, bx as i32 + 10, 83 + k * 3, [92, 62, 44]);
+    // the shelter's sloping roof and its two posts
+    cv.poly(&[(wx0 as f32 + 2.0, 60.0), (wx0 as f32 + 2.0, 70.0), (14.0, 80.0), (14.0, 71.0)], wood[3]);
+    for y in 60..82 {
+        for x in 14..(wx0 + 2) {
+            let line_y = 60.0 + (wx0 as f32 + 2.0 - x as f32) / (wx0 as f32 - 12.0) * 11.0;
+            if (y as f32) >= line_y && (y as f32) < line_y + 10.0 {
+                let strip = (x + (y / 4) * 5) / 9;
+                put(
+                    &mut cv,
+                    x,
+                    y,
+                    &ramp6([86, 140, 62]),
+                    0.5 + (rnd(strip, y / 4, seed) - 0.5) * 0.26 - ((y as f32 - line_y) * 0.02),
+                );
+            }
+        }
     }
-    cv.line(bx as i32 - 11, 84, bx as i32 + 11, 80, [196, 150, 100]);
-    cv.thick(bx + 10.0, 92.0, fx - 12.0, 94.0, 2.4, 1.8, [70, 64, 70]);
-    cv.thick(bx - 6.0, 82.0, bx - 18.0, 56.0, 2.0, 2.0, post[4]);
-    // the anvil on its stump, hammers and tongs hung on the post
-    let ax = 40.0;
-    cv.ell(ax, 104.0, 11.0, 4.0, [40, 32, 34]);
-    for y in 90..106 {
-        for x in (ax as i32 - 9)..(ax as i32 + 9) {
-            let u = (x as f32 - ax) / 9.0;
+    cv.line(14, 81, wx0 + 2, 70, [30, 22, 26]);
+    for px in [16, 54] {
+        for y in 76..112 {
+            for k in 0..5 {
+                let u = (k as f32 + 0.5) / 5.0 * 2.0 - 1.0;
+                put(&mut cv, px + k, y, &wood, 0.46 + facing(u * 0.9, 0.0, (1.0 - u * u).max(0.0).sqrt()) * 0.34);
+            }
+        }
+    }
+    // hammers and tongs on the back wall, the anvil on its stump, a trough of quench water
+    for (k, c) in [[156u8, 160, 176], [124, 128, 140], [172, 150, 120]].iter().enumerate() {
+        let x = 36 + k as i32 * 5;
+        cv.line(x, 84, x, 98 + k as i32 * 2, *c);
+        cv.rect(x - 2, 84, 5, 2, [90, 90, 100]);
+    }
+    let ax = 36.0;
+    for y in 96..110 {
+        for x in (ax as i32 - 8)..(ax as i32 + 8) {
+            let u = (x as f32 - ax) / 8.0;
             put(
                 &mut cv,
                 x,
                 y,
-                &post,
+                &wood,
                 0.46 + facing(u * 0.9, 0.0, (1.0 - u * u).max(0.0).sqrt()) * 0.3 + (rnd(x, y / 2, seed) - 0.5) * 0.14,
             );
         }
     }
-    cv.rect(ax as i32 - 10, 86, 20, 5, [72, 74, 86]);
-    cv.rect(ax as i32 - 10, 86, 20, 1, [170, 176, 192]);
-    cv.poly(&[(ax + 10.0, 86.0), (ax + 20.0, 88.0), (ax + 10.0, 91.0)], [72, 74, 86]);
-    cv.rect(ax as i32 - 6, 91, 12, 3, [52, 54, 64]);
-    cv.rect(ax as i32 - 3, 82, 8, 3, [244, 120, 40]);
-    cv.rect(ax as i32 - 1, 82, 4, 1, [255, 222, 120]);
-    // the trough of quench water, a barrel for it, with a glint
-    cv.rect(10, 100, 24, 9, [104, 74, 54]);
-    cv.rect(11, 101, 22, 3, [58, 98, 124]);
-    cv.line(11, 101, 32, 101, [150, 196, 214]);
-    cv.line(10, 100, 33, 100, [160, 118, 80]);
-    cv.rect(10, 106, 24, 3, [70, 50, 40]);
-    // charcoal heap and tools
+    cv.rect(ax as i32 - 10, 90, 20, 6, [72, 74, 86]);
+    cv.rect(ax as i32 - 10, 90, 20, 1, [170, 176, 192]);
+    cv.poly(&[(ax + 10.0, 90.0), (ax + 20.0, 92.0), (ax + 10.0, 95.0)], [72, 74, 86]);
+    cv.rect(ax as i32 - 3, 86, 8, 3, [244, 120, 40]);
+    cv.rect(ax as i32 - 1, 86, 4, 1, [255, 222, 120]);
+    cv.rect(20, 104, 12, 9, [104, 74, 54]);
+    cv.rect(21, 105, 10, 3, [58, 98, 124]);
+    cv.line(21, 105, 30, 105, [150, 196, 214]);
+    // a heap of charcoal and a few iron bars beside the house
     for i in 0..26 {
         let x = 126.0 + rnd(i, 1, v) * 18.0;
-        let y = 108.0 - rnd(i, 2, v) * 8.0 + (x - 126.0) * 0.0;
+        let y = 112.0 - rnd(i, 2, v) * 8.0;
         cv.ell(x, y, 2.4, 1.8, [34 + (i % 3) as u8 * 6, 30, 34]);
     }
-    for (k, c) in [[156u8, 160, 176], [124, 128, 140], [172, 150, 120]].iter().enumerate() {
-        let x = 22 + k as i32 * 5;
-        cv.line(x, 62, x, 78 + (k as i32) * 2, *c);
-        cv.rect(x - 2, 62, 5, 2, [90, 90, 100]);
-    }
-    // posts, the beam and the roof
-    for px in [6, 144] {
-        for y in 46..114 {
-            for k in 0..6 {
-                let u = (k as f32 + 0.5) / 6.0 * 2.0 - 1.0;
-                put(&mut cv, px + k, y, &post, 0.46 + facing(u * 0.9, 0.0, (1.0 - u * u).max(0.0).sqrt()) * 0.34);
-            }
-        }
-    }
-    cv.rect(4, 44, 148, 5, post[3]);
-    cv.line(4, 44, 151, 44, post[5]);
-    cv.line(4, 49, 151, 49, post[0]);
-    roof(&mut cv, v % 2 * 2, 24.0, 132.0, 0.0, 156.0, 24, 46, seed);
-    // soot above the mouth, running up the clay
-    for k in 0..30 {
-        let y = 88 - k;
-        let x = fx as i32 + ((rnd(k, 1, v) - 0.5) * 8.0) as i32;
-        if let Some(c) = cv.get(x, y) {
-            cv.set(x, y, shade(c, 0.6));
-        }
+    for k in 0..3 {
+        cv.line(wx0 + 4 + k * 3, wy1 - 1, wx0 + 6 + k * 3, wy1 - 10, [124, 128, 140]);
     }
     finish(cv, 78, 112)
 }
@@ -1544,71 +1610,129 @@ pub fn hull_on_slip(v: u32) -> Sprite {
 /// A boat shed, seen from its gable end: the long low roof of turf or planks over a wide mouth open to the shore, a boat's
 /// prow showing in the dark, and rollers laid out in front. `v % 3` roof; `v / 3 % 2` the shed's door shut or open.
 pub fn naust(v: u32) -> Sprite {
-    let mut cv = Cv::new(120, 88);
+    let mut cv = Cv::new(124, 92);
     let wood = ramp6([96, 70, 54]);
     let seed = v * 5 + 3;
     let open = (v / 3) % 2 == 0;
-    // the gable wall and its dark mouth
-    boards(&mut cv, 14, 36, 106, 80, &wood, 4, seed);
-    if open {
-        cv.poly(&[(30.0, 80.0), (30.0, 46.0), (60.0, 36.0), (90.0, 46.0), (90.0, 80.0)], [18, 12, 18]);
-        // the stem of a boat, a lit curve showing in the dark
-        cv.thick(60.0, 78.0, 62.0, 52.0, 5.0, 3.0, [92, 62, 48]);
-        cv.line(58, 76, 60, 52, [150, 108, 78]);
-        cv.ell(63.0, 49.0, 3.0, 2.6, [210, 164, 84]);
-        for k in 0..5 {
-            cv.line(36, 72 - k * 5, 54, 68 - k * 6, [70, 52, 46]);
-        }
-    } else {
-        // great barn doors
-        boards(&mut cv, 28, 40, 60, 80, &ramp6([120, 84, 58]), 4, seed + 1);
-        boards(&mut cv, 60, 40, 92, 80, &ramp6([112, 78, 54]), 4, seed + 2);
-        cv.line(60, 40, 60, 79, [20, 14, 18]);
-        for y in [48, 70] {
-            cv.rect(30, y, 60, 2, [56, 52, 60]);
-        }
-    }
-    // the roof: two slopes meeting at the ridge, seen end-on, so it is a steep gable with its own planked edge
     let mat = v % 3;
     let pal = match mat {
         0 => ramp6([86, 140, 62]),
         1 => ramp6([108, 82, 62]),
         _ => ramp6([102, 132, 70]),
     };
-    for y in 6..42 {
-        let t = (y - 6) as f32 / 36.0;
-        let hw = 6.0 + t * 52.0;
-        for x in (60.0 - hw) as i32..=(60.0 + hw) as i32 {
-            let row = (y - 6) / 4;
-            let mut l = 0.55 - ((x as f32 - 60.0) / 60.0) * 0.18
+    // the gable wall on a stone footing, and its tall doorway
+    let (x0, x1, wy0, wy1) = (12, 88, 48, 84);
+    boards(&mut cv, x0, wy0, x1, wy1, &wood, 4, seed);
+    for x in (x0 - 1)..(x1 + 1) {
+        for y in (wy1 - 4)..(wy1 + 1) {
+            let mut l = 0.48 + (rnd((x + (y - wy1)) / 9, 4, seed) - 0.5) * 0.28;
+            if (x + 4) % 9 == 0 || y == wy1 - 4 {
+                l -= 0.2;
+            }
+            put(&mut cv, x, y, &ramp6([128, 126, 130]), l);
+        }
+    }
+    let (dx0, dx1, dy0) = (32, 68, 54);
+    if open {
+        cv.rect(dx0, dy0, dx1 - dx0, wy1 - dy0, [16, 10, 16]);
+        // the prow of the boat rising out of the dark: clinker strakes and a curved stem with a carved head
+        for k in 0..6 {
+            let y = wy1 - 4 - k * 5;
+            cv.thick(
+                36.0 + k as f32 * 1.2,
+                y as f32,
+                66.0 - k as f32 * 2.0,
+                y as f32 - 1.0,
+                2.4,
+                2.4,
+                wood[(1 + k % 3) as usize],
+            );
+            cv.line(37, y - 2, 64, y - 3, wood[5]);
+        }
+        cv.thick(50.0, wy1 as f32 - 2.0, 52.0, dy0 as f32 + 4.0, 5.0, 3.0, [100, 68, 50]);
+        cv.line(48, wy1 - 4, 50, dy0 + 5, [160, 118, 84]);
+        cv.ell(53.0, dy0 as f32 + 2.0, 3.0, 2.6, [214, 168, 88]);
+        cv.set(54, dy0 + 1, [244, 234, 200]);
+    } else {
+        // great barn doors, shut, with iron straps
+        boards(&mut cv, dx0, dy0, 50, wy1, &ramp6([120, 84, 58]), 4, seed + 1);
+        boards(&mut cv, 50, dy0, dx1, wy1, &ramp6([112, 78, 54]), 4, seed + 2);
+        cv.line(50, dy0, 50, wy1 - 1, [20, 14, 18]);
+        for y in [dy0 + 8, wy1 - 12] {
+            cv.rect(dx0, y, dx1 - dx0, 2, [56, 52, 60]);
+        }
+    }
+    cv.rect(dx0 - 3, dy0 - 3, 3, wy1 - dy0 + 3, wood[4]);
+    cv.rect(dx1, dy0 - 3, 3, wy1 - dy0 + 3, wood[2]);
+    cv.rect(dx0 - 3, dy0 - 5, dx1 - dx0 + 6, 3, wood[5]);
+    // the side wall, in shade, running back to the right and up
+    let depth = 26i32;
+    for px in 0..depth {
+        for y in (wy0 - px / 2 + 1)..(wy1 - px / 2 + 1) {
+            let x = x1 + px;
+            let mut l = 0.27 + (vnoise(x as f32 * 0.9, y as f32 * 0.07, seed + 40) - 0.5) * 0.14;
+            if px % 4 == 0 {
+                l -= 0.08;
+            }
+            put(&mut cv, x, y, &wood, l);
+        }
+    }
+    // the roof: the steep gable over the doorway, and the long slope running back beside it, darker
+    let (apex, ay) = (50.0f32, 8.0f32);
+    for y in (ay as i32)..=wy0 {
+        let t = (y as f32 - ay) / (wy0 as f32 - ay);
+        let hw = 3.0 + t * 42.0;
+        for x in (apex - hw) as i32..=(apex + hw) as i32 {
+            let row = (y - ay as i32) / 4;
+            let mut l = 0.55 - ((x as f32 - apex) / 48.0) * 0.16
                 + (rnd((x + row * 5) / 6, row, seed) - 0.5) * 0.24
                 + (vnoise(x as f32 * 0.3, y as f32 * 0.4, seed) - 0.5) * 0.18;
-            if (y - 6) % 4 == 3 {
+            if (y - ay as i32) % 4 == 3 {
                 l -= 0.14;
             }
             put(&mut cv, x, y, &pal, l);
         }
     }
-    // bargeboards along the gable edge with a carved cross at the peak
-    cv.thick(60.0, 6.0, 4.0, 42.0, 3.0, 3.0, wood[3]);
-    cv.thick(60.0, 6.0, 116.0, 42.0, 3.0, 3.0, wood[2]);
-    cv.line(60, 4, 4, 40, wood[5]);
-    cv.line(60, 4, 116, 40, wood[4]);
-    cv.thick(60.0, 6.0, 52.0, -2.0, 2.0, 2.0, wood[3]);
-    cv.thick(60.0, 6.0, 68.0, -2.0, 2.0, 2.0, wood[2]);
-    // rollers of logs laid in the shingle in front
-    for k in 0..4 {
-        let y = 82 + k;
-        cv.rect(30 + k * 2, y, 54 - k * 4, 2, [140, 104, 72]);
-        cv.line(30 + k * 2, y, 82 - k * 2, y, [200, 160, 110]);
+    let side = [
+        (apex + 2.0, ay),
+        (x1 as f32 + 4.0, wy0 as f32 - 3.0),
+        (x1 as f32 + 4.0 + depth as f32, wy0 as f32 - 3.0 - depth as f32 / 2.0),
+        (apex + 2.0 + depth as f32, ay - depth as f32 / 2.0),
+    ];
+    cv.poly(&side, [250, 0, 250]);
+    for y in 0..(wy0 + 2) {
+        for x in 48..(x1 + 6 + depth) {
+            if cv.get(x, y) == Some([250, 0, 250]) {
+                let row = (y + (x - 50) / 2) / 4;
+                let mut l = 0.38
+                    + (rnd((x + row * 5) / 6, row, seed + 3) - 0.5) * 0.2
+                    + (vnoise(x as f32 * 0.3, y as f32 * 0.4, seed) - 0.5) * 0.14;
+                if (y + (x - 50) / 2) % 4 == 3 {
+                    l -= 0.12;
+                }
+                put(&mut cv, x, y, &pal, l);
+            }
+        }
     }
-    // a barrel and some oars leaning at the corner
-    cv.rect(98, 62, 8, 14, [124, 88, 58]);
-    cv.rect(98, 66, 8, 1, [60, 56, 62]);
-    cv.rect(98, 72, 8, 1, [60, 56, 62]);
-    cv.line(10, 50, 14, 80, [206, 172, 120]);
-    cv.line(12, 50, 16, 80, [206, 172, 120]);
-    finish(cv, 60, 82)
+    // bargeboards along the gable with a carved cross at the peak
+    cv.thick(apex, ay, x0 as f32 - 4.0, wy0 as f32 + 1.0, 3.0, 3.0, wood[3]);
+    cv.thick(apex, ay, x1 as f32 + 4.0, wy0 as f32 + 1.0, 3.0, 3.0, wood[2]);
+    cv.line(apex as i32, ay as i32 - 2, x0 - 6, wy0 - 1, wood[5]);
+    cv.thick(apex, ay, apex - 7.0, ay - 8.0, 2.0, 2.0, wood[3]);
+    cv.thick(apex, ay, apex + 7.0, ay - 8.0, 2.0, 2.0, wood[2]);
+    cv.line(x1 + 4, wy0 - 3, x1 + 4 + depth, wy0 - 3 - depth / 2, [30, 22, 26]);
+    // rollers of logs laid on the shingle in front, a barrel, and oars leaning at the corner
+    for k in 0..4 {
+        let y = 86 + k;
+        cv.rect(34 + k * 2, y, 32 - k * 4, 2, [140, 104, 72]);
+        cv.line(34 + k * 2, y, 64 - k * 2, y, [200, 160, 110]);
+    }
+    cv.rect(2, 66, 8, 16, [124, 88, 58]);
+    cv.rect(2, 71, 8, 1, [60, 56, 62]);
+    cv.rect(2, 77, 8, 1, [60, 56, 62]);
+    cv.line(106, 58, 108, 86, [206, 172, 120]);
+    cv.line(109, 58, 111, 86, [206, 172, 120]);
+    finish(cv, 50, 86)
 }
 
 /// A rack of stockfish: two A-frames of poles joined by a ridge pole from which pairs of split cod hang, pale and rigid,

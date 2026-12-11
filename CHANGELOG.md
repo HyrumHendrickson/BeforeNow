@@ -6,6 +6,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Buildings can be entered: press the use key (E) at the front of a hall, hut, forge, boat shed or other house and a small decorated room opens; press E at the door mat to come out. The rooms are decoration only for now (`interior.rs`).
 - The Rimelands (rooms 4-7) are redone from scratch, in the same way as the Green Hollows (`rimelands.rs`, `rimelands_props.rs`), after Viking-age Scandinavia:
   - Ground of turf, heather moor, glacier-smoothed granite, spruce litter and bog moss; trodden roads with wheel ruts holding rain; flagstone court; a cold green fjord with kelp, wind crests and surf (12 cross-faded frames); a shingle beach with wrack and driftwood; tarred piers on iron-ringed piles with mooring posts.
   - Halls in four constructions (tarred planks under turf, Danish wattle-and-daub with raking posts under shingle, an Icelandic sod hall on a stone footing, a Swedish log hall under thatch), each with crossed carved gable beams, a smoke louvre and a carved door, with shields or a woodpile. A clinker-built longship with benches, chests, shields, oars, a furled sail and a serpent, beast or plain stem. Four runestones (Uppland serpent band, a Jelling-style beast, a Gotland picture stone with a ship and spirals, a plain bauta stone), painted. A ship-burial mound with the prow of the buried ship, a smithy with a clay furnace, bellows, anvil and quench trough, a ship on the slip in three stages, boat sheds, stockfish racks, charcoal clamps and a feast table.
@@ -26,6 +27,19 @@ and the project uses [Semantic Versioning](https://semver.org/).
   pictures. The four Green Hollows rooms must pass it.
 
 ### Changed
+- The northern lights now belong to the Mead Hall alone and hang at the top of the room like a horizon: a night sky with stars, a far ridge, and two soft curtains rising behind it. The north edge of that room is open sky, not a wall of trees (a room with a north road gets a pass through the ridge).
+- Runestones: the Uppland slab is now runes above a big painted cross, the Gotland stone is broader with a sun whorl over a ship, and the dark serpent beside a red cross and the obelisk are kept.
+- The Ring of Giants is a real ring: twelve places round the island, a gateway at every third and a single stone between, open towards the landing, with the altar alone in the middle. The scattered rocks and the avenue are gone.
+- The forge and the boat shed are painted again as solid buildings (end wall and gable at an angle, chimney through the roof, a longship in the shed's mouth). Their interiors are redone too: a stone forge with hood, bellows and glowing bar; a longship on trestles.
+- Bare granite is gone from the Rimelands ground, and the brown litter patches are much smaller.
+- Walking into or out of a building is a short animation: the hero steps to the door, the screen fades and he walks on from the other side. Fires inside are animated.
+- Animals, props and the hero are drawn in one depth order, so a deer behind a tree is hidden by its crown.
+- Burial mounds with a visible door (barrow, ship mound) can be entered.
+- Anything standing in front of the door of an enterable building is removed when a room is built, and a test checks it.
+- The northern lights are redrawn as two soft curtains of thin rays, green below and violet above, instead of stacked blocks.
+- Rimelands halls are drawn at an angle with a shaded end wall and gable, so they look solid; the coloured shield discs on halls and longships are gone.
+- The Rimelands rooms have fewer props, trees and stones, and Rune Ridge has a plain, calm ground.
+- Removed the four hollow oaks from the Mistletoe Grove.
 - The finished frame is shown fully opaque, which stops translucent drawing from dimming parts of the screen.
 - `*.ppm` debug images are ignored by git.
 - `BN_GRADE=1` makes `dump_sprites` apply the game's colour grade, so sprite sheets match what is seen in the game.

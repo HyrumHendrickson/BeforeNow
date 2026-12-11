@@ -18,6 +18,7 @@ mod gfx;
 mod heroes;
 mod hollows;
 mod hollows_props;
+mod interior;
 mod music;
 mod options;
 mod paint;
@@ -456,7 +457,35 @@ struct App {
     voyage: Option<Voyage>,
     /// The destination menu of a dock with several routes: (dock, selected row).
     choice: Option<(usize, usize)>,
+    /// The building the hero is inside, if any.
+    inside: Option<Indoors>,
+    /// A walk through a door in progress.
+    door: Option<DoorWalk>,
 }
+
+/// A building the hero has gone into: its room, its picture, and where to stand again outside.
+struct Indoors {
+    ins: interior::Inside,
+    tex: Texture2D,
+    back: Vec2,
+    name: &'static str,
+    /// Which prop of the room it is, to walk out of the same door.
+    pi: usize,
+}
+
+/// A walk through a door, in or out: the hero walks to it, the screen fades, and he walks on from the other side.
+struct DoorWalk {
+    enter: bool,
+    pi: usize,
+    /// Where he stood outside before going in.
+    back: Vec2,
+    t: f32,
+    swapped: bool,
+}
+
+/// Seconds of walking to the door before the fade starts, and the length of each fade.
+const DOOR_WALK: f32 = 0.3;
+const DOOR_FADE: f32 = 0.25;
 
 /// A walk through an exit: fade out, swap rooms, fade in.
 struct Fade {
@@ -470,6 +499,8 @@ struct Fade {
 const FADE: f32 = 0.22;
 const BANNER_SECS: f32 = 2.6;
 /// How close (render pixels) to a dock's standing place the boat is offered.
+const AW_PX: f32 = world::AW as f32 * 2.0;
+const AH_PX: f32 = world::AH as f32 * 2.0;
 const DOCK_REACH: f32 = 70.0;
 
 /// Cursor and key-capture state of the settings screen.
@@ -515,6 +546,8 @@ impl App {
             banner: 0.0,
             voyage: None,
             choice: None,
+            inside: None,
+            door: None,
         }
     }
 
@@ -536,6 +569,10 @@ impl App {
             data.room = v.save_at.0;
             data.x = v.save_at.1.x;
             data.y = v.save_at.1.y;
+        }
+        if let Some(h) = &self.inside {
+            data.x = h.back.x;
+            data.y = h.back.y;
         }
         match save::store(self.slot, &data) {
             Ok(()) => {
@@ -559,6 +596,14 @@ impl App {
         }
         // saves from before the rooms existed may stand inside a tree: step out of it
         self.player.pos = a.rooms[self.room].free_spot(self.player.pos);
+        // BN_AT=x,y puts the hero there (art pixels), for looking at one spot in the real game
+        if let Some((x, y)) =
+            std::env::var("BN_AT").ok().and_then(|v| v.split_once(',').map(|(x, y)| (x.to_owned(), y.to_owned())))
+        {
+            if let (Ok(x), Ok(y)) = (x.parse::<f32>(), y.parse::<f32>()) {
+                self.player.pos = vec2(x, y) * 2.0;
+            }
+        }
         self.fade = None;
         self.voyage = None;
         self.choice = None;
@@ -622,6 +667,20 @@ impl App {
     /// The world and the hero in render pixels, then back to menu units.
     fn scene(&self, a: &Assets) {
         use_native();
+        if let Some(h) = &self.inside {
+            clear_background(BLACK);
+            draw_texture_ex(
+                &h.tex,
+                0.0,
+                0.0,
+                WHITE,
+                DrawTextureParams { dest_size: Some(vec2(AW_PX, AH_PX)), ..Default::default() },
+            );
+            interior::draw_flames(&h.ins.flames, self.t);
+            self.player.draw(&a.heroes);
+            use_ui();
+            return;
+        }
         let room = &a.rooms[self.room];
         a.world.draw_ground(self.room, self.t);
         for (i, d) in room.docks.iter().enumerate() {
@@ -636,22 +695,32 @@ impl App {
             let k = age / 0.5;
             draw_circle(p.x, p.y - k * 6.0, 3.0 + k * 6.0, Color::new(0.86, 0.82, 0.72, 0.38 * (1.0 - k)));
         }
-        // props behind the hero first, then the hero, then the props in front of them
-        let split = room.split_at(self.player.pos.y / 2.0);
-        a.world.draw_props(room, 0..split, self.t, None);
-        // animals are in the same depth order as the hero
+        // everything that stands on the ground is drawn in order of its feet: props, animals and the hero together, so
+        // an animal behind a tree is hidden by the crown and one in front of it is not
         let hero_y = self.player.pos.y / 2.0;
+        let hero = vec2(self.player.pos.x / 2.0, hero_y);
         let here = self.critters_room == Some(self.room);
-        let mut order: Vec<&creatures::Critter> = if here { self.critters.iter().collect() } else { Vec::new() };
-        order.sort_by(|p, q| p.pos.y.total_cmp(&q.pos.y));
-        for c in order.iter().filter(|c| c.pos.y < hero_y) {
-            self.critter_gfx.draw(c);
+        let mut order: Vec<(f32, Option<&creatures::Critter>)> = vec![(hero_y, None)];
+        if here {
+            order.extend(self.critters.iter().map(|c| (c.pos.y, Some(c))));
         }
-        self.player.draw(&a.heroes);
-        for c in order.iter().filter(|c| c.pos.y >= hero_y) {
-            self.critter_gfx.draw(c);
+        order.sort_by(|p, q| p.0.total_cmp(&q.0));
+        let split = room.split_at(hero_y);
+        let mut drawn = 0;
+        for (y, who) in order {
+            let upto = room.split_at(y);
+            if upto > drawn {
+                // props the hero stands in front of are never faded; the rest are drawn after him
+                let see = if drawn >= split { Some(hero) } else { None };
+                a.world.draw_props(room, drawn..upto, self.t, see);
+                drawn = upto;
+            }
+            match who {
+                Some(c) => self.critter_gfx.draw(c),
+                None => self.player.draw(&a.heroes),
+            }
         }
-        a.world.draw_props(room, split..room.props.len(), self.t, Some(vec2(self.player.pos.x / 2.0, hero_y)));
+        a.world.draw_props(room, drawn..room.props.len(), self.t, Some(hero));
         ambient::draw(room, self.t);
         use_ui();
     }
@@ -1221,6 +1290,14 @@ impl App {
     fn playing(&mut self, a: &Assets, mouse: Vec2, click: bool, dt: f32) {
         self.play_secs += dt;
         self.banner = (self.banner - dt).max(0.0);
+        if self.door.is_some() {
+            self.door_step(a, dt);
+            return;
+        }
+        if self.inside.is_some() {
+            self.indoors(a, mouse, click, dt);
+            return;
+        }
         let room = &a.rooms[self.room];
         // the room's animals wander while it is on screen
         if self.critters_room != Some(self.room) {
@@ -1232,6 +1309,7 @@ impl App {
             c.update(room, hero, dt);
         }
         let mut near_dock = None;
+        let mut near_house = None;
         if self.voyage.is_some() {
             self.voyage_step(a, dt);
         } else if self.choice.is_none() {
@@ -1260,6 +1338,7 @@ impl App {
                             .docks
                             .iter()
                             .position(|d| (self.player.pos - vec2(d.stand.0, d.stand.1) * 2.0).length() < DOCK_REACH);
+                        near_house = house_at(room, self.player.pos);
                     }
                 }
                 Some(f) => {
@@ -1368,6 +1447,17 @@ impl App {
                 }
             }
         }
+        if let (None, Some(pi)) = (near_dock, near_house) {
+            let kind = a.rooms[self.room].props[pi].kind;
+            let label = format!("{} ENTER {}", self.controls.hint(Action::Use), interior::label(kind));
+            let (px, py, pw, ph) = (VW / 2.0 - 130.0, VH - 92.0, 260.0, 32.0);
+            let over = in_rect(mouse, px, py, pw, ph);
+            draw_button(&label, px, py, pw, ph, 2.0, over);
+            if (over && click) || self.controls.pressed(Action::Use) {
+                self.door = Some(DoorWalk { enter: true, pi, back: self.player.pos, t: 0.0, swapped: false });
+                return;
+            }
+        }
         if let Some((i, mut sel)) = self.choice {
             let d = &a.rooms[self.room].docks[i];
             rect(0.0, 0.0, VW, VH, Color::from_rgba(0, 0, 20, 150));
@@ -1400,6 +1490,110 @@ impl App {
             return;
         }
         if (hover && click) || is_key_pressed(KeyCode::Escape) || self.controls.pressed(Action::Pause) {
+            self.scene = Scene::Paused;
+            self.sel = 0;
+        }
+    }
+
+    /// Put the hero inside the building `pi` of the room, in its doorway.
+    fn go_in(&mut self, a: &Assets, pi: usize, back: Vec2) {
+        let room = &a.rooms[self.room];
+        let p = &room.props[pi];
+        let ins = interior::build(p.kind, p.v, room.theme, room.seed);
+        let c = &ins.art;
+        let tex = Texture2D::from_rgba8(c.w as u16, c.h as u16, &c.rgba_bytes());
+        tex.set_filter(FilterMode::Nearest);
+        let mut pl = Player::new(self.player.character);
+        pl.pos = interior::doorway();
+        pl.facing = world::Side::S.inward_angle();
+        self.player = pl;
+        self.inside = Some(Indoors { ins, tex, back, name: interior::label(p.kind), pi });
+    }
+
+    /// Where the hero is while he is stepping through the door of building `pi` (behind its front wall).
+    fn door_spot(a: &Assets, room: usize, pi: usize, x: f32) -> Vec2 {
+        vec2(x, (a.rooms[room].props[pi].y - 14.0) * 2.0)
+    }
+
+    /// One frame of a walk through a door: walk to it, fade out, swap the scene, fade in and walk on.
+    fn door_step(&mut self, a: &Assets, dt: f32) {
+        let Some(mut w) = self.door.take() else { return };
+        w.t += dt;
+        let mut done = false;
+        match (w.enter, w.swapped) {
+            (true, false) => {
+                self.player.autowalk(dt, Self::door_spot(a, self.room, w.pi, w.back.x));
+                if w.t >= DOOR_WALK + DOOR_FADE {
+                    self.go_in(a, w.pi, w.back);
+                    w.swapped = true;
+                    w.t = 0.0;
+                }
+            }
+            (true, true) => {
+                let arrived = self.player.autowalk(dt, interior::start());
+                done = arrived && w.t >= DOOR_FADE;
+            }
+            (false, false) => {
+                self.player.autowalk(dt, interior::doorway());
+                if w.t >= DOOR_WALK + DOOR_FADE {
+                    self.inside = None;
+                    let mut p = Player::new(self.player.character);
+                    p.pos = Self::door_spot(a, self.room, w.pi, w.back.x);
+                    p.facing = world::Side::N.inward_angle();
+                    self.player = p;
+                    w.swapped = true;
+                    w.t = 0.0;
+                }
+            }
+            (false, true) => {
+                let arrived = self.player.autowalk(dt, w.back);
+                self.last_pos = self.player.pos;
+                done = arrived && w.t >= DOOR_FADE;
+            }
+        }
+        self.scene(a);
+        rect(0.0, 0.0, VW, 28.0, Color::from_rgba(0, 0, 0, 120));
+        rect(0.0, VH - 26.0, VW, 26.0, Color::from_rgba(0, 0, 0, 120));
+        let dark = if w.swapped { 1.0 - w.t / DOOR_FADE } else { (w.t - DOOR_WALK) / DOOR_FADE };
+        rect(0.0, 0.0, VW, VH, Color::new(0.0, 0.0, 0.0, dark.clamp(0.0, 1.0)));
+        if !done {
+            self.door = Some(w);
+        }
+    }
+
+    /// One frame inside a building: walk about, look at the furnishings, and leave by the door.
+    fn indoors(&mut self, a: &Assets, mouse: Vec2, click: bool, dt: f32) {
+        let Some(h) = &self.inside else { return };
+        self.player.update(dt, &self.controls, &h.ins.room);
+        let art = self.player.pos / 2.0;
+        let at_door =
+            art.x >= h.ins.door.x0 && art.x <= h.ins.door.x1 && art.y >= h.ins.door.y0 && art.y <= h.ins.door.y1;
+        self.scene(a);
+        rect(0.0, 0.0, VW, 28.0, Color::from_rgba(0, 0, 0, 120));
+        rect(0.0, VH - 26.0, VW, 26.0, Color::from_rgba(0, 0, 0, 120));
+        let who = format!(
+            "SLOT {}  {}  {}",
+            self.slot + 1,
+            CHARS[self.player.character].name,
+            save::fmt_time(self.play_secs)
+        );
+        text_shadow(&who, 16.0, 9.0, 2.0, rgb(240, 240, 240));
+        let name = h.name;
+        let mut leave = false;
+        if at_door {
+            let label = format!("{} LEAVE", self.controls.hint(Action::Use));
+            let (px, py, pw, ph) = (VW / 2.0 - 130.0, VH - 92.0, 260.0, 32.0);
+            let over = in_rect(mouse, px, py, pw, ph);
+            draw_button(&label, px, py, pw, ph, 2.0, over);
+            leave = (over && click) || self.controls.pressed(Action::Use);
+        }
+        text_center(name, 40.0, 3.0, GOLD);
+        let (bx, by, bw, bh) = (VW - 136.0, 4.0, 124.0, 24.0);
+        let hover = in_rect(mouse, bx, by, bw, bh);
+        draw_button("PAUSE", bx, by, bw, bh, 2.0, hover);
+        if leave {
+            self.door = Some(DoorWalk { enter: false, pi: h.pi, back: h.back, t: 0.0, swapped: false });
+        } else if (hover && click) || is_key_pressed(KeyCode::Escape) || self.controls.pressed(Action::Pause) {
             self.scene = Scene::Paused;
             self.sel = 0;
         }
@@ -1533,6 +1727,19 @@ impl App {
 // ---------------------------------------------------------------------------
 // Main loop
 // ---------------------------------------------------------------------------
+
+/// The building whose front door the hero (render pixels) is standing at, if there is one.
+fn house_at(room: &Room, pos: Vec2) -> Option<usize> {
+    let h = pos / 2.0;
+    room.props.iter().position(|p| {
+        if !interior::enterable(p.kind) {
+            return false;
+        }
+        let fp = props::footprint(p.kind);
+        let (x0, x1) = fp.iter().fold((f32::MAX, f32::MIN), |(a, b), f| (a.min(f.0), b.max(f.2)));
+        h.x >= p.x + x0 && h.x <= p.x + x1 && h.y >= p.y - 2.0 && h.y <= p.y + 26.0
+    })
+}
 
 fn window_conf() -> Conf {
     Conf {

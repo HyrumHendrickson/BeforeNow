@@ -26,6 +26,47 @@ Next job: **repaint the next cluster, the Marble Dominion (Rome, rooms 8 and 11-
   are not in the repo: use `BN_ROOMS`, `BN_ROOM`, and xvfb with `LIBGL_ALWAYS_SOFTWARE=1`, see `AGENTS.md`).
 - Rust 1.85, edition 2024: no let-chains. Room ids and the order of characters are append-only (saves store them).
 
+## What the user likes and dislikes (read this second)
+
+Collected from his reviews; follow these in every cluster without being asked again.
+
+**Look and feel**
+- Historical flavour first. Each cluster should look like the real place and period it is based on (see the world guide
+  in `AGENTS.md`), with invented names for everything the player sees.
+- Buildings must look **3D**: show a second face (an end wall and gable seen at an angle), roof thickness, eave shadow,
+  a stone footing and corner posts, not a flat front elevation. Do the same for ships, huts and monuments where it fits.
+- **No coloured orbs.** He dislikes painted shield discs, bead-like dots and other round colour accents on houses and
+  ships. Use structure instead (oar ports, carved bands, planks, furniture).
+- **Not crowded.** Fewer props with room to walk and breathe. One main feature per area, a few supporting pieces, thin
+  scatter and a thin tree border. When he says "a little crowded", cut roughly a third of the props and scatter.
+- Ground must be calm and clean. No blotchy camouflage patches, no high-contrast granite or mud blotches, no strange
+  stains. Keep covers soft, low in contrast and few; plain turf with gentle variation beats busy patterns.
+- No odd or "weird" trees (for example the hollow oaks with ribbons in the Mistletoe Grove were removed). Trees should
+  read as a believable species: spruce with drooping boughs, Scots pine with bare trunk, birch.
+- Ambient effects must be smooth and subtle, never blocky. The aurora is soft curtains of rays (many thin slices,
+  green and violet, faint), not stacked rectangles. Check every moving effect in the real game, not only in dumps.
+- Runestones and painted stones must be **readable at a glance**: a clear red cross, a dark serpent, a ship. Avoid
+  tangles of small marks. Bases must not be thin; a stone stands on a broad foot. He liked the dark serpent beside a red
+  cross and the obelisk.
+- **No bare granite** or exposed rock patches on the ground, and no rock clusters where a ring or a line is meant (the
+  Ring of Giants must read as a ring).
+- Weather and sky effects such as the northern lights belong to **one room** and sit at the top like a horizon, over open
+  sky instead of a wall of trees.
+- Doors must never be blocked by stones or trees. Animals must be drawn in depth order with trees (never on top of a
+  crown). Fires inside buildings must move.
+- Vibrant but not neon. The in-game colour grade already adds saturation, so use moderate chroma.
+
+**Gameplay and structure**
+- Buildings can be entered with the use key (E, same as boarding a boat). Inside is a small decorated sub room
+  (`interior.rs`); for now it is decoration only and has no other function. Keep every building kind that has a door
+  enterable and give each style its own furniture.
+- Animals and life are wanted in every room (ponies, goats, sheep, smoke, gulls).
+
+**Process**
+- Show results by looking at real captures, and say so briefly. Deliver one patch, short professional reply, one-line
+  next step. He reviews each patch and sends corrections as plain sentences; apply them all, rerun the checks and send a
+  fresh patch against his current tree (rebuild it from the clean baseline plus all changes so far).
+
 ## Open items for the Green Hollows
 
 - [ ] Herd cohesion for sheep and bison, and crows (small). Hare and deer behaviour can still be tuned.
@@ -35,6 +76,7 @@ Next job: **repaint the next cluster, the Marble Dominion (Rome, rooms 8 and 11-
 
 ## Gameplay still to do
 
+- [ ] Give interiors a purpose (people to meet, items, quests). They are decoration only so far; see `interior.rs`.
 - [ ] Jump heights: only `Rock`, `SnowRock`, `Bush`, `Barrel` and `Amphora` can be jumped (`props::low_height`). Decide
       with the user about other small props (fences, logs, low walls) when later clusters add them.
 - [ ] The hero can land inside a low obstacle he jumped at the edge of; he can walk out. A push-out on landing would be

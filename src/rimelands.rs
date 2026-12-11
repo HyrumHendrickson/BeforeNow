@@ -1,6 +1,6 @@
 //! The Rimelands, painted: the ground, roads, sea and shore of Viking-age Scandinavia.
 //!
-//! The country is cold and bright: wind-cut turf and heather over granite, spruce litter and peat, a green-grey fjord
+//! The country is cold and bright: wind-cut turf and heather, spruce litter and peat, a green-grey fjord
 //! with a shingle beach, tarred timber jetties. The sprites live in `rimelands_props.rs`; the lighting model (six
 //! hue-shifted tones, light from the upper left) is the one in `paint.rs`. `hollows.rs` hands the Rimelands' themes to
 //! the painters here, so `world.rs` has one switch for every redone cluster.
@@ -19,7 +19,6 @@ struct Pals {
     bog: [Rgb; 6],
     heath: [Rgb; 6],
     litter: [Rgb; 6],
-    granite: [Rgb; 6],
     earth: [Rgb; 6],
     gravel: [Rgb; 6],
     shingle: [Rgb; 6],
@@ -38,7 +37,6 @@ fn pals() -> &'static Pals {
         bog: ramp6([112, 140, 70]),
         heath: ramp6([110, 98, 92]),
         litter: ramp6([104, 80, 62]),
-        granite: ramp6([146, 143, 146]),
         earth: ramp6([126, 100, 76]),
         gravel: ramp6([168, 156, 132]),
         shingle: ramp6([164, 160, 154]),
@@ -54,14 +52,14 @@ fn sstep(e: f32) -> f32 {
     e * e * (3.0 - 2.0 * e)
 }
 
-/// How much of each ground cover a room has, by its seed: heather, bare granite, spruce litter, bog moss (0..1).
-fn mood(seed: u32) -> (f32, f32, f32, f32) {
+/// How much of each ground cover a room has, by its seed: heather, spruce litter, bog moss (0..1).
+fn mood(seed: u32) -> (f32, f32, f32) {
     match seed {
-        202 => (0.38, 0.36, 0.30, 0.30), // Gale Harbor: wind-cut heath and rock above the shingle
-        212 => (0.20, 0.10, 0.34, 0.50), // the Mead Hall: lush home pasture
-        222 => (0.34, 0.60, 0.28, 0.18), // Rune Ridge: open granite
-        232 => (0.16, 0.26, 0.5, 0.20),  // the Ember Forge: needles, charcoal and bare stone
-        _ => (0.40, 0.40, 0.40, 0.30),
+        202 => (0.38, 0.12, 0.30), // Gale Harbor: wind-cut heath above the shingle
+        212 => (0.20, 0.12, 0.50), // the Mead Hall: lush home pasture
+        222 => (0.10, 0.08, 0.10), // Rune Ridge: open turf
+        232 => (0.16, 0.14, 0.20), // the Ember Forge: needles and charcoal
+        _ => (0.40, 0.14, 0.30),
     }
 }
 
@@ -74,41 +72,16 @@ fn cover(v: f32, amount: f32) -> f32 {
 pub fn terrain(x: i32, y: i32, seed: u32, n: f32) -> Rgb {
     let p = pals();
     let (fx, fy) = (x as f32, y as f32);
-    let (heath_a, rock_a, litter_a, bog_a) = mood(seed);
+    let (heath_a, litter_a, bog_a) = mood(seed);
     let blade = vnoise(fx * 0.55, fy * 0.22, seed + 5) - 0.5;
     // sun through broken cloud: patches of light and cool shade
     let sun = vnoise(fx / 26.0, fy / 19.0, seed + 21) * 0.6 + vnoise(fx / 9.0, fy / 8.0, seed + 22) * 0.4;
     let l = 0.30 + n * 0.50 + blade * 0.10 + (sun - 0.5) * 0.30;
     let jit = rnd(x / 2, y / 2, seed + 40);
-    let rock = vnoise(fx / 46.0 + fy / 140.0, fy / 38.0, seed + 9);
     let heath = vnoise(fx / 60.0 - fy / 110.0, fy / 46.0, seed + 3);
     let litter = vnoise(fx / 34.0, fy / 28.0 + fx / 180.0, seed + 7);
     let bog = vnoise(fx / 64.0, fy / 52.0, seed + 11);
 
-    // bare granite: glacier-smoothed slabs with cracks, lichen and moss in the hollows
-    let wr = cover(rock, rock_a);
-    if wr > jit * 0.9 + 0.05 {
-        let h = |dx: f32, dy: f32| vnoise((fx + dx) / 9.0, (fy + dy) / 7.0, seed + 13);
-        let lit = h(1.0, 1.0) - h(-1.0, -1.0);
-        let mut lum = 0.50 + lit * 3.2 + (rnd(x, y, seed + 14) - 0.5) * 0.14 + (sun - 0.5) * 0.2;
-        let crack = vnoise(fx / 17.0 + fy / 31.0, fy / 13.0 - fx / 43.0, seed + 15);
-        if (crack - 0.5).abs() < 0.011 {
-            lum = 0.10;
-        } else if (crack - 0.5).abs() < 0.02 {
-            lum -= 0.16;
-        }
-        let m = vnoise(fx / 8.0, fy / 8.0, seed + 16) + (0.5 - (crack - 0.5).abs()) * 0.4;
-        if m > 0.78 {
-            return p.moss[tone(lum + 0.02, x, y, 0.45)];
-        }
-        let r = rnd(x, y, seed + 17);
-        if r < 0.012 {
-            return [190, 198, 120]; // lichen
-        } else if r < 0.017 {
-            return [220, 160, 70];
-        }
-        return p.granite[tone(lum, x, y, 0.4)];
-    }
     // spruce litter and peat
     let wl = cover(litter, litter_a);
     if wl > jit * 0.9 + 0.05 {
@@ -388,8 +361,7 @@ pub fn deck(cv: &mut Cv, d: (f32, f32, f32, f32), seed: u32, in_water: &dyn Fn(i
         }
         if k > 6 {
             // a rope sags between this pile and the last one on each side
-            for (s, end) in ends.iter().enumerate() {
-                let _ = s;
+            for end in ends.iter() {
                 for i in 0..=26 {
                     let tt = i as f32 / 26.0;
                     let (rx, ry) = if vertical {
@@ -738,13 +710,8 @@ mod tests {
                 for x in (0..960).step_by(3) {
                     let c = terrain(x, y, seed, 0.5);
                     let p = pals();
-                    for (name, pal) in [
-                        ("turf", &p.turf),
-                        ("heath", &p.heath),
-                        ("granite", &p.granite),
-                        ("litter", &p.litter),
-                        ("bog", &p.bog),
-                    ] {
+                    for (name, pal) in [("turf", &p.turf), ("heath", &p.heath), ("litter", &p.litter), ("bog", &p.bog)]
+                    {
                         if pal.contains(&c) {
                             kinds.insert(name);
                         }
