@@ -683,6 +683,7 @@ impl App {
         }
         let room = &a.rooms[self.room];
         a.world.draw_ground(self.room, self.t);
+        ambient::draw_sky(room, self.t);
         for (i, d) in room.docks.iter().enumerate() {
             let (mut x, mut y) = d.berth;
             if let Some(v) = self.voyage.as_ref().filter(|v| v.dock == i) {

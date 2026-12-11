@@ -765,12 +765,16 @@ fn mead_hall(ex: &[Vec<Exit>]) -> Room {
     // the one room of the northern lights: its north edge is open sky over a far ridge, not a wall of trees, and
     // there is no road north, so the sky is closed all the way across
     b.room.ambient.push(Ambient::Aurora);
-    b.room.extra.push(R::new(-400.0, -400.0, AW as f32 + 400.0, crate::ambient::SKY));
+    b.room.extra.push(R::new(-400.0, -400.0, AW as f32 + 400.0, crate::ambient::SKY + 8.0));
     b.border(&[Side::S, Side::W, Side::E], &NORTH_WOOD, 34.0);
-    b.scatter(&[(Kind::Bush, 1.0)], 7, R::new(60.0, 84.0, 900.0, 120.0), 8.0);
+    b.scatter(&[(Kind::Bush, 1.0)], 6, R::new(60.0, 104.0, 900.0, 130.0), 8.0);
     b.scatter(&[(Kind::Spruce, 0.4), (Kind::Pine, 0.3), (Kind::Birch, 0.3)], 4, WALK, 14.0);
     b.scatter(&[(Kind::Rock, 0.7), (Kind::Boulder, 0.3)], 2, WALK, 8.0);
     b.scatter(&[(Kind::Bush, 1.0)], 3, WALK, 8.0);
+    // trees may stand in front of the sky, but no bush, stone or house may be half hidden by it
+    b.room
+        .props
+        .retain(|p| props::has_canopy(p.kind) || p.y - props::sprite(p.kind, p.v).oy as f32 >= crate::ambient::SKY);
     b.done()
 }
 
@@ -2774,6 +2778,17 @@ mod audit {
                     });
                     assert!(!hit, "{}: a {:?} stands in front of a {:?}", r.name, p.kind, b.kind);
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn no_bush_or_house_stands_half_in_the_northern_lights() {
+        for r in build().iter().filter(|r| r.ambient.iter().any(|a| matches!(a, Ambient::Aurora))) {
+            // trees may stand in front of the sky, as at any edge; bushes, stones and buildings must clear it
+            for p in r.props.iter().filter(|p| !props::has_canopy(p.kind)) {
+                let top = p.y - props::sprite(p.kind, p.v).oy as f32;
+                assert!(top >= crate::ambient::SKY, "{}: a {:?} reaches up into the sky ({top})", r.name, p.kind);
             }
         }
     }

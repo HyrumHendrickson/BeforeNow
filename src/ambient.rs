@@ -41,6 +41,18 @@ fn rgba(r: u8, g: u8, b: u8, a: f32) -> Color {
     Color::from_rgba(r, g, b, (a.clamp(0.0, 1.0) * 255.0) as u8)
 }
 
+/// The sky of a room that has one (the northern lights). It is drawn right after the ground, before the props and the
+/// hero, so that trees, smoke and the hero are all in front of it and nothing walks under the lights.
+pub fn draw_sky(room: &Room, t: f32) {
+    for a in &room.ambient {
+        if let Ambient::Aurora = a {
+            let gap =
+                room.exits.iter().find(|e| e.side == crate::world::Side::N).map_or((-1.0e4, -1.0e4), |e| (e.lo, e.hi));
+            aurora(t, gap);
+        }
+    }
+}
+
 /// Draw every moving thing of a room at time `t` seconds.
 pub fn draw(room: &Room, t: f32) {
     for p in &room.props {
@@ -80,14 +92,7 @@ pub fn draw(room: &Room, t: f32) {
             Ambient::Birds { cx, cy, rx, ry, n } => birds(cx, cy, rx, ry, n, t),
             Ambient::Macaws { n } => macaws(n, t, room.seed),
             Ambient::Haka { x, y } => haka(x, y, t),
-            Ambient::Aurora => {
-                let gap = room
-                    .exits
-                    .iter()
-                    .find(|e| e.side == crate::world::Side::N)
-                    .map_or((-1.0e4, -1.0e4), |e| (e.lo, e.hi));
-                aurora(t, gap)
-            }
+            Ambient::Aurora => {} // the sky is drawn first, by `draw_sky`, so everything stands in front of it
             Ambient::Roo { x, y, range } => roo(x, y, range, t, (x + y) as i32),
         }
     }

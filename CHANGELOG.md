@@ -27,6 +27,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   pictures. The four Green Hollows rooms must pass it.
 
 ### Changed
+- The northern lights sit behind everything: the hero, trees, smoke and buildings stand in front of the sky, the mountains at the top block the way like the trees at every edge, and no bush or house reaches into it.
 - The northern lights now belong to the Mead Hall alone and hang at the top of the room like a horizon: a night sky with stars, a far ridge, and two soft curtains rising behind it. The north edge of that room is open sky, not a wall of trees (a room with a north road gets a pass through the ridge).
 - Runestones: the Uppland slab is now runes above a big painted cross, the Gotland stone is broader with a sun whorl over a ship, and the dark serpent beside a red cross and the obelisk are kept.
 - The Ring of Giants is a real ring: twelve places round the island, a gateway at every third and a single stone between, open towards the landing, with the altar alone in the middle. The scattered rocks and the avenue are gone.

@@ -12,6 +12,34 @@ over low obstacles. See `CHANGELOG.md`.
 Next job: **repaint the next cluster, the Marble Dominion (Rome, rooms 8 and 11-13; read the world guide in
 `AGENTS.md`)** as a total redo, one patch per cluster, then stop for the user's review. Then the rest in id order.
 
+## Handover to the next agent (Marble Dominion)
+
+What the Rimelands taught us, so the next cluster goes in one review round instead of five:
+
+- **Look at real captures before you send anything.** Dumps (`BN_ROOMS`, `BN_SPRITES` with `BN_GRADE=1`) are not enough;
+  render the real game with `BN_ROOM=n BN_AT=x,y` (see `AGENTS.md`). Look at every ambient effect in motion, the
+  doors, and one walk in and out of a building.
+- **Per cluster, plan these from the start:** 3D buildings (second face, roof thickness, footing); each building kind
+  that has a door added to `interior::enterable`, `label` and `style` (Rome probably wants `Style::Grand` for villas and
+  temples; add a style with its own furniture for baths, a forum hall or a barracks); open flames inside go in
+  `Inside::flames` (animated), never painted into the picture; anything with a visible door (tombs, mounds, gates) is
+  enterable too.
+- **Keep doors clear.** `B::keep_doors_clear` removes props in front of an enterable building and a test checks it, but
+  also compose rooms so the way to each door is a road or open ground.
+- **Fewer, clearer things.** He asked for fewer rocks twice and for readable painted stones. A ring must read as a ring,
+  a road as a road. Prefer one strong feature per area. Check every painted symbol at game scale.
+- **Sky effects** (like the aurora, `ambient::draw_sky`) are drawn before the props, belong to one room, close the top of
+  the room with solids (`Room.extra`), and nothing but trees may reach into them (a test checks bushes and houses).
+  Smoke and trees stand in front of the sky.
+- **Draw order:** props, animals and the hero are one depth-sorted pass in `Game::scene`. Do not add a separate pass
+  that draws creatures over tree crowns.
+- **Open question from the user:** he asked for "the program ready to be scaled". It is unclear whether that means more
+  rooms, speed or code structure; ask him once before a big refactor. So far only dead code was removed and duplicate
+  helpers merged (`paint::put`). `props.rs` (3800 lines), `rooms.rs` (2800) and `main.rs` (1800) are the big files, and
+  `props.rs` carries a module-wide `allow(dead_code)` for the sprites of clusters not yet in a room.
+- **Patch delivery:** he applies one patch at a time on top of what he already has. Keep a clone of his last applied
+  state, rebuild the diff against it, and never include deletions of files he removed by hand. Verify on a fresh clone.
+
 ## How the user works (read this first)
 
 - The user (Hyrum) plays and reviews each patch, then reports what looks wrong. Expect feedback like "x looks weird";
