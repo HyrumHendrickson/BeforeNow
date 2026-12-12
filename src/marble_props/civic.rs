@@ -24,7 +24,7 @@ pub fn forum_temple(v: u32) -> Sprite {
             }
             s.column(38.0, 5.0, 16.0, 62.0, 8, &mar, 2, seed + 4);
             for x in [13.0, -13.0, -38.0] {
-                s.column(x, 5.0, 16.0, 62.0, 8, &mar, 2, seed + 7 + x as i32 as u32);
+                s.column(x, 5.0, 16.0, 62.0, 8, &mar, 2, seed.wrapping_add(7).wrapping_add(x as i32 as u32));
             }
             s.block((-44.0, 44.0), (0.0, 74.0), (62.0, 71.0), &mar, Skin::Polished, seed + 2);
             // a row of dentils under the cornice, and the frieze a shade darker
@@ -80,7 +80,7 @@ pub fn forum_temple(v: u32) -> Sprite {
             s.block((-24.0, 24.0), (10.0, 46.0), (12.0, 50.0), &mar, Skin::Ashlar(14.0, 6.0), seed + 1);
             s.door(-4.0, 10.0, 12.0, 22.0, 38.0, &mar, &wd, CLOTH[2]);
             for x in [22.0, -22.0] {
-                s.column(x, 4.0, 12.0, 50.0, 8, &mar, 1, seed + x as i32 as u32);
+                s.column(x, 4.0, 12.0, 50.0, 8, &mar, 1, seed.wrapping_add(x as i32 as u32));
             }
             s.block((-30.0, 30.0), (0.0, 46.0), (50.0, 56.0), &mar, Skin::Polished, seed + 2);
             s.gable_d((-32.0, 32.0), (-1.0, 47.0), 56.0, 18.0, &mar, &roof, seed);
@@ -162,7 +162,7 @@ pub fn basilica(v: u32) -> Sprite {
             }
             for x in (-56..=56).step_by(28) {
                 let x = x as f32;
-                s.column(x, -3.0, 44.0, 80.0, 6, &mar, 1, seed + x as i32 as u32);
+                s.column(x, -3.0, 44.0, 80.0, 6, &mar, 1, seed.wrapping_add(x as i32 as u32));
                 s.column(x, -3.0, 7.0, 40.0, 6, &mar, 0, seed + 9);
             }
             s.door(0.0, 0.0, 7.0, 26.0, 46.0, &tr, &wd, CLOTH[1]);
@@ -229,7 +229,7 @@ pub fn wayside_tomb(v: u32) -> Sprite {
             s.block((-34.0, 34.0), (6.0, 50.0), (8.0, 58.0), &tr, Skin::Ashlar(16.0, 7.0), seed + 1);
             s.door(0.0, 6.0, 8.0, 22.0, 38.0, &mar, &wd, CLOTH[2]);
             for x in [-33.0, 33.0] {
-                s.column(x, 4.0, 8.0, 56.0, 7, &tr, 1, seed + x as i32 as u32);
+                s.column(x, 4.0, 8.0, 56.0, 7, &tr, 1, seed.wrapping_add(x as i32 as u32));
             }
             s.block((-38.0, 38.0), (0.0, 50.0), (56.0, 62.0), &mar, Skin::Polished, seed + 2);
             s.gable_d((-40.0, 40.0), (-1.0, 51.0), 62.0, 22.0, &mar, &roof, seed);

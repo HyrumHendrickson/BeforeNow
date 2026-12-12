@@ -143,7 +143,7 @@ pub fn propylon(v: u32) -> Sprite {
             s.block((-56.0, -30.0), (4.0, 20.0), (6.0, 40.0), &por, Skin::Ashlar(14.0, 6.0), seed + 1);
             s.block((30.0, 56.0), (4.0, 20.0), (6.0, 40.0), &por, Skin::Ashlar(14.0, 6.0), seed + 2);
             for x in [-20.0f32, 20.0] {
-                doric(&mut s, x, 8.0, 6.0, 44.0, 12, &por, seed + x as i32 as u32);
+                doric(&mut s, x, 8.0, 6.0, 44.0, 12, &por, seed.wrapping_add(x as i32 as u32));
             }
             s.block((-58.0, 58.0), (0.0, 22.0), (44.0, 48.0), &por, Skin::Polished, seed + 3);
             let (r, b) = (red(), blue());

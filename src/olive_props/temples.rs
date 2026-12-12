@@ -137,7 +137,7 @@ pub fn greek_temple(v: u32) -> Sprite {
             s.door(-4.0, 8.0, 10.0, 14.0, 38.0, &lim, &wd, CLOTH[2]);
             // two columns at the corners of the flank, and the four of the porch
             for x in [-21.0, -7.0, 7.0, 21.0] {
-                ionic(&mut s, x, 3.0, 10.0, 48.0, 6, &lim, seed + x as i32 as u32);
+                ionic(&mut s, x, 3.0, 10.0, 48.0, 6, &lim, seed.wrapping_add(x as i32 as u32));
             }
             for d in [20.0, 38.0, 56.0] {
                 ionic(&mut s, 28.0, d, 10.0, 48.0, 6, &lim, seed + d as u32);
@@ -315,7 +315,7 @@ pub fn treasury(v: u32) -> Sprite {
                 s.block((x - 3.0, x + 3.0), (1.0, 7.0), (6.0, 44.0), &lim, Skin::Polished, seed + 3);
             }
             for x in [-8.0, 8.0] {
-                doric(&mut s, x, 3.0, 6.0, 44.0, 8, &lim, seed + x as i32 as u32);
+                doric(&mut s, x, 3.0, 6.0, 44.0, 8, &lim, seed.wrapping_add(x as i32 as u32));
             }
             s.block((-26.0, 26.0), (0.0, 56.0), (44.0, 49.0), &lim, Skin::Polished, seed + 4);
             s.block((-26.0, 26.0), (0.0, 56.0), (49.0, 55.0), &lim, Skin::Polished, seed + 5);
@@ -333,7 +333,7 @@ pub fn treasury(v: u32) -> Sprite {
             s.block((-22.0, 22.0), (6.0, 52.0), (14.0, 48.0), &lim, Skin::Ashlar(14.0, 5.0), seed + 2);
             s.door(-4.0, 6.0, 14.0, 14.0, 34.0, &lim, &wd, CLOTH[2]);
             for x in [-9.0, 9.0] {
-                ionic(&mut s, x, 3.0, 14.0, 48.0, 6, &lim, seed + x as i32 as u32);
+                ionic(&mut s, x, 3.0, 14.0, 48.0, 6, &lim, seed.wrapping_add(x as i32 as u32));
             }
             // a deep frieze painted blue with gold figures, and a row of dentils under the cornice
             s.block((-26.0, 26.0), (0.0, 54.0), (48.0, 52.0), &lim, Skin::Polished, seed + 3);
