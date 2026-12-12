@@ -8,8 +8,8 @@ mod green;
 use green::*;
 mod viking;
 use viking::*;
-mod rome;
-use rome::*;
+mod marble;
+use marble::*;
 mod greece_egypt;
 use greece_egypt::*;
 mod east_asia;
@@ -38,7 +38,7 @@ pub const EMBER_FORGE: usize = 7;
 pub const GRAND_FORUM: usize = 8;
 pub const HIGH_CITADEL: usize = 9;
 pub const HIGH_MEADOWS: usize = 10;
-pub const SAND_ARENA: usize = 11;
+pub const TRIUMPHAL_WAY: usize = 11;
 pub const AQUEDUCT_ROAD: usize = 12;
 pub const LANTERN_HARBOR: usize = 13;
 pub const STONE_THEATRE: usize = 14;
@@ -117,9 +117,9 @@ const LINKS: &[(usize, Side, usize)] = &[
     (RUNE_RIDGE, Side::W, EMBER_FORGE),
     (GRAND_FORUM, Side::E, HIGH_CITADEL),
     (HIGH_CITADEL, Side::E, HIGH_MEADOWS),
-    (GRAND_FORUM, Side::S, SAND_ARENA),
-    (SAND_ARENA, Side::E, STONE_THEATRE),
-    (SAND_ARENA, Side::S, AQUEDUCT_ROAD),
+    (GRAND_FORUM, Side::S, TRIUMPHAL_WAY),
+    (TRIUMPHAL_WAY, Side::E, STONE_THEATRE),
+    (TRIUMPHAL_WAY, Side::S, AQUEDUCT_ROAD),
     (AQUEDUCT_ROAD, Side::S, LANTERN_HARBOR),
     (AQUEDUCT_ROAD, Side::E, WHITEWASH_HARBOR),
     (HIGH_CITADEL, Side::S, STONE_THEATRE),
@@ -212,19 +212,17 @@ fn art_reach(kind: Kind) -> Option<(f32, f32, f32)> {
         Kind::Naust => (64.0, 86.0, 6.0),
         Kind::FishRack => (56.0, 58.0, 6.0),
         Kind::Charcoal => (42.0, 50.0, 6.0),
-        Kind::Villa => (92.0, 122.0, 6.0),
-        Kind::RomeTemple => (112.0, 172.0, 8.0),
-        Kind::Basilica => (150.0, 166.0, 8.0),
-        Kind::Arch => (92.0, 196.0, 6.0),
-        Kind::Colonnade => (102.0, 120.0, 6.0),
-        Kind::RomeFountain => (64.0, 110.0, 8.0),
-        Kind::Pharos => (34.0, 192.0, 6.0),
-        Kind::Taberna => (72.0, 88.0, 6.0),
-        Kind::RomanTomb => (76.0, 112.0, 6.0),
-        Kind::Arena => (180.0, 152.0, 6.0),
-        Kind::Bathhouse => (114.0, 160.0, 8.0),
-        Kind::ForumColumn => (16.0, 154.0, 4.0),
-        Kind::RomeStatue => (52.0, 112.0, 4.0),
+        Kind::Villa => (148.0, 134.0, 6.0),
+        Kind::ForumTemple => (124.0, 135.0, 17.0),
+        Kind::Basilica => (158.0, 139.0, 6.0),
+        Kind::Colonnade => (118.0, 89.0, 4.0),
+        Kind::ForumFountain => (86.0, 93.0, 5.0),
+        Kind::Pharos => (76.0, 214.0, 4.0),
+        Kind::Taberna => (82.0, 89.0, 6.0),
+        Kind::WaysideTomb => (112.0, 128.0, 8.0),
+        Kind::Bathhouse => (148.0, 120.0, 9.0),
+        Kind::ForumColumn => (46.0, 168.0, 5.0),
+        Kind::ForumStatue => (55.0, 107.0, 2.0),
         _ => return None,
     })
 }
@@ -564,7 +562,7 @@ pub fn build() -> Vec<Room> {
         grand_forum(&ex),
         high_citadel(&ex),
         high_meadows(&ex),
-        sand_arena(&ex),
+        triumphal_way(&ex),
         aqueduct_road(&ex),
         lantern_harbor(&ex),
         stone_theatre(&ex),

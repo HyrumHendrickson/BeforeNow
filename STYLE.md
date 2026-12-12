@@ -105,7 +105,7 @@ The world is seen from the south, slightly above, in a 3/4 view. Everything obey
 - Each kind has **at least three variants** with different silhouettes, not recolours.
 - Statues and figures have real volume and proportions: head, neck, torso, arms, legs and drapery, finished to the same
   detail as the hero. Never a stick figure. Marble statues are built on the hero's solid body model
-  (`rome_props/statuary.rs`) but are their own figures: idealised proportions, carved hair, a blank noble face and a
+  (`marble_props/statuary.rs`) but are their own figures: idealised proportions, carved hair, a blank noble face and a
   costume (toga, cuirass, chiton, himation). A statue is never a hero copy, and carries no hero kit or weapon. Marble is white, bronze is warm; both have shaded right sides and a plinth.
 - A tall monument stands on a plinth with a footing wider than its body, and its shadow is cast by the whole figure.
 - Trees are layered (trunk, crown shape, leaf tint, blossom), crowns made of lit lumps, never a single flat blob. A tree's

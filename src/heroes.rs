@@ -426,27 +426,32 @@ pub fn weapon_parts(w: Weapon) -> Vec<Prim> {
             }
         }
         Weapon::Staff => {
-            v.push(cone(H, (0.0, 14.0, 0.0), (0.0, -64.0, 0.0), 1.9, 1.8, Part::Wood));
-            v.push(ell(H, (0.0, -8.0, 0.0), (1.8, 0.9, 1.8), Part::Leather));
+            // gripped about 3/8 of the way down from the head, so the long butt trails behind the hand
+            let s = 30.0;
+            v.push(cone(H, (0.0, 40.0 + s, 0.0), (0.0, -64.0 + s, 0.0), 1.9, 1.8, Part::Wood));
+            v.push(ell(H, (0.0, 0.0, 0.0), (2.0, 4.0, 2.0), Part::Leather));
             // crescent that cups a green orb
             let n = 7;
             for i in 0..n {
                 let a0 = PI * i as f32 / n as f32;
                 let a1 = PI * (i + 1) as f32 / n as f32;
-                let p = |a: f32| (7.0 * a.cos(), -65.0 - 7.0 * a.sin() * 0.9, 0.0);
+                let p = |a: f32| (7.0 * a.cos(), -65.0 + s - 7.0 * a.sin() * 0.9, 0.0);
                 v.push(cone(H, p(a0), p(a1), 1.9, 1.9, Part::Wood));
             }
-            v.push(ell(H, (0.0, -68.5, 0.0), (3.0, 3.0, 3.0), Part::Leaf));
-            v.push(ell(H, (-0.8, -69.4, 1.8), (0.9, 0.9, 0.9), Part::White).flat(3));
-            v.push(ell(H, (0.0, -64.0, 0.0), (2.0, 1.5, 2.0), Part::Gold));
+            v.push(ell(H, (0.0, -68.5 + s, 0.0), (3.0, 3.0, 3.0), Part::Leaf));
+            v.push(ell(H, (-0.8, -69.4 + s, 1.8), (0.9, 0.9, 0.9), Part::White).flat(3));
+            v.push(ell(H, (0.0, -64.0 + s, 0.0), (2.0, 1.5, 2.0), Part::Gold));
         }
         Weapon::Spear => {
-            v.push(cone(H, (0.0, 20.0, 0.0), (0.0, -78.0, 0.0), 1.8, 1.7, Part::Wood));
-            v.push(cone(H, (0.0, 22.0, 0.0), (0.0, 19.0, 0.0), 1.9, 2.2, Part::Metal));
-            v.push(cone(H, (0.0, -76.0, 0.0), (0.0, -80.0, 0.0), 2.0, 1.7, Part::Gold));
-            v.push(ell(H, (0.0, -88.0, 0.0), (3.6, 9.4, 1.2), Part::Metal));
-            v.push(cone(H, (0.0, -94.0, 0.0), (0.0, -98.0, 0.0), 1.6, 0.4, Part::Metal));
-            v.push(ell(H, (0.0, -72.0, 0.0), (2.0, 2.8, 2.0), Part::Red));
+            // gripped halfway between the middle of the shaft and the point's half way mark, near the balance point
+            let s = 46.0;
+            v.push(cone(H, (0.0, 40.0 + s, 0.0), (0.0, -78.0 + s, 0.0), 1.8, 1.7, Part::Wood));
+            v.push(cone(H, (0.0, 42.0 + s, 0.0), (0.0, 39.0 + s, 0.0), 1.9, 2.2, Part::Metal));
+            v.push(ell(H, (0.0, 0.0, 0.0), (2.0, 4.0, 2.0), Part::Leather));
+            v.push(cone(H, (0.0, -76.0 + s, 0.0), (0.0, -80.0 + s, 0.0), 2.0, 1.7, Part::Gold));
+            v.push(ell(H, (0.0, -88.0 + s, 0.0), (3.6, 9.4, 1.2), Part::Metal));
+            v.push(cone(H, (0.0, -94.0 + s, 0.0), (0.0, -98.0 + s, 0.0), 1.6, 0.4, Part::Metal));
+            v.push(ell(H, (0.0, -72.0 + s, 0.0), (2.0, 2.8, 2.0), Part::Red));
         }
     }
     v

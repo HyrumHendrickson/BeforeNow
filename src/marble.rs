@@ -2,7 +2,7 @@
 //!
 //! The country is warm and dry: sun-bleached grass and golden stubble over terra rossa and pale tufa, roads of fitted
 //! basalt polygons between kerbs, forum pavements of travertine slabs, a clear Mediterranean sea and stone moles. The
-//! sprites live in `rome_props.rs`; the lighting model (six hue-shifted tones, light from the upper left) is the one in
+//! sprites live in `marble_props.rs`; the lighting model (six hue-shifted tones, light from the upper left) is the one in
 //! `paint.rs`. `hollows.rs` hands the Roman theme to the painters here, so `world.rs` has one switch for every redone
 //! cluster.
 
@@ -16,35 +16,25 @@ use std::sync::OnceLock;
 struct Pals {
     turf: [Rgb; 6],
     dry: [Rgb; 6],
-    terra: [Rgb; 6],
-    tufa: [Rgb; 6],
-    scrub: [Rgb; 6],
     basalt: [Rgb; 6],
     kerb: [Rgb; 6],
     travertine: [Rgb; 6],
     marble: [Rgb; 6],
     sand: [Rgb; 6],
     blades: [Rgb; 6],
-    moss: [Rgb; 6],
-    sky: [Rgb; 6],
 }
 
 fn pals() -> &'static Pals {
     static P: OnceLock<Pals> = OnceLock::new();
     P.get_or_init(|| Pals {
-        turf: ramp6([122, 134, 74]),
-        dry: ramp6([178, 158, 86]),
-        terra: ramp6([160, 106, 76]),
-        tufa: ramp6([188, 172, 140]),
-        scrub: ramp6([102, 116, 76]),
-        basalt: ramp6([128, 120, 116]),
-        kerb: ramp6([176, 170, 160]),
-        travertine: ramp6([208, 192, 158]),
-        marble: ramp6([226, 222, 212]),
-        sand: ramp6([218, 200, 156]),
-        blades: ramp6([130, 148, 72]),
-        moss: ramp6([84, 124, 70]),
-        sky: ramp6([140, 180, 206]),
+        turf: ramp6([112, 142, 78]),
+        dry: ramp6([176, 164, 92]),
+        basalt: ramp6([190, 178, 156]),
+        kerb: ramp6([214, 204, 182]),
+        travertine: ramp6([218, 202, 168]),
+        marble: ramp6([230, 226, 214]),
+        sand: ramp6([220, 204, 160]),
+        blades: ramp6([126, 156, 80]),
     })
 }
 
@@ -53,97 +43,36 @@ fn sstep(e: f32) -> f32 {
     e * e * (3.0 - 2.0 * e)
 }
 
-/// How much of each ground cover a room has, by its seed: golden dry grass, terra rossa earth, maquis scrub (0..1).
-fn mood(seed: u32) -> (f32, f32, f32) {
-    match seed {
-        404 => (0.34, 0.22, 0.20), // the Grand Forum: trimmed grass round the paving
-        414 => (0.30, 0.22, 0.10), // the Sand Arena: dusty, trodden fields
-        424 => (0.42, 0.20, 0.30), // Cypress Road: open country and scrub
-        434 => (0.30, 0.16, 0.34), // Lantern Harbor: salt-bitten maquis above the quay
-        _ => (0.34, 0.16, 0.20),
-    }
-}
-
-/// Coverage 0..1 of a ground cover whose field is `v`, when the room has `amount` of it.
-fn cover(v: f32, amount: f32) -> f32 {
-    sstep((v - (1.0 - amount * 0.55)) / 0.07)
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-enum Cover {
-    Terra,
-    Scrub,
-    Dry,
-    Turf,
-}
-
-/// Which ground cover grows at a pixel: bare earth, scrub, dry grass or plain turf.
-fn cover_at(x: i32, y: i32, seed: u32) -> Cover {
-    let (fx, fy) = (x as f32, y as f32);
-    let (dry_a, terra_a, scrub_a) = mood(seed);
-    let jit = rnd(x / 2, y / 2, seed + 40);
-    let dry = vnoise(fx / 54.0 + fy / 130.0, fy / 40.0, seed + 3);
-    let terra = vnoise(fx / 36.0, fy / 30.0 - fx / 200.0, seed + 7);
-    let scrub = vnoise(fx / 62.0, fy / 50.0, seed + 11);
-    if cover(terra, terra_a) > jit * 0.9 + 0.05 {
-        Cover::Terra
-    } else if cover(scrub, scrub_a) > jit * 0.9 + 0.05 {
-        Cover::Scrub
-    } else if cover(dry, dry_a) > jit * 0.9 + 0.05 {
-        Cover::Dry
-    } else {
-        Cover::Turf
-    }
-}
-
-/// A ground pixel of the Marble Dominion: terra rossa, maquis, dry grass and turf in broad drifts, lit by hard sun.
+/// A ground pixel of the Marble Dominion: calm green turf whose value drifts softly over a hundred pixels, with a faint
+/// warm gold where the sun has dried it. There are no patches and no speckle; worn earth is painted round buildings by
+/// `skirts` instead.
 pub fn terrain(x: i32, y: i32, seed: u32, n: f32) -> Rgb {
     let p = pals();
     let (fx, fy) = (x as f32, y as f32);
-    let blade = vnoise(fx * 0.55, fy * 0.22, seed + 5) - 0.5;
-    // hard Mediterranean light: broad bright patches and long soft shade
-    let sun = vnoise(fx / 30.0, fy / 22.0, seed + 21) * 0.6 + vnoise(fx / 10.0, fy / 9.0, seed + 22) * 0.4;
-    let l = 0.32 + n * 0.46 + blade * 0.10 + (sun - 0.5) * 0.26;
-    match cover_at(x, y, seed) {
-        // terra rossa: bare red earth where the turf is worn thin
-        Cover::Terra => {
-            let mut lum = l - 0.02;
-            if rnd(x, y, seed + 18) < 0.03 {
-                lum += 0.28; // a chip of limestone
-            }
-            let earth = mix(p.terra[tone(lum, x, y, 0.45)], p.tufa[tone(lum, x, y, 0.45)], 0.18);
-            mix(earth, p.turf[tone(l, x, y, 0.6)], 0.25)
-        }
-        // maquis: low grey-green scrub, rosemary and myrtle
-        Cover::Scrub => p.scrub[tone(l + 0.02, x, y, 0.55)],
-        // golden stubble and dry grass
-        Cover::Dry => mix(p.dry[tone(l + 0.05, x, y, 0.55)], p.turf[tone(l, x, y, 0.6)], 0.3),
-        // plain turf, bleached a little towards the sun
-        Cover::Turf => {
-            let t = tone(l, x, y, 0.6);
-            let bleach = vnoise(fx / 44.0, fy / 38.0, seed + 77);
-            mix(p.turf[t], p.dry[t], ((0.46 - bleach) / 0.2).clamp(0.0, 1.0) * 0.4)
-        }
-    }
+    let broad = vnoise(fx / 110.0, fy / 80.0, seed + 3) * 0.6 + vnoise(fx / 44.0, fy / 34.0, seed + 4) * 0.4;
+    let blade = vnoise(fx * 0.5, fy * 0.2, seed + 5) - 0.5;
+    let l = 0.46 + (n - 0.5) * 0.16 + (broad - 0.5) * 0.20 + blade * 0.045;
+    let t = tone(l, x, y, 0.25);
+    let dry = sstep((vnoise(fx / 150.0 + 3.0, fy / 110.0, seed + 9) - 0.52) / 0.2);
+    mix(p.turf[t], p.dry[t], dry * 0.30)
 }
 
-/// A road pixel: a Roman road of fitted basalt polygons (silex), set between kerb stones, worn smooth and a little
-/// darker where the cart wheels run. `t` is the distance from the centre line as a fraction of the half width and `g`
-/// points outwards, so that the bank on the upper left is in shadow.
+/// A road pixel: a Roman road of large fitted limestone blocks (`polygonal` paving) between kerb stones, the joints dark
+/// and thin, worn a little smoother where the cart wheels run. `t` is the distance from the centre line as a fraction of
+/// the half width and `g` points outwards, so that the bank on the upper left is in shadow.
 pub fn path_pixel(t: f32, g: (f32, f32), x: i32, y: i32, seed: u32) -> Rgb {
     let p = pals();
     let s = g.0 * LIGHT.0 + g.1 * LIGHT.1;
     let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
-    // polygonal paving: every pixel belongs to the nearest of a jittered lattice of stones
-    const S: i32 = 12;
+    const S: i32 = 15;
     let (cx, cy) = (x.div_euclid(S), y.div_euclid(S));
     let (mut d1, mut d2) = (f32::MAX, f32::MAX);
     let mut best = (0.0f32, 0.0f32, 0u32);
     for j in -1..=1 {
         for i in -1..=1 {
             let (gx, gy) = (cx + i, cy + j);
-            let px = (gx * S) as f32 + 1.5 + rnd(gx, gy, seed + 61) * (S as f32 - 3.0);
-            let py = (gy * S) as f32 + 1.5 + rnd(gx, gy, seed + 62) * (S as f32 - 3.0);
+            let px = (gx * S) as f32 + 2.0 + rnd(gx, gy, seed + 61) * (S as f32 - 4.0);
+            let py = (gy * S) as f32 + 2.0 + rnd(gx, gy, seed + 62) * (S as f32 - 4.0);
             let d = (fx - px).hypot(fy - py);
             if d < d1 {
                 d2 = d1;
@@ -155,54 +84,42 @@ pub fn path_pixel(t: f32, g: (f32, f32), x: i32, y: i32, seed: u32) -> Rgb {
         }
     }
     let gap = d2 - d1;
-    let edge = t > 0.80;
+    let edge = t > 0.82;
     let bank = sstep((t - 0.62) / 0.38);
-    if t > 0.94 {
-        // grass creeping in over the kerb, ragged
-        if rnd(x, y / 2, seed + 26) < (t - 0.94) * 9.0 {
-            return p.turf[tone(0.38, x, y, 0.4)];
-        }
+    // grass creeps in over the kerb, ragged
+    if t > 0.95 && rnd(x, y / 2, seed + 26) < (t - 0.95) * 10.0 {
+        return p.turf[tone(0.40, x, y, 0.3)];
     }
-    if gap < 1.0 {
-        // the joint: dark, with a little moss in the damp
-        return if vnoise(fx * 0.3, fy * 0.3, seed + 2) > 0.58 && !edge {
-            p.moss[tone(0.30, x, y, 0.4)]
-        } else {
-            p.basalt[tone(0.10, x, y, 0.3)]
-        };
+    if gap < 0.9 {
+        return p.basalt[tone(0.22, x, y, 0.2)];
     }
-    // the kerb: a course of pale limestone blocks along each edge, cut square
+    // the kerb: a course of pale blocks along each edge
     if edge {
         let along = (fx * 0.7 + fy * 0.7) as i32;
-        let blk = hash(along.div_euclid(11), (t * 0.0) as i32, seed + 70);
-        let mut l = 0.54 + ((blk % 100) as f32 / 100.0 - 0.5) * 0.2 - s * 0.30 * bank;
-        if along.rem_euclid(11) == 0 {
-            l -= 0.22;
+        let blk = hash(along.div_euclid(12), 0, seed + 70);
+        let mut l = 0.60 + ((blk % 100) as f32 / 100.0 - 0.5) * 0.10 - s * 0.28 * bank;
+        if along.rem_euclid(12) == 0 {
+            l -= 0.16;
         }
         if t > 0.97 {
-            l -= 0.2;
+            l -= 0.14;
         }
-        return p.kerb[tone(l, x, y, 0.4)];
+        return p.kerb[tone(l, x, y, 0.3)];
     }
-    let base = 0.40 + ((best.2 % 100) as f32 / 100.0 - 0.5) * 0.22;
-    // each stone is slightly domed
-    let (dx, dy) = ((fx - best.0) / 6.0, (fy - best.1) / 6.0);
-    let mut l = base - (dx * LIGHT.0.abs() + dy * LIGHT.1.abs()) * 0.22 + (rnd(x, y, seed + 64) - 0.5) * 0.06;
-    if gap < 2.2 {
-        l += if dx + dy < 0.0 { 0.12 } else { -0.12 };
+    let base = 0.52 + ((best.2 % 100) as f32 / 100.0 - 0.5) * 0.12;
+    let (dx, dy) = ((fx - best.0) / 7.0, (fy - best.1) / 7.0);
+    let mut l = base - (dx * LIGHT.0.abs() + dy * LIGHT.1.abs()) * 0.12 + (rnd(x, y, seed + 64) - 0.5) * 0.03;
+    if gap < 2.0 {
+        l += if dx + dy < 0.0 { 0.07 } else { -0.08 };
     }
-    // the wheel ruts: stone polished smooth and a shade darker, with a trace of rain in the deepest
-    if (t - 0.40).abs() < 0.10 {
-        l -= 0.06;
-        if vnoise(fx / 11.0, fy / 11.0, seed + 24) > 0.86 {
-            return p.sky[tone(0.40 + (rnd(x, y, seed + 25) - 0.5) * 0.2, x, y, 0.3)];
-        }
+    // the wheel ruts: stone polished a shade darker
+    if (t - 0.42).abs() < 0.09 {
+        l -= 0.05;
     }
-    // a few stones are tinted reddish or green-grey, as they were quarried from different flows
-    let c = p.basalt[tone(l, x, y, 0.4)];
-    match best.2 % 7 {
-        0 => mix(c, [150, 112, 100], 0.2),
-        1 => mix(c, [100, 126, 120], 0.2),
+    let c = p.basalt[tone(l, x, y, 0.25)];
+    match best.2 % 6 {
+        0 => mix(c, [200, 160, 130], 0.18),
+        1 => mix(c, [150, 168, 150], 0.18),
         _ => c,
     }
 }
@@ -219,9 +136,9 @@ pub fn plaza_pixel(x: i32, y: i32, edge: bool, seed: u32) -> Rgb {
     let (u, v) = (x.rem_euclid(SX), y.rem_euclid(SY));
     let id = hash(col, row, seed + 51);
     if u == SX - 1 || v == SY - 1 {
-        return p.travertine[tone(0.32, x, y, 0.2)];
+        return p.travertine[tone(0.36, x, y, 0.2)];
     }
-    let base = 0.54 + ((id % 100) as f32 / 100.0 - 0.5) * 0.12;
+    let base = 0.58 + ((id % 100) as f32 / 100.0 - 0.5) * 0.12;
     let (dx, dy) = ((u as f32 - SX as f32 / 2.0) / (SX as f32 / 2.0), (v as f32 - SY as f32 / 2.0) / (SY as f32 / 2.0));
     let mut l = base - (dx * LIGHT.0.abs() + dy * LIGHT.1.abs()) * 0.1;
     if u == 0 || v == 0 {
@@ -230,9 +147,6 @@ pub fn plaza_pixel(x: i32, y: i32, edge: bool, seed: u32) -> Rgb {
         l -= 0.07;
     }
     l += (vnoise(x as f32 * 0.3, y as f32 * 0.3, seed + 57) - 0.5) * 0.08;
-    if rnd(x, y, seed + 58) < 0.012 {
-        l -= 0.12;
-    }
     if edge {
         l += 0.1;
     }
@@ -242,8 +156,8 @@ pub fn plaza_pixel(x: i32, y: i32, edge: bool, seed: u32) -> Rgb {
         return mix(c, [150, 156, 168], 0.5);
     }
     match id % 5 {
-        0 => mix(c, [214, 172, 150], 0.12),
-        1 => mix(c, [176, 180, 184], 0.12),
+        0 => mix(c, [226, 188, 160], 0.10),
+        1 => mix(c, [190, 194, 196], 0.10),
         _ => c,
     }
 }
@@ -382,8 +296,8 @@ pub fn beach(d: f32, x: i32, y: i32, seed: u32, under: Rgb) -> Rgb {
 /// sea, or the front of a quay), bollards with iron rings, and a soft shadow on the water to the lower right. The faces
 /// are drawn only where water lies below them.
 pub fn deck(cv: &mut Cv, d: (f32, f32, f32, f32), seed: u32, in_water: &dyn Fn(i32, i32) -> bool) {
-    let stone = ramp6([204, 190, 158]);
-    let face = ramp6([156, 146, 126]);
+    let stone = ramp6([218, 202, 168]);
+    let face = ramp6([170, 158, 138]);
     let (x0, y0, x1, y1) = (d.0 as i32, d.1 as i32, d.2 as i32, d.3 as i32);
     let vertical = (y1 - y0) > (x1 - x0);
     let drop = 8;
@@ -413,11 +327,21 @@ pub fn deck(cv: &mut Cv, d: (f32, f32, f32, f32), seed: u32, in_water: &dyn Fn(i
     // the side face of a pier on its right, in shade
     if vertical {
         for y in y0..y1 + drop {
-            for x in x1..x1 + 3 {
+            for x in x1..x1 + 5 {
                 if y < y1 + drop && (in_water(x, y) || y < y1) {
-                    let t = if x == x1 { 3 } else { 1 };
-                    cv.set(x, y, face[t.min(if y < y0 + 3 { 4 } else { 3 })]);
+                    let course = (y - y0) % 7 == 6;
+                    let t = if x == x1 {
+                        2
+                    } else if course {
+                        0
+                    } else {
+                        1
+                    };
+                    cv.set(x, y, face[t]);
                 }
+            }
+            if in_water(x1 + 5, y) {
+                cv.set(x1 + 5, y, [226, 244, 242]);
             }
         }
     }
@@ -583,7 +507,7 @@ pub fn decorate(seed: u32, cv: &mut Cv, ok: &dyn Fn(i32, i32) -> bool) {
     let n = |k: u32| (hash(k as i32, 7, seed) % 10_000) as f32 / 10_000.0;
     let p = pals();
     let at = |a: u32, b: u32| ((n(a) * AW as f32) as i32, (n(b) * AH as f32) as i32);
-    for i in 0..1100 {
+    for i in 0..300 {
         let (x, y) = at(i * 3, i * 3 + 1);
         if ok(x, y) {
             let pal = if rnd(x / 40, y / 40, seed) < 0.5 { &p.dry } else { &p.blades };
@@ -591,10 +515,10 @@ pub fn decorate(seed: u32, cv: &mut Cv, ok: &dyn Fn(i32, i32) -> bool) {
         }
     }
     // drifts of poppies and fennel in the fields
-    for k in 0..12u32 {
+    for k in 0..7u32 {
         let (cx, cy) = (60.0 + n(900 + k) * 840.0, 70.0 + n(950 + k) * 400.0);
         let kind = hash(k as i32, 3, seed) % 3;
-        for j in 0..9u32 {
+        for j in 0..7u32 {
             let a = n(1000 + k * 17 + j) * std::f32::consts::TAU;
             let r = n(1400 + k * 17 + j).sqrt() * 24.0;
             let (x, y) = ((cx + a.cos() * r) as i32, (cy + a.sin() * r * 0.6) as i32);
@@ -614,7 +538,7 @@ pub fn decorate(seed: u32, cv: &mut Cv, ok: &dyn Fn(i32, i32) -> bool) {
             }
         }
     }
-    for i in 0..30u32 {
+    for i in 0..16u32 {
         let (x, y) = at(i * 5 + 700, i * 5 + 701);
         if ok(x, y) {
             thyme(cv, x, y, i + seed);
@@ -626,25 +550,25 @@ pub fn decorate(seed: u32, cv: &mut Cv, ok: &dyn Fn(i32, i32) -> bool) {
             acanthus(cv, x, y, i + seed);
         }
     }
-    for i in 0..40u32 {
+    for i in 0..16u32 {
         let (x, y) = at(i * 3 + 3200, i * 3 + 3201);
         if ok(x, y) {
             cone(cv, x, y);
         }
     }
-    for i in 0..30u32 {
+    for i in 0..14u32 {
         let (x, y) = at(i * 5 + 5000, i * 5 + 5001);
         if ok(x, y) {
             pebble(cv, x, y, if i % 4 == 0 { [214, 190, 160] } else { [164, 156, 150] });
         }
     }
-    for i in 0..4u32 {
+    for i in 0..2u32 {
         let (x, y) = at(i * 13 + 6000, i * 13 + 6001);
         if ok(x, y) && ok(x + 10, y + 5) {
             marble_chip(cv, x, y, i + seed);
         }
     }
-    for i in 0..8u32 {
+    for i in 0..3u32 {
         let (x, y) = at(i * 9 + 7000, i * 9 + 7001);
         if ok(x, y) {
             shard(cv, x, y);
@@ -658,52 +582,32 @@ pub fn decorate(seed: u32, cv: &mut Cv, ok: &dyn Fn(i32, i32) -> bool) {
 pub fn skirts(cv: &mut Cv, props: &[Prop], seed: u32) {
     use crate::props::Kind;
     for p in props {
-        let (rx, ry, warm, k): (f32, f32, Rgb, f32) = match p.kind {
-            Kind::Villa => (84.0, 12.0, [196, 168, 130], 0.5),
-            Kind::RomeTemple => (118.0, 14.0, [214, 202, 176], 0.6),
-            Kind::Basilica => (126.0, 14.0, [208, 196, 168], 0.6),
-            Kind::Taberna => (46.0, 9.0, [176, 148, 112], 0.5),
-            Kind::Arena => (194.0, 14.0, [206, 176, 130], 0.55),
-            Kind::Bathhouse => (76.0, 12.0, [170, 150, 126], 0.5),
-            Kind::Pharos => (28.0, 8.0, [188, 176, 150], 0.5),
-            Kind::RomanTomb => (50.0, 9.0, [190, 174, 146], 0.5),
-            Kind::Arch => (60.0, 10.0, [200, 186, 160], 0.5),
-            Kind::RomeFountain => (40.0, 11.0, [120, 130, 140], 0.55),
-            Kind::StonePine | Kind::Cypress => (20.0, 5.0, [150, 118, 84], 0.45),
-            Kind::Amphora => (14.0, 5.0, [176, 130, 96], 0.5),
+        // (half width, half depth, shift right, warm colour, strength): a building's ground lies to the right of its anchor
+        let (rx, ry, dx, warm, k): (f32, f32, f32, Rgb, f32) = match p.kind {
+            Kind::Villa => (92.0, 14.0, 12.0, [196, 170, 132], 0.5),
+            Kind::ForumTemple => (80.0, 16.0, 14.0, [220, 208, 182], 0.6),
+            Kind::Basilica => (112.0, 15.0, 8.0, [212, 200, 172], 0.6),
+            Kind::Taberna => (58.0, 10.0, 8.0, [184, 156, 120], 0.5),
+            Kind::Bathhouse => (98.0, 15.0, 12.0, [176, 156, 130], 0.5),
+            Kind::Pharos => (50.0, 12.0, 14.0, [200, 190, 164], 0.55),
+            Kind::WaysideTomb => (60.0, 12.0, 8.0, [194, 178, 150], 0.5),
+            Kind::ForumFountain => (58.0, 14.0, 0.0, [130, 142, 150], 0.5),
+            Kind::StonePine | Kind::Cypress => (20.0, 5.0, 0.0, [156, 124, 90], 0.4),
             _ => continue,
         };
-        let (cx, cy) = (p.x, p.y - 2.0);
+        let (cx, cy) = (p.x + dx, p.y - 2.0);
         for y in (cy - ry - 1.0) as i32..(cy + ry + 2.0) as i32 {
             for x in (cx - rx - 1.0) as i32..(cx + rx + 2.0) as i32 {
-                let (dx, dy) = ((x as f32 - cx) / rx, (y as f32 - cy) / ry);
-                let r2 = dx * dx + dy * dy + (vnoise(x as f32 * 0.2, y as f32 * 0.3, seed) - 0.5) * 0.5;
+                let (ddx, ddy) = ((x as f32 - cx) / rx, (y as f32 - cy) / ry);
+                let r2 = ddx * ddx + ddy * ddy + (vnoise(x as f32 * 0.2, y as f32 * 0.3, seed) - 0.5) * 0.4;
                 if r2 >= 1.0 {
                     continue;
                 }
                 let strength = (1.0 - r2).clamp(0.0, 1.0);
                 if strength * 1.1 + 0.05 > dither(x, y) + rnd(x, y, seed + 2) * 0.3 {
                     if let Some(c) = cv.get(x, y) {
-                        cv.set(x, y, shade(mix(c, warm, k * strength + 0.1), 0.94));
+                        cv.set(x, y, shade(mix(c, warm, k * strength + 0.1), 0.96));
                     }
-                }
-            }
-        }
-        let (chips, tint): (u32, [Rgb; 3]) = match p.kind {
-            Kind::RomeTemple | Kind::Basilica => (46, [[236, 232, 220], [206, 200, 186], [170, 164, 150]]),
-            Kind::Taberna => (20, [[186, 96, 62], [150, 74, 50], [226, 196, 150]]),
-            Kind::Arena => (60, [[236, 214, 168], [206, 178, 132], [176, 144, 104]]),
-            _ => (0, [[0; 3]; 3]),
-        };
-        for i in 0..chips {
-            let a = rnd(i as i32, 1, seed + p.x as u32) * std::f32::consts::TAU;
-            let r = rnd(i as i32, 2, seed + p.y as u32).sqrt();
-            let (x, y) = ((cx + a.cos() * rx * r) as i32, (cy + a.sin() * ry * r) as i32);
-            if cv.opaque(x, y) {
-                let c = tint[(i % 3) as usize];
-                cv.set(x, y, c);
-                if i % 3 != 2 {
-                    cv.set(x + 1, y, shade(c, 0.86));
                 }
             }
         }

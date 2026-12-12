@@ -6,7 +6,7 @@ Keep this file short. Move finished items to `CHANGELOG.md`.
 
 Done: Green Hollows (rooms 0-3), Rimelands (4-7), Marble Dominion (8, 11-13). All other rooms still use the old art.
 
-Fix pass on the three finished clusters (see `STYLE.md` for the rules): DONE: one shared shadow system, new northern lights with a soft horizon, new marble statues, the forum paving as a raised floor, solid Rome buildings (temple, tombs, arch passage, nymphaeum) and an oval Colosseum, and raised Hollows ramparts (lit bank, cast shadow in the ditch). and the bronze she-wolf with the twins, built as a solid figure on the hero rig. The round temple's column ring now carries a ring architrave and the lighthouse tiers have walkway tops and side faces. Nothing is open in the three finished clusters except a live-game check of the Rome changes.
+Fix pass on the three finished clusters (see `STYLE.md` for the rules): DONE: one shared shadow system, new northern lights with a soft horizon, new marble statues, the forum paving as a raised floor, solid Marble Dominion buildings (temple, tombs, arch passage, nymphaeum) and an oval Colosseum, and raised Hollows ramparts (lit bank, cast shadow in the ditch). and the bronze she-wolf with the twins, built as a solid figure on the hero rig. The round temple's column ring now carries a ring architrave and the lighthouse tiers have walkway tops and side faces. Nothing is open in the three finished clusters except a live-game check of the Marble Dominion redo.
 
 Next: **repaint the Olive Coast** (Greece; rooms 9, 14-16, 45, 46; see the world guide in `AGENTS.md`) as a total redo, one
 patch, then stop for the user's review. Then the other clusters in id order.

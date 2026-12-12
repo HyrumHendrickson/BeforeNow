@@ -6,9 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- The Marble Dominion is redone a second time, from the ground up. A solid-geometry toolkit (`marble_props/solid.rs`: oblique blocks, gables, hips, drums, domes, arcades, see-through passages) replaces the hand-stacked painters, and every building is rebuilt on it in three or more variants: villa, taberna, bathhouse, podium and round temples, basilica, arch, colonnade, tombs, lighthouse (a tapering round tower with gallery and lamp room, in three liveries), galley, fountains, columns, statues, milestones and stone pines. The ground is calmer (limestone road blocks, quiet turf, fewer specks, a thicker quay); the colosseum, the raked sand ground and both paved squares are gone, the triumphal arch is gone, domes are drawn as true half ellipsoids (correct foot and shading), the column in the forum carries an orb instead of a figure, and the Sand Arena is now the Triumphal Way. The four rooms are re-laid with zero layout-audit findings.
+- The world map: while a cluster is open, a click on one of its rooms travels there (the screen fades and the hero stands in the middle of the room).
+- The staff and the spear are carried at the balance point, between the middle of the shaft and the head: the hand is at the upper chest, the point rises towards head height and the butt trails low behind (`Arm::grip`, `anim::ready`, `heroes::weapon_parts`, `Weapon::length`).
 - `STYLE.md`: the rules every cluster follows (one light and one shadow system, the oblique perspective, doors, water, colour, animals, density), linked from `AGENTS.md`.
 - `shadows.rs`: one cast-shadow pass for every redone cluster. The Green Hollows and the Rimelands now cast shadows like the Marble Dominion, to the right and towards the viewer, across roads and paving.
-- Marble statues in the Marble Dominion (`rome_props/statuary.rs`): a togate senator, an orator, a cuirassed emperor and a winged Victory, each built from solid parts like the heroes but as figures of their own.
+- Marble statues in the Marble Dominion (`marble_props/statuary.rs`): a togate senator, an orator, a cuirassed emperor and a winged Victory, each built from solid parts like the heroes but as figures of their own.
 - Buildings can be entered: press the use key (E) at the front of a hall, hut, forge, boat shed or other house and a small decorated room opens; press E at the door mat to come out. The rooms are decoration only for now (`interior.rs`).
 - The Rimelands (rooms 4-7) are redone from scratch, in the same way as the Green Hollows (`rimelands.rs`, `rimelands_props.rs`), after Viking-age Scandinavia:
   - Ground of turf, heather moor, glacier-smoothed granite, spruce litter and bog moss; trodden roads with wheel ruts holding rain; flagstone court; a cold green fjord with kelp, wind crests and surf (12 cross-faded frames); a shingle beach with wrack and driftwood; tarred piers on iron-ringed piles with mooring posts.
@@ -17,7 +20,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   - New floor plans for all four rooms, composed as a harbour hamlet, a hall court, a ridge of rune stones and a forge yard. They pass the layout audit, which now covers rooms 0-7.
   - Fjord ponies and mountain goats (`Species::Horse` and `Species::Goat`) wander the Rimelands; smoke rises from halls, the furnace and the charcoal clamps.
   - A Nordic tune for the Rimelands, written in A Aeolian (`Track::Rimelands`).
-- The Marble Dominion (rooms 8 and 11-13) is redone from scratch (`rome.rs`, `rome_props.rs`), after Imperial Rome: new ground, basalt roads, forum paving and sea; 12 new kinds (stone pine, forum column, statues, milestone, temple, basilica, arch, colonnade, fountains, pharos, taberna, tomb) and redrawn villa, Colosseum, aqueduct, thermae and galley, each in at least three variants; new floor plans that pass the layout audit; enterable villas, baths, shops, temples, basilicas and tombs with their own interiors; baker's smoke, bath steam, fountain spray and a flashing Pharos lamp; goats, sheep and horses; a tune in C major (`Track::Marble`).
+- The Marble Dominion (rooms 8 and 11-13) is redone from scratch (`marble.rs`, `marble_props/`), after Imperial Rome: new ground, basalt roads, forum paving and sea; 12 new kinds (stone pine, forum column, statues, milestone, temple, basilica, arch, colonnade, fountains, pharos, taberna, tomb) and redrawn villa, Colosseum, aqueduct, thermae and galley, each in at least three variants; new floor plans that pass the layout audit; enterable villas, baths, shops, temples, basilicas and tombs with their own interiors; baker's smoke, bath steam, fountain spray and a flashing Pharos lamp; goats, sheep and horses; a tune in C major (`Track::Marble`).
 - Faster start: the game begins as soon as the room you are in is painted instead of waiting for the whole world.
 - Movement: walking backwards is half speed and walking sideways three-quarter speed.
 - Jumping now clears low obstacles (small rocks, bushes, barrels and amphorae) when the jump is high enough; trees, big
@@ -32,6 +35,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   pictures. The four Green Hollows rooms must pass it.
 
 ### Changed
+- The cluster no longer uses the name Rome in code: `rome.rs` is `marble.rs`, `rome_props/` is `marble_props/`, `Theme::Rome` is `Theme::Marble`, and the kinds `RomeTemple`, `RomeStatue`, `RomeFountain` and `RomanTomb` are `ForumTemple`, `ForumStatue`, `ForumFountain` and `WaysideTomb`. The hero's `Kit::Roman` is unchanged.
 - The round temple's columns carry a ring architrave that closes the gap to the roof, and each lighthouse tier has a walkway top and a side face on its cornice.
 - The bronze she-wolf of the Marble Dominion is a solid, shaded figure with a turned head, separate legs and twins beneath her, rendered by the same rig as the heroes.
 - Hillfort ramparts are raised banks: they stand up out of the ground, show a lit top and a shaded outer face, and cast their shadow into the ditch like every other object.

@@ -81,6 +81,9 @@ pub struct Arm {
     pub twist: f32,
     /// Elbow bend; the forearm comes forwards.
     pub elbow: f32,
+    /// Roll of the held weapon in the hand, across the forearm (the right arm only): the fist closes round a shaft that
+    /// stands up while the forearm points forwards.
+    pub grip: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -116,6 +119,7 @@ impl Arm {
             out: l(self.out, o.out),
             twist: l(self.twist, o.twist),
             elbow: l(self.elbow, o.elbow),
+            grip: l(self.grip, o.grip),
         }
     }
 }
@@ -201,13 +205,14 @@ pub fn skeleton(p: &Pose, yaw: f32) -> [Xf; NB] {
         let flat = l.knee - l.fwd + p.pelvis.x + l.ankle;
         x[ft as usize] = x[sh as usize].then(&loc(Mat3::from_rotation_x(-flat), vec3(0.0, -SHIN, 0.0)));
     }
-    x[Weapon as usize] = weapon_xf(&x[HandR as usize]);
+    x[Weapon as usize] = weapon_xf(&x[HandR as usize], p.arm[1].grip);
     x
 }
 
 /// The weapon sits in the hand but is swung round the vertical axis until it lies mostly across the
 /// screen, so it is never drawn shortened by pointing at the viewer.
-fn weapon_xf(hand: &Xf) -> Xf {
+fn weapon_xf(hand: &Xf, grip: f32) -> Xf {
+    let hand = &Xf { r: hand.r * Mat3::from_rotation_x(grip), t: hand.t };
     let axis = hand.r * vec3(0.0, -1.0, 0.0);
     let actual = axis.z.atan2(axis.x);
     let a0 = if axis.x + 0.15 >= 0.0 { 0.0 } else { std::f32::consts::PI };
@@ -218,7 +223,9 @@ fn weapon_xf(hand: &Xf) -> Xf {
     while rel < -std::f32::consts::PI {
         rel += std::f32::consts::TAU;
     }
-    let delta = rel * 0.7;
+    // a shaft pointing nearly straight up has no side to turn towards, so the turn fades out as it stands up
+    let side = (axis.x * axis.x + axis.z * axis.z).sqrt();
+    let delta = rel * 0.7 * (side / 0.35).min(1.0);
     Xf { r: Mat3::from_rotation_y(delta) * hand.r, t: hand.t }
 }
 

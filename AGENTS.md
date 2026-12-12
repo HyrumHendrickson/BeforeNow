@@ -43,7 +43,7 @@ something it covers (saves, exits, controls). On Linux the build needs `libasoun
 - The world is painted in code at 960x540 art pixels (each is 2x2 on screen): `canvas.rs` (pixels), `paint.rs` (six-tone
   hue-shifted ramps, lit spheres; light comes from the upper left), `props/` (`mod.rs`: `Kind`, footprints, dispatch; sprite painters by region),
   `rooms/` (`mod.rs`: ids, links, builder `B`, tests; builders by region), `world/` (`mod.rs`: `Room`; `ground.rs`: ground painters; `bake.rs`: background baking).
-- One module pair per redone cluster: `hollows*.rs` (Green Hollows), `rimelands*.rs`, `rome*.rs`. `hollows::redone(theme)`
+- One module pair per redone cluster: `hollows*.rs` (Green Hollows), `rimelands*.rs`, `marble*.rs`. `hollows::redone(theme)`
   switches a theme to its own painters; `world/` branches on the theme. Copy this pattern for a new cluster.
 - `interior.rs`: rooms behind doors (`enterable`, `label`, `style`); open flames go in `Inside::flames` so they animate.
 - `ambient.rs` (smoke, fire, steam, sparks, birds), `creatures.rs` (wandering animals, placed with `B::critter`),
@@ -77,7 +77,7 @@ Rooms by cluster, in id order.
 
 - **Green Hollows** (Celtic and Neolithic Britain; 0-3): sacred forest, druid grove, hillfort with a chalk horse, stone circle.
 - **Rimelands** (Viking Scandinavia; 4-7): longship harbour, feast hall, rune ridge with ship burial, forge.
-- **Marble Dominion** (Imperial Rome; 8, 11-13): forum, Colosseum, baths on a cypress road, lighthouse harbour.
+- **Marble Dominion** (Imperial Rome; 8, 11-13): forum, triumphal way, baths and tombs on a cypress road, lighthouse harbour.
 - **Olive Coast** (Classical Greece; 9, 14-16, 45, 46): Acropolis, Epidaurus theatre, Delphi, Cycladic harbour, Dolphin Isle, a shrine isle.
 - **Lotus Heights** (Tibet and India; 10, 21-23): prayer-flag pass, cliff gompa, Taj Mahal, Dravidian temple with ghats.
 - **Golden River** (Egypt; 17-20, 47): Nile delta, Giza, Karnak hypostyle hall, Valley of the Kings, Luxor.

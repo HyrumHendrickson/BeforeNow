@@ -71,12 +71,15 @@ pub fn draw(room: &Room, t: f32) {
             Kind::Charcoal if p.v % 3 != 2 => smoke(p.x - 4.0, p.y - 34.0, t, 4, [150, 164, 178], 0.7, p.x as i32 + 1),
             Kind::Roundhouse => smoke(p.x, p.y - 76.0, t, 4, [214, 210, 204], 0.8, p.x as i32 + 3),
             Kind::Lighthouse => beacon(p.x, p.y - 118.0, t),
-            Kind::Pharos => beacon(p.x, p.y - 184.0, t),
-            Kind::RomeFountain if p.v % 4 == 0 => fountain(p.x, p.y - 104.0, t),
-            Kind::Taberna if p.v % 4 == 0 => smoke(p.x + 22.0, p.y - 70.0, t, 4, [190, 186, 182], 0.7, p.x as i32 + 2),
+            Kind::Pharos => {
+                let (dx, dy) = crate::marble_props::beacon_at(p.v);
+                beacon(p.x + dx, p.y - dy, t)
+            }
+            Kind::ForumFountain if p.v % 4 == 0 => fountain(p.x, p.y - 80.0, t),
+            Kind::Taberna if p.v % 3 == 1 => smoke(p.x + 46.0, p.y - 76.0, t, 4, [190, 186, 182], 0.7, p.x as i32 + 2),
             Kind::Fountain => fountain(p.x, p.y - 42.0, t),
             Kind::Bathhouse => {
-                for (i, (dx, dy)) in crate::rome_props::bath_steam().iter().enumerate() {
+                for (i, (dx, dy)) in crate::marble_props::bath_steam(p.v).iter().enumerate() {
                     smoke(p.x + dx, p.y + dy, t, 6, [244, 248, 252], 0.9, p.x as i32 + i as i32 * 5);
                 }
             }
@@ -124,7 +127,7 @@ pub fn draw(room: &Room, t: f32) {
     }
     match room.theme {
         Theme::Forest => fireflies(t, room.seed),
-        Theme::Downs | Theme::Rome | Theme::Greece | Theme::Lotus | Theme::China | Theme::Japan | Theme::Viking => {
+        Theme::Downs | Theme::Marble | Theme::Greece | Theme::Lotus | Theme::China | Theme::Japan | Theme::Viking => {
             butterflies(room, t)
         }
         _ => {}

@@ -333,12 +333,20 @@ impl App {
             draw_button("BACK", back.0, back.1, back.2, back.3, 2.0, back_hover);
         }
         let key = self.controls.hint(Action::Map);
-        let hint = if inside { "ESC GOES BACK" } else { "ESC CLOSES THE MAP" };
+        let hint = if inside { "ESC GOES BACK, CLICK A ROOM TO TRAVEL" } else { "ESC CLOSES THE MAP" };
         text_center(&format!("{key} OR {hint}"), 516.0, 2.0, rgb(150, 156, 196));
         if hover && click {
             self.scene = Scene::Playing;
         } else if let (worldmap::View::Overview, Some(i), true) = (self.map_view, hovered, click) {
             self.map_view = worldmap::View::Cluster(i);
+        } else if let (worldmap::View::Cluster(_), Some(i), true) = (self.map_view, hovered, click) {
+            // a click on a room of the open cluster travels there: the screen fades and the hero stands at the room's middle
+            if i != self.room {
+                let pos = a.rooms[i].free_spot(vec2(480.0, 270.0) * 2.0);
+                self.fade = Some(Fade { t: 0.0, to: i, pos, angle: std::f32::consts::FRAC_PI_2, swapped: false });
+                self.voyage = None;
+            }
+            self.scene = Scene::Playing;
         } else if (back_hover && click) || (inside && is_key_pressed(KeyCode::Escape)) {
             self.map_view = worldmap::View::Overview;
         } else if is_key_pressed(KeyCode::Escape) || self.controls.pressed(Action::Map) {

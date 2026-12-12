@@ -92,7 +92,7 @@ pub fn audit(r: &Room) -> Vec<String> {
                 out.push(format!("{} overlaps a pier", name(p)));
             }
             if !matches!(p.kind, Kind::Cauldron | Kind::Bonfire)
-                && !matches!(p.kind, Kind::RomeStatue | Kind::RomeFountain)
+                && !matches!(p.kind, Kind::ForumStatue | Kind::ForumFountain | Kind::ForumColumn)
                 && r.plazas.iter().any(|(pr, _)| rect_hit(f, pr, 0.0))
             {
                 out.push(format!("{} overlaps a plaza", name(p)));
@@ -146,7 +146,7 @@ fn audit_report() {
 #[test]
 fn the_redone_rooms_pass_the_audit() {
     let rooms = build();
-    for r in rooms.iter().filter(|r| r.id < 8 || (r.theme == Theme::Rome && [8, 11, 12, 13].contains(&r.id))) {
+    for r in rooms.iter().filter(|r| r.id < 8 || (r.theme == Theme::Marble && [8, 11, 12, 13].contains(&r.id))) {
         let found = audit(r);
         assert!(found.is_empty(), "{}: {:#?}", r.name, found);
     }

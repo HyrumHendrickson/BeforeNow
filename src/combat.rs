@@ -43,8 +43,8 @@ impl Weapon {
             Weapon::Axe => 40.0,
             Weapon::Gladius => 33.0,
             Weapon::Khopesh => 36.0,
-            Weapon::Staff => 76.0,
-            Weapon::Spear => 98.0,
+            Weapon::Staff => 46.0,
+            Weapon::Spear => 52.0,
         }
     }
 

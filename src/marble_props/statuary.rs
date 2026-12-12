@@ -220,7 +220,7 @@ fn parts(d: Dress) -> Vec<Prim> {
 }
 
 fn arm(fwd: f32, out: f32, elbow: f32) -> Arm {
-    Arm { fwd, out, twist: 0.0, elbow }
+    Arm { fwd, out, twist: 0.0, elbow, grip: 0.0 }
 }
 
 fn pose(d: Dress) -> Pose {

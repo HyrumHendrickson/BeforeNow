@@ -64,7 +64,7 @@ pub(super) fn terrain_with(theme: Theme, x: i32, y: i32, seed: u32, n: f32) -> R
             }
             c
         }
-        Theme::Rome => {
+        Theme::Marble => {
             let v = n * 1.25 - 0.1;
             band(&[[96, 124, 60], [108, 138, 66], [122, 152, 72], [136, 164, 82]], v, x, y)
         }
@@ -120,7 +120,7 @@ pub(super) fn paint_base(room: &Room) -> Cv {
     let grassy = matches!(
         room.theme,
         Theme::Downs
-            | Theme::Rome
+            | Theme::Marble
             | Theme::Greece
             | Theme::China
             | Theme::Japan
@@ -185,7 +185,7 @@ pub(super) fn paint_base(room: &Room) -> Cv {
                         y,
                         match room.theme {
                             Theme::Viking => rimelands::plaza_pixel(x, y, edge, sd),
-                            Theme::Rome => rome::plaza_pixel(x, y, edge, sd),
+                            Theme::Marble => marble::plaza_pixel(x, y, edge, sd),
                             _ => hollows::plaza_pixel(x, y, edge, sd),
                         },
                     );
@@ -336,7 +336,7 @@ pub(super) fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
                             y,
                             match room.theme {
                                 Theme::Viking => rimelands::water(d, x, y, phase, frames, sd),
-                                Theme::Rome => rome::water(d, x, y, phase, frames, sd),
+                                Theme::Marble => marble::water(d, x, y, phase, frames, sd),
                                 _ => hollows::water(d, x, y, phase, frames, sd),
                             },
                         );
@@ -391,7 +391,7 @@ pub(super) fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
                             y,
                             match room.theme {
                                 Theme::Viking => rimelands::beach(d, x, y, sd, under),
-                                Theme::Rome => rome::beach(d, x, y, sd, under),
+                                Theme::Marble => marble::beach(d, x, y, sd, under),
                                 _ => hollows::beach(d, x, y, sd, under),
                             },
                         );
@@ -425,7 +425,7 @@ pub(super) fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
         if hollows::redone(room.theme) {
             match room.theme {
                 Theme::Viking => rimelands::deck(&mut cv, (d.x0, d.y0, d.x1, d.y1), sd, &wet),
-                Theme::Rome => rome::deck(&mut cv, (d.x0, d.y0, d.x1, d.y1), sd, &wet),
+                Theme::Marble => marble::deck(&mut cv, (d.x0, d.y0, d.x1, d.y1), sd, &wet),
                 _ => hollows::deck(&mut cv, (d.x0, d.y0, d.x1, d.y1), sd, &wet),
             }
             continue;
@@ -460,10 +460,10 @@ pub(super) fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
     }
 
     // a forum stands on a platform of stone blocks: give the paving its front face
-    if room.theme == Theme::Rome {
+    if room.theme == Theme::Marble {
         for (r, round) in &room.plazas {
             if !*round {
-                rome::plaza_front(&mut cv, r.x0, r.y0, r.x1, r.y1, sd);
+                marble::plaza_front(&mut cv, r.x0, r.y0, r.x1, r.y1, sd);
             }
         }
     }
@@ -472,8 +472,8 @@ pub(super) fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
     if hollows::redone(room.theme) {
         match room.theme {
             Theme::Viking => rimelands::skirts(&mut cv, &room.props, sd),
-            Theme::Rome => {
-                rome::skirts(&mut cv, &room.props, sd);
+            Theme::Marble => {
+                marble::skirts(&mut cv, &room.props, sd);
             }
             _ => hollows::skirts(&mut cv, &room.props, sd),
         }
@@ -568,28 +568,6 @@ pub(super) fn paint_marks(room: &Room, cv: &mut Cv) {
         match *m {
             Mark::Rampart { cx, cy, rx, ry, gap } => {
                 hollows::rampart(cv, cx, cy, rx, ry, gap, &|x, y| !cv_is_ground_light(room, x, y));
-            }
-            Mark::Sand { cx, cy, rx, ry } => {
-                for y in 0..AH {
-                    for x in 0..AW {
-                        let d = (((x as f32 - cx) / rx).powi(2) + ((y as f32 - cy) / ry).powi(2)).sqrt();
-                        let t = (d - 1.0) * rx.min(ry);
-                        if t > 5.0 {
-                            continue;
-                        }
-                        let c = if t > 0.0 {
-                            [150, 140, 126]
-                        } else if t > -3.0 {
-                            [212, 206, 190]
-                        } else {
-                            let rake = (x as f32 * 0.5 + y as f32 * 0.25).sin() > 0.7;
-                            let n = rnd(x / 2, y / 2, room.seed);
-                            let base: Rgb = if n < 0.2 { [214, 184, 124] } else { [226, 200, 142] };
-                            if rake { shade(base, 0.92) } else { base }
-                        };
-                        cv.set(x, y, c);
-                    }
-                }
             }
             Mark::Seats { cx, cy, rx, ry } => {
                 for y in 0..AH {
@@ -758,7 +736,7 @@ pub(super) fn decorate(room: &Room, cv: &mut Cv) {
     }
     let n = |k: u32| (hash(k as i32, 7, sd) % 10_000) as f32 / 10_000.0;
     let count = |c: u32| c;
-    if matches!(room.theme, Theme::Downs | Theme::Rome | Theme::Greece | Theme::Lotus | Theme::Viking) {
+    if matches!(room.theme, Theme::Downs | Theme::Marble | Theme::Greece | Theme::Lotus | Theme::Viking) {
         // drifts of wild flowers: a dozen small clusters in two or three colours each
         let palette: [Rgb; 5] = [[250, 250, 240], [250, 214, 70], [236, 120, 156], [150, 150, 240], [240, 150, 70]];
         for k in 0..12u32 {
@@ -947,7 +925,7 @@ pub(super) fn decorate(room: &Room, cv: &mut Cv) {
                 }
             }
         }
-        Theme::Rome => {
+        Theme::Marble => {
             for i in 0..800 {
                 let (x, y) = ((n(i * 3) * AW as f32) as i32, (n(i * 3 + 1) * AH as f32) as i32);
                 if ok(room, x, y)

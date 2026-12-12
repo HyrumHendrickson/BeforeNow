@@ -33,7 +33,7 @@ pub struct AnimInput {
 // ---------------------------------------------------------------------------
 
 fn arm(fwd: f32, out: f32, twist: f32, elbow: f32) -> Arm {
-    Arm { fwd, out, twist, elbow }
+    Arm { fwd, out, twist, elbow, grip: 0.0 }
 }
 
 fn leg(fwd: f32, out: f32, knee: f32) -> Leg {
@@ -45,8 +45,7 @@ pub fn ready(w: Weapon) -> Pose {
     // the weapon is held up beside the body, clear of the face
     let right = match w {
         Weapon::Axe | Weapon::Gladius | Weapon::Khopesh => arm(0.25, 0.5, 0.0, 1.5),
-        Weapon::Staff => arm(0.3, 0.85, 0.0, 2.1),
-        Weapon::Spear => arm(0.3, 0.85, 0.0, 2.0),
+        Weapon::Staff | Weapon::Spear => Arm { grip: -0.1, ..arm(0.9, 0.3, 0.0, 1.35) },
     };
 
     Pose {

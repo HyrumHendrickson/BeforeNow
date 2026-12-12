@@ -158,7 +158,6 @@ pub enum Kind {
     StageWall,
     Tholos,
     WhiteHouse,
-    Arena,
     // viking, more
     FeastTable,
     Smithy,
@@ -173,16 +172,15 @@ pub enum Kind {
     // the Marble Dominion
     StonePine,
     ForumColumn,
-    RomeStatue,
+    ForumStatue,
     Milestone,
-    RomeTemple,
+    ForumTemple,
     Basilica,
-    Arch,
     Colonnade,
-    RomeFountain,
+    ForumFountain,
     Pharos,
     Taberna,
-    RomanTomb,
+    WaysideTomb,
 }
 
 /// Trees whose crowns hang over the hero when he walks behind them; the crown fades while he is hidden by it.
@@ -239,7 +237,7 @@ pub fn footprint(k: Kind) -> &'static [(f32, f32, f32, f32)] {
         MudHut => &[(-30.0, -36.0, 30.0, 1.0)],
         Column | BrokenColumn => &[(-6.0, -7.0, 6.0, 1.0)],
         Temple => &[(-92.0, -80.0, 92.0, 1.0)],
-        Villa => &[(-56.0, -48.0, 56.0, 1.0)],
+        Villa => &[(-76.0, -26.0, 102.0, 1.0)],
         Colosseum => &[(-250.0, -84.0, 250.0, 1.0)],
         Fountain => &[(-24.0, -14.0, 24.0, 1.0)],
         Torii => &[(-30.0, -6.0, -22.0, 1.0), (22.0, -6.0, 30.0, 1.0)],
@@ -275,7 +273,7 @@ pub fn footprint(k: Kind) -> &'static [(f32, f32, f32, f32)] {
         Igloo => &[(-36.0, -18.0, 36.0, 1.0)],
         Canoe => &[(-40.0, -8.0, 40.0, 1.0)],
         ShipMound => &[(-52.0, -18.0, 52.0, 1.0)],
-        Bathhouse => &[(-72.0, -44.0, 72.0, 1.0)],
+        Bathhouse => &[(-80.0, -33.0, 106.0, 1.0)],
         ChariotRuts => &[],
         Trireme => &[],
         MarketStall => &[(-30.0, -10.0, 30.0, 1.0)],
@@ -316,7 +314,6 @@ pub fn footprint(k: Kind) -> &'static [(f32, f32, f32, f32)] {
         StageWall => &[(-104.0, -30.0, 104.0, 1.0)],
         Tholos => &[(-40.0, -22.0, 40.0, 1.0)],
         WhiteHouse => &[(-24.0, -14.0, 24.0, 1.0)],
-        Arena => &[(-160.0, -56.0, 160.0, 1.0)],
         AncientOak => &[(-9.0, -8.0, 9.0, 1.0)],
         StandingStone => &[(-8.0, -6.0, 8.0, 1.0)],
         Trilithon => &[(-34.0, -8.0, -14.0, 1.0), (14.0, -8.0, 34.0, 1.0)],
@@ -332,12 +329,11 @@ pub fn footprint(k: Kind) -> &'static [(f32, f32, f32, f32)] {
         FishRack => &[(-44.0, -8.0, 44.0, 1.0)],
         Charcoal => &[(-24.0, -14.0, 24.0, 1.0)],
         StonePine => &[(-4.0, -6.0, 4.0, 1.0)],
-        ForumColumn => &[(-8.0, -7.0, 8.0, 1.0)],
-        RomeStatue => &[(-12.0, -8.0, 12.0, 1.0)],
-        Milestone => &[(-6.0, -5.0, 6.0, 1.0)],
-        RomeTemple => &[(-84.0, -60.0, 84.0, 1.0)],
-        Basilica => &[(-110.0, -56.0, 110.0, 1.0)],
-        Arch => &[(-62.0, -12.0, -20.0, 1.0), (20.0, -12.0, 62.0, 1.0)],
+        ForumColumn => &[(-12.0, -6.0, 20.0, 1.0)],
+        ForumStatue => &[(-26.0, -9.0, 34.0, 1.0)],
+        Milestone => &[(-9.0, -6.0, 16.0, 1.0)],
+        ForumTemple => &[(-48.0, -37.0, 70.0, 1.0)],
+        Basilica => &[(-92.0, -33.0, 110.0, 1.0)],
         Colonnade => &[
             (-80.0, -7.0, -70.0, 1.0),
             (-50.0, -7.0, -40.0, 1.0),
@@ -346,10 +342,10 @@ pub fn footprint(k: Kind) -> &'static [(f32, f32, f32, f32)] {
             (40.0, -7.0, 50.0, 1.0),
             (70.0, -7.0, 80.0, 1.0),
         ],
-        RomeFountain => &[(-52.0, -14.0, 52.0, 1.0)],
-        Pharos => &[(-18.0, -14.0, 18.0, 1.0)],
-        Taberna => &[(-36.0, -30.0, 36.0, 1.0)],
-        RomanTomb => &[(-44.0, -36.0, 44.0, 1.0)],
+        ForumFountain => &[(-52.0, -16.0, 52.0, 1.0)],
+        Pharos => &[(-32.0, -22.0, 56.0, 1.0)],
+        Taberna => &[(-44.0, -18.0, 60.0, 1.0)],
+        WaysideTomb => &[(-46.0, -31.0, 64.0, 1.0)],
     }
 }
 
@@ -425,7 +421,7 @@ pub fn sprite(k: Kind, v: u32) -> Sprite {
         Column => column(false, [232, 228, 214]),
         BrokenColumn => column(true, [232, 228, 214]),
         Temple => temple(v),
-        Villa => crate::rome_props::villa(v),
+        Villa => crate::marble_props::villa(v),
         Colosseum => colosseum(500),
         Fountain => fountain(),
         Statue => statue(v),
@@ -464,7 +460,7 @@ pub fn sprite(k: Kind, v: u32) -> Sprite {
         Igloo => igloo(),
         Canoe => canoe(),
         ShipMound => crate::rimelands_props::ship_mound(v),
-        Bathhouse => crate::rome_props::bathhouse(v),
+        Bathhouse => crate::marble_props::bathhouse(v),
         ChariotRuts => chariot_ruts(),
         Trireme => trireme(),
         MarketStall => market_stall(),
@@ -503,11 +499,10 @@ pub fn sprite(k: Kind, v: u32) -> Sprite {
         Elephant => elephant(),
         GhatSteps => ghat_steps(),
         Lighthouse => lighthouse(),
-        Galley => crate::rome_props::galley(v),
+        Galley => crate::marble_props::galley(v),
         StageWall => stage_wall(),
         Tholos => tholos(),
         WhiteHouse => white_house(v),
-        Arena => crate::rome_props::arena(v),
         AncientOak => crate::hollows_props::ancient_oak(v),
         StandingStone => crate::hollows_props::standing_stone(v),
         Trilithon => crate::hollows_props::trilithon(v),
@@ -521,18 +516,17 @@ pub fn sprite(k: Kind, v: u32) -> Sprite {
         Naust => crate::rimelands_props::naust(v),
         FishRack => crate::rimelands_props::fish_rack(v),
         Charcoal => crate::rimelands_props::charcoal(v),
-        StonePine => crate::rome_props::stone_pine(v),
-        ForumColumn => crate::rome_props::forum_column(v),
-        RomeStatue => crate::rome_props::rome_statue(v),
-        Milestone => crate::rome_props::milestone(v),
-        RomeTemple => crate::rome_props::rome_temple(v),
-        Basilica => crate::rome_props::basilica(v),
-        Arch => crate::rome_props::arch(v),
-        Colonnade => crate::rome_props::colonnade(v),
-        RomeFountain => crate::rome_props::rome_fountain(v),
-        Pharos => crate::rome_props::pharos(v),
-        Taberna => crate::rome_props::taberna(v),
-        RomanTomb => crate::rome_props::roman_tomb(v),
+        StonePine => crate::marble_props::stone_pine(v),
+        ForumColumn => crate::marble_props::forum_column(v),
+        ForumStatue => crate::marble_props::forum_statue(v),
+        Milestone => crate::marble_props::milestone(v),
+        ForumTemple => crate::marble_props::forum_temple(v),
+        Basilica => crate::marble_props::basilica(v),
+        Colonnade => crate::marble_props::colonnade(v),
+        ForumFountain => crate::marble_props::forum_fountain(v),
+        Pharos => crate::marble_props::pharos(v),
+        Taberna => crate::marble_props::taberna(v),
+        WaysideTomb => crate::marble_props::wayside_tomb(v),
         Bonfire => crate::hollows_props::bonfire(),
     }
 }
@@ -541,7 +535,7 @@ pub fn sprite(k: Kind, v: u32) -> Sprite {
 mod tests {
     use super::*;
 
-    const ALL: [Kind; 138] = [
+    const ALL: [Kind; 136] = [
         Kind::ForestTree,
         Kind::Pine,
         Kind::SnowPine,
@@ -652,7 +646,6 @@ mod tests {
         Kind::StageWall,
         Kind::Tholos,
         Kind::WhiteHouse,
-        Kind::Arena,
         Kind::StandingStone,
         Kind::Trilithon,
         Kind::Barrow,
@@ -670,16 +663,15 @@ mod tests {
         Kind::Charcoal,
         Kind::StonePine,
         Kind::ForumColumn,
-        Kind::RomeStatue,
+        Kind::ForumStatue,
         Kind::Milestone,
-        Kind::RomeTemple,
+        Kind::ForumTemple,
         Kind::Basilica,
-        Kind::Arch,
         Kind::Colonnade,
-        Kind::RomeFountain,
+        Kind::ForumFountain,
         Kind::Pharos,
         Kind::Taberna,
-        Kind::RomanTomb,
+        Kind::WaysideTomb,
     ];
 
     #[test]
@@ -703,7 +695,8 @@ mod tests {
             Ok(list) => list.split(',').filter_map(|n| ALL.iter().copied().find(|k| format!("{k:?}") == n)).collect(),
             Err(_) => ALL.to_vec(),
         };
-        let (w, h, cols) = (1000, 900, 6);
+        let dim = |k: &str, d: i32| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+        let (w, h, cols) = (dim("BN_W", 1000), dim("BN_H", 900), 6);
         let mut sheet = Cv::filled(w, h, [88, 140, 86]);
         let (mut x, mut y, mut row_h) = (4, 4, 0);
         let vlist: Vec<u32> = std::env::var("BN_VS")

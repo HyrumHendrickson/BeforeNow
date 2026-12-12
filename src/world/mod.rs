@@ -11,9 +11,9 @@ pub use bake::*;
 
 use crate::canvas::*;
 use crate::hollows;
+use crate::marble;
 use crate::props::{self, Kind};
 use crate::rimelands;
-use crate::rome;
 use macroquad::prelude::*;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -78,7 +78,7 @@ pub enum Theme {
     Viking,
     #[allow(dead_code)] // rooms of these themes arrive in later stages
     Egypt,
-    Rome,
+    Marble,
     Greece,
     Japan,
     Himalaya,
@@ -147,8 +147,6 @@ pub enum Mark {
     Rampart { cx: f32, cy: f32, rx: f32, ry: f32, gap: f32 },
     /// A horse drawn in chalk on a hillside, `s` times its natural size.
     ChalkHorse { x: f32, y: f32, s: f32 },
-    /// A raked sand arena ringed by a low stone kerb.
-    Sand { cx: f32, cy: f32, rx: f32, ry: f32 },
     /// The stepped seating of a theatre: the upper half of an ellipse climbing away from a flat floor.
     Seats { cx: f32, cy: f32, rx: f32, ry: f32 },
     /// An excavation: the floor of a dug pit in a rectangle, with a raised earth rim.
@@ -405,7 +403,7 @@ fn path_colors(theme: Theme) -> [Rgb; 4] {
         Theme::Downs => [[150, 140, 112], [176, 166, 134], [198, 190, 156], [218, 212, 180]],
         Theme::Viking => [[104, 92, 80], [126, 112, 96], [148, 132, 112], [168, 152, 128]],
         Theme::Egypt => [[170, 134, 90], [186, 150, 102], [200, 166, 114], [214, 182, 128]],
-        Theme::Rome => [[140, 130, 116], [166, 154, 136], [190, 178, 158], [208, 196, 174]],
+        Theme::Marble => [[140, 130, 116], [166, 154, 136], [190, 178, 158], [208, 196, 174]],
         Theme::Greece => [[170, 166, 154], [196, 192, 180], [220, 216, 204], [238, 234, 224]],
         Theme::Japan => [[140, 138, 132], [164, 162, 156], [188, 186, 180], [210, 208, 202]],
         Theme::Himalaya => [[96, 80, 62], [118, 98, 76], [140, 118, 90], [160, 138, 108]],

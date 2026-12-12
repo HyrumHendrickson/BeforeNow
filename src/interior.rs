@@ -28,10 +28,10 @@ pub fn enterable(k: Kind) -> bool {
             | Naust
             | MudHut
             | Villa
-            | RomeTemple
+            | ForumTemple
             | Basilica
             | Taberna
-            | RomanTomb
+            | WaysideTomb
             | Temple
             | Tholos
             | WhiteHouse
@@ -60,9 +60,9 @@ pub fn label(k: Kind) -> &'static str {
         Barrow | ShipMound => "BURIAL MOUND",
         Bathhouse => "BATHS",
         Taberna => "SHOP",
-        RomanTomb => "TOMB",
+        WaysideTomb => "TOMB",
         Basilica => "BASILICA",
-        RomeTemple => "SHRINE",
+        ForumTemple => "SHRINE",
         Villa => "VILLA",
         Temple | Tholos | Monastery | Pagoda => "SHRINE",
         _ => "HOUSE",
@@ -88,11 +88,11 @@ fn style(k: Kind) -> Style {
     match k {
         Longhouse => Style::Hall,
         Roundhouse | MudHut | Tipi | Igloo => Style::Hut,
-        Barrow | ShipMound | RomanTomb => Style::Mound,
+        Barrow | ShipMound | WaysideTomb => Style::Mound,
         Villa => Style::Atrium,
         Bathhouse => Style::Baths,
         Taberna => Style::Shop,
-        RomeTemple | Basilica => Style::Cella,
+        ForumTemple | Basilica => Style::Cella,
         Smithy => Style::Workshop,
         Naust => Style::Boatshed,
         _ => Style::Grand,
@@ -104,7 +104,7 @@ fn look(theme: Theme) -> (Rgb, Rgb, Rgb, Rgb) {
     match theme {
         Theme::Viking => ([112, 82, 60], [128, 96, 68], [82, 58, 44], [150, 56, 48]),
         Theme::Forest | Theme::Downs => ([188, 168, 126], [140, 108, 76], [98, 72, 52], [58, 98, 150]),
-        Theme::Rome | Theme::Greece => ([214, 200, 176], [196, 188, 176], [150, 120, 96], [150, 40, 48]),
+        Theme::Marble | Theme::Greece => ([214, 200, 176], [196, 188, 176], [150, 120, 96], [150, 40, 48]),
         Theme::Egypt => ([212, 178, 124], [190, 156, 108], [150, 108, 70], [46, 110, 150]),
         Theme::China | Theme::Japan => ([204, 176, 136], [160, 124, 88], [120, 52, 44], [176, 48, 44]),
         Theme::Arctic => ([176, 196, 214], [160, 170, 180], [98, 84, 80], [60, 100, 150]),
@@ -880,10 +880,10 @@ mod tests {
             Kind::Pagoda,
             Kind::Castle,
             Kind::Watchtower,
-            Kind::RomeTemple,
+            Kind::ForumTemple,
             Kind::Basilica,
             Kind::Taberna,
-            Kind::RomanTomb,
+            Kind::WaysideTomb,
         ];
         for k in kinds {
             assert!(enterable(k));
@@ -904,11 +904,11 @@ mod tests {
             ("hut", Kind::Roundhouse, Theme::Forest),
             ("forge", Kind::Smithy, Theme::Viking),
             ("naust", Kind::Naust, Theme::Viking),
-            ("grand", Kind::Villa, Theme::Rome),
-            ("baths", Kind::Bathhouse, Theme::Rome),
-            ("shop", Kind::Taberna, Theme::Rome),
-            ("cella", Kind::RomeTemple, Theme::Rome),
-            ("tomb", Kind::RomanTomb, Theme::Rome),
+            ("grand", Kind::Villa, Theme::Marble),
+            ("baths", Kind::Bathhouse, Theme::Marble),
+            ("shop", Kind::Taberna, Theme::Marble),
+            ("cella", Kind::ForumTemple, Theme::Marble),
+            ("tomb", Kind::WaysideTomb, Theme::Marble),
             ("mound", Kind::Barrow, Theme::Downs),
         ] {
             let i = build(k, 0, th, 202);
