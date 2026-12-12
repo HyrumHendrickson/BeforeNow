@@ -10,12 +10,26 @@ mod viking;
 use viking::*;
 mod marble;
 use marble::*;
-mod greece_egypt;
-use greece_egypt::*;
-mod east_asia;
-use east_asia::*;
-mod americas_mesopotamia;
-use americas_mesopotamia::*;
+mod lotus;
+use lotus::*;
+mod nile;
+use nile::*;
+mod maya;
+mod olive;
+use maya::*;
+mod mesopotamia;
+use mesopotamia::*;
+mod outback;
+mod pacific;
+use olive::*;
+use outback::*;
+use pacific::*;
+mod china;
+use china::*;
+mod japan;
+use japan::*;
+mod broad;
+use broad::*;
 
 use crate::ambient::Ambient;
 use crate::canvas::{hash, rnd};
@@ -196,7 +210,6 @@ struct B {
 fn art_reach(kind: Kind) -> Option<(f32, f32, f32)> {
     Some(match kind {
         Kind::Roundhouse => (56.0, 84.0, 6.0),
-        Kind::AncientOak => (64.0, 106.0, 8.0),
         Kind::Barrow => (62.0, 58.0, 10.0),
         Kind::Trilithon => (44.0, 66.0, 6.0),
         Kind::StandingStone => (16.0, 66.0, 6.0),
@@ -215,7 +228,6 @@ fn art_reach(kind: Kind) -> Option<(f32, f32, f32)> {
         Kind::Villa => (148.0, 134.0, 6.0),
         Kind::ForumTemple => (124.0, 135.0, 17.0),
         Kind::Basilica => (158.0, 139.0, 6.0),
-        Kind::Colonnade => (118.0, 89.0, 4.0),
         Kind::ForumFountain => (86.0, 93.0, 5.0),
         Kind::Pharos => (76.0, 214.0, 4.0),
         Kind::Taberna => (82.0, 89.0, 6.0),
@@ -223,6 +235,134 @@ fn art_reach(kind: Kind) -> Option<(f32, f32, f32)> {
         Kind::Bathhouse => (148.0, 120.0, 9.0),
         Kind::ForumColumn => (46.0, 168.0, 5.0),
         Kind::ForumStatue => (55.0, 107.0, 2.0),
+        _ => return None,
+    })
+}
+
+/// How far the picture of a large feature of a redone cluster reaches: (left, right, up, down). Their pictures lean to the
+/// east, so a symmetric reach would waste half of it. Trees are not listed: they may overlap each other.
+fn wide_reach(kind: Kind) -> Option<(f32, f32, f32, f32)> {
+    Some(match kind {
+        Kind::GreekTemple => (58.0, 147.0, 125.0, 10.0),
+        Kind::RoundTemple => (57.0, 65.0, 103.0, 6.0),
+        Kind::Stoa => (116.0, 150.0, 117.0, 3.0),
+        Kind::Propylon => (74.0, 116.0, 96.0, 3.0),
+        Kind::Treasury => (33.0, 88.0, 106.0, 11.0),
+        Kind::Skene => (105.0, 133.0, 89.0, 10.0),
+        Kind::Krene => (51.0, 72.0, 73.0, 8.0),
+        Kind::Altar => (31.0, 48.0, 56.0, 4.0),
+        Kind::CubeHouse => (47.0, 74.0, 86.0, 8.0),
+        Kind::Windmill => (31.0, 55.0, 99.0, 6.0),
+        Kind::GreekStatue => (18.0, 37.0, 105.0, 2.0),
+        Kind::Ruin => (53.0, 86.0, 68.0, 4.0),
+        Kind::Caique => (49.0, 49.0, 45.0, 11.0),
+        Kind::Chorten => (77.0, 77.0, 118.0, 13.0),
+        Kind::Gompa => (103.0, 147.0, 168.0, 6.0),
+        Kind::WheelHouse => (37.0, 63.0, 58.0, 6.0),
+        Kind::PrayerFlags => (111.0, 111.0, 110.0, 12.0),
+        Kind::ManiRow => (81.0, 81.0, 53.0, 13.0),
+        Kind::Mausoleum => (101.0, 166.0, 148.0, 8.0),
+        Kind::Darwaza => (93.0, 108.0, 142.0, 8.0),
+        Kind::Chhatri => (35.0, 42.0, 64.0, 6.0),
+        Kind::Gopura => (65.0, 102.0, 163.0, 6.0),
+        Kind::Vimana => (46.0, 75.0, 163.0, 6.0),
+        Kind::Ghat => (101.0, 98.0, 78.0, 18.0),
+        Kind::GreatPyramid => (121.0, 161.0, 151.0, 5.0),
+        Kind::Androsphinx => (33.0, 72.0, 74.0, 6.0),
+        Kind::PylonGate => (94.0, 113.0, 144.0, 9.0),
+        Kind::Hypostyle => (104.0, 146.0, 98.0, 6.0),
+        Kind::Needle => (43.0, 44.0, 133.0, 7.0),
+        Kind::LotusColumn => (26.0, 26.0, 110.0, 12.0),
+        Kind::RockTomb => (85.0, 114.0, 99.0, 13.0),
+        Kind::NileHouse => (35.0, 62.0, 87.0, 6.0),
+        Kind::WaterLift => (56.0, 56.0, 91.0, 11.0),
+        Kind::DatePalm => (71.0, 71.0, 144.0, 8.0),
+        Kind::PapyrusStand => (46.0, 46.0, 94.0, 8.0),
+        Kind::Barque => (131.0, 131.0, 123.0, 29.0),
+        Kind::Colossus => (27.0, 58.0, 119.0, 4.0),
+        Kind::ImperialHall => (149.0, 181.0, 120.0, 10.0),
+        Kind::TierPagoda => (55.0, 111.0, 238.0, 5.0),
+        Kind::TeaPavilion => (67.0, 91.0, 87.0, 6.0),
+        Kind::Gazebo => (57.0, 76.0, 75.0, 4.0),
+        Kind::Paifang => (122.0, 118.0, 82.0, 4.0),
+        Kind::Rampart => (115.0, 128.0, 101.0, 3.0),
+        Kind::StoneLion => (21.0, 34.0, 50.0, 4.0),
+        Kind::ClayWarrior => (16.0, 29.0, 95.0, 3.0),
+        Kind::KarstPeak => (101.0, 101.0, 218.0, 14.0),
+        Kind::BambooStand => (56.0, 56.0, 152.0, 10.0),
+        Kind::PlumTree => (81.0, 81.0, 152.0, 10.0),
+        Kind::PalaceLantern => (31.0, 31.0, 108.0, 4.0),
+        Kind::ShrineHall => (95.0, 122.0, 69.0, 7.0),
+        Kind::ToriiGate => (50.0, 51.0, 83.0, 5.0),
+        Kind::Tenshu => (87.0, 161.0, 219.0, 9.0),
+        Kind::Minka => (69.0, 92.0, 83.0, 6.0),
+        Kind::FivePagoda => (63.0, 109.0, 188.0, 5.0),
+        Kind::StoneLantern => (31.0, 31.0, 98.0, 4.0),
+        Kind::Sakura => (86.0, 86.0, 162.0, 10.0),
+        Kind::BlackPine => (81.0, 91.0, 142.0, 10.0),
+        Kind::ZenStones => (66.0, 66.0, 85.0, 7.0),
+        Kind::CastleWall => (113.0, 131.0, 78.0, 2.0),
+        Kind::Fujiyama => (201.0, 201.0, 188.0, 14.0),
+        Kind::RedMonolith => (261.0, 261.0, 142.0, 10.0),
+        Kind::RockShelter => (75.0, 118.0, 134.0, 6.0),
+        Kind::BarkHut => (47.0, 75.0, 50.0, 6.0),
+        Kind::Boab => (86.0, 86.0, 142.0, 10.0),
+        Kind::Pandanus => (71.0, 71.0, 132.0, 10.0),
+        Kind::ShellMidden => (56.0, 56.0, 58.0, 4.0),
+        Kind::BarkCanoe => (101.0, 101.0, 79.0, 23.0),
+        Kind::StepPyramid => (111.0, 151.0, 236.0, 4.0),
+        Kind::TempleHall => (127.0, 161.0, 100.0, 6.0),
+        Kind::Caracol => (67.0, 111.0, 135.0, 5.0),
+        Kind::BallCourt => (142.0, 181.0, 103.0, 2.0),
+        Kind::MayaHouse => (57.0, 84.0, 61.0, 6.0),
+        Kind::Stela => (17.0, 28.0, 82.0, 4.0),
+        Kind::Ceiba => (111.0, 111.0, 232.0, 10.0),
+        Kind::CohunePalm => (76.0, 76.0, 150.0, 12.0),
+        Kind::Jungle => (66.0, 66.0, 162.0, 10.0),
+        Kind::VineRuin => (41.0, 67.0, 60.0, 2.0),
+        Kind::MayaCanoe => (101.0, 101.0, 79.0, 23.0),
+        Kind::Wharenui => (93.0, 146.0, 86.0, 9.0),
+        Kind::Pataka => (31.0, 62.0, 102.0, 1.0),
+        Kind::Fale => (69.0, 94.0, 77.0, 5.0),
+        Kind::CarvedPole => (28.0, 28.0, 123.0, 9.0),
+        Kind::Moai => (16.0, 25.0, 87.0, 6.0),
+        Kind::MoaiRow => (154.0, 190.0, 108.0, 9.0),
+        Kind::StoneGate => (99.0, 111.0, 126.0, 4.0),
+        Kind::Palisade => (84.0, 98.0, 60.0, 2.0),
+        Kind::TreeFern => (76.0, 76.0, 143.0, 9.0),
+        Kind::Kauri => (101.0, 101.0, 230.0, 12.0),
+        Kind::Pohutukawa => (101.0, 101.0, 150.0, 12.0),
+        Kind::Coconut => (86.0, 86.0, 161.0, 11.0),
+        Kind::Waka => (111.0, 111.0, 87.0, 25.0),
+        Kind::Outrigger => (111.0, 111.0, 139.0, 13.0),
+        Kind::Ziggurat => (105.0, 161.0, 187.0, 4.0),
+        Kind::GlazedGate => (117.0, 148.0, 134.0, 4.0),
+        Kind::WingedBull => (27.0, 40.0, 65.0, 3.0),
+        Kind::MudHut => (39.0, 72.0, 75.0, 6.0),
+        Kind::Badgir => (42.0, 80.0, 124.0, 3.0),
+        Kind::Apadana => (117.0, 166.0, 134.0, 10.0),
+        Kind::BrickWall => (84.0, 96.0, 56.0, 3.0),
+        Kind::Pavilion => (39.0, 72.0, 97.0, 4.0),
+        Kind::Pomegranate => (56.0, 56.0, 102.0, 10.0),
+        Kind::Shaduf => (46.0, 64.0, 54.0, 2.0),
+        Kind::ReedBoat => (101.0, 101.0, 79.0, 23.0),
+        Kind::Tipi => (46.0, 46.0, 106.0, 6.0),
+        Kind::Wigwam => (45.0, 72.0, 51.0, 4.0),
+        Kind::BarkLonghouse => (89.0, 130.0, 49.0, 7.0),
+        Kind::Pueblo => (75.0, 80.0, 94.0, 6.0),
+        Kind::CliffDwelling => (77.0, 104.0, 104.0, 5.0),
+        Kind::Igloo => (18.0, 76.0, 47.0, 9.0),
+        Kind::Totem => (46.0, 46.0, 163.0, 9.0),
+        Kind::Mesa => (77.0, 151.0, 155.0, 4.0),
+        Kind::Hoodoo => (19.0, 42.0, 97.0, 0.0),
+        Kind::Saguaro => (46.0, 46.0, 124.0, 8.0),
+        Kind::Inukshuk => (38.0, 50.0, 81.0, 2.0),
+        Kind::Sage => (26.0, 26.0, 31.0, 7.0),
+        Kind::Canoe => (101.0, 101.0, 79.0, 23.0),
+        Kind::Kayak => (101.0, 101.0, 80.0, 22.0),
+        Kind::LampPillar => (14.0, 19.0, 125.0, 4.0),
+        Kind::Yak => (36.0, 36.0, 36.0, 8.0),
+        Kind::Elephant => (42.0, 42.0, 56.0, 8.0),
         _ => return None,
     })
 }
@@ -340,6 +480,8 @@ impl B {
         self.room.props.push(Prop { kind, x, y, v });
         if let (true, Some((hw, up, down))) = (self.clear_art, art_reach(kind)) {
             self.reserve.push(R::new(x - hw, y - up, x + hw, y + down));
+        } else if let (true, Some((l, r, up, down))) = (self.clear_art, wide_reach(kind)) {
+            self.reserve.push(R::new(x - l, y - up, x + r, y + down));
         }
     }
 
@@ -379,7 +521,9 @@ impl B {
         // in the rooms already redone, a tree's crown must not hide a house or a stone either
         if self.clear_art {
             let reach = match kind {
-                Kind::ForestTree | Kind::Cherry => Some((40.0, 84.0, 4.0)),
+                Kind::ForestTree => Some((40.0, 84.0, 4.0)),
+                Kind::OliveTree | Kind::AlpinePine | Kind::MangoTree => Some((44.0, 100.0, 4.0)),
+                Kind::Banyan => Some((90.0, 130.0, 4.0)),
                 Kind::Pine | Kind::Spruce | Kind::Birch => Some((38.0, 100.0, 4.0)),
                 Kind::Bush => Some((18.0, 22.0, 2.0)),
                 Kind::Rock => Some((16.0, 22.0, 2.0)),
@@ -529,6 +673,15 @@ const WALK: R = R { x0: 44.0, y0: 56.0, x1: 916.0, y1: 500.0 };
 /// Gap ranges: every gap on a north or south side is `NS_GAP`, on a west or east side `WE_GAP`.
 const NS_GAP: (f32, f32) = (420.0, 540.0);
 const WE_GAP: (f32, f32) = (210.0, 330.0);
+
+/// A raised rock or terrace across the room: its face runs from `x0` to `x1` with the top edge at `y` and a stair cut into it
+/// between `stair.0` and `stair.1`. The face blocks the hero everywhere but on the stair, and nothing is scattered on it.
+fn terrace(b: &mut B, x0: f32, x1: f32, y: f32, h: f32, polygonal: bool, stair: (f32, f32)) {
+    b.room.marks.push(Mark::Cliff { x0, x1, y, h, polygonal, stair: Some(stair) });
+    b.room.extra.push(R::new(x0, y + 3.0, stair.0, y + h));
+    b.room.extra.push(R::new(stair.1, y + 3.0, x1 + 4.0, y + h));
+    b.reserve.push(R::new(x0, y - 4.0, x1 + 6.0, y + h + 10.0));
+}
 
 /// A path from the middle of a gap to a point inside the room.
 fn from_gap(e: &Exit, to: (f32, f32)) -> Vec<(f32, f32)> {

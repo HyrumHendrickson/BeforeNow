@@ -172,62 +172,6 @@ pub fn basilica(v: u32) -> Sprite {
     s.finish()
 }
 
-/// A stoa or colonnade. `v % 3`: 0 a roofed portico of six columns before a wall of doors, 1 a Corinthian colonnade
-/// with a balustrade, 2 a ruin of broken columns with a piece of architrave.
-pub fn colonnade(v: u32) -> Sprite {
-    let seed = v * 31 + 5;
-    let (tr, mar, roof, wd) = (travertine(), marble(), terracotta(), wood());
-    let mut s = Sc::new(300, 190, 140, 170);
-    let xs = [-75.0f32, -45.0, -15.0, 15.0, 45.0, 75.0];
-    s.block((-88.0, 88.0), (-4.0, 26.0), (0.0, 4.0), &tr, Skin::Slabs(18.0, 5.0), seed);
-    match v % 3 {
-        0 | 1 => {
-            let pal = if v % 3 == 0 { &tr } else { &mar };
-            s.block((-86.0, 86.0), (18.0, 28.0), (4.0, 62.0), &plaster(1), Skin::Plaster, seed);
-            for x in [-50.0f32, 0.0, 50.0] {
-                s.arch_hole(x, 18.0, 4.0, 16.0, 34.0, pal, [26, 22, 44], true);
-            }
-            for (k, &x) in xs.iter().enumerate() {
-                s.column(x, 2.0, 4.0, 54.0, 8, pal, if v % 3 == 0 { 0 } else { 2 }, seed + k as u32);
-            }
-            s.block((-86.0, 86.0), (0.0, 28.0), (54.0, 62.0), pal, Skin::Polished, seed + 1);
-            if v % 3 == 0 {
-                s.slope((-90.0, 90.0), (-90.0, 90.0), (-3.0, 60.0), (24.0, 76.0), &roof, Skin::Tile, 0.60, seed);
-                let (a, b) = s.p(90.0, -3.0, 60.0);
-                s.cv.rect(a as i32 - 180, b as i32, 180, 2, roof[4]);
-                s.east_poly(86.0, &[(0.0, 62.0), (28.0, 62.0), (24.0, 76.0), (0.0, 62.0)], pal, Skin::Plaster, seed);
-            } else {
-                s.block((-88.0, 88.0), (0.0, 28.0), (62.0, 65.0), pal, Skin::Polished, seed + 2);
-                for k in 0..30 {
-                    let x = -84.0 + k as f32 * 5.8;
-                    s.block((x - 1.0, x + 1.0), (0.0, 2.0), (65.0, 74.0), pal, Skin::Polished, seed);
-                }
-                s.block((-88.0, 88.0), (0.0, 2.0), (74.0, 76.0), pal, Skin::Polished, seed + 3);
-                let _ = wd;
-            }
-        }
-        _ => {
-            for (k, &x) in xs.iter().enumerate() {
-                let h = [54.0, 30.0, 54.0, 14.0, 44.0, 22.0][k];
-                s.column(x, 2.0, 4.0, 4.0 + h, 8, &tr, 0, seed + k as u32);
-                if h < 50.0 {
-                    let (cx, cy) = s.p(x, 2.0, 4.0 + h);
-                    for dx in -5i32..5 {
-                        let j = ((dx as f32 * 1.9).sin() * 2.0) as i32 + dx.abs() / 2;
-                        for y in cy as i32 - 4..cy as i32 + j {
-                            s.cv.clear(cx as i32 + dx, y);
-                        }
-                    }
-                }
-            }
-            s.block((-80.0, -40.0), (0.0, 12.0), (58.0, 66.0), &tr, Skin::Polished, seed + 4);
-            s.block((-36.0, -12.0), (-6.0, 8.0), (4.0, 14.0), &tr, Skin::Ashlar(10.0, 5.0), seed + 5);
-            s.block((52.0, 70.0), (-8.0, 6.0), (4.0, 12.0), &tr, Skin::Ashlar(10.0, 5.0), seed + 6);
-        }
-    }
-    s.finish()
-}
-
 /// A wayside tomb, entered by a door in its base. `v % 3`: 0 a round mausoleum on a square base with a frieze of
 /// garlands and a grassy cone, 1 a white pyramid on a plinth, 2 a small temple-tomb with a gable.
 pub fn wayside_tomb(v: u32) -> Sprite {

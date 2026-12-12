@@ -1,45 +1,33 @@
 # To do
 
-Keep this file short. Move finished items to `CHANGELOG.md`.
-
 ## Status
 
-Done: Green Hollows (rooms 0-3), Rimelands (4-7), Marble Dominion (8, 11-13). All other rooms still use the old art.
-
-Fix pass on the three finished clusters (see `STYLE.md` for the rules): DONE: one shared shadow system, new northern lights with a soft horizon, new marble statues, the forum paving as a raised floor, solid Marble Dominion buildings (temple, tombs, arch passage, nymphaeum) and an oval Colosseum, and raised Hollows ramparts (lit bank, cast shadow in the ditch). and the bronze she-wolf with the twins, built as a solid figure on the hero rig. The round temple's column ring now carries a ring architrave and the lighthouse tiers have walkway tops and side faces. Nothing is open in the three finished clusters except a live-game check of the Marble Dominion redo.
-
-Next: **repaint the Olive Coast** (Greece; rooms 9, 14-16, 45, 46; see the world guide in `AGENTS.md`) as a total redo, one
-patch, then stop for the user's review. Then the other clusters in id order.
+Every cluster is redone (rooms 0-55). All were checked in room renders and sprite sheets only; a live-game pass over all
+of them is what is left, after the user's review.
 
 ## How the user works
 
-- Hyrum applies one patch at a time with `git apply` and reviews it. Deliver one patch built against what he already has
-  (keep a clone of his last applied state and diff against it), with no stray files and no deletions of files he removed.
-  Check it applies to a fresh clone and builds with `cargo check --locked`. Do not push.
-- Replies are short and professional, no emojis; offer the next step in one line. He sends corrections as plain sentences.
-- He has limited tokens: be efficient, skip needless tests (see `AGENTS.md`).
+- Applies one patch at a time with `git apply` and reviews it: build against his last applied state, no stray files, check
+  it applies to a fresh clone and builds with `cargo check --locked`. Do not push.
+- Replies short and professional, no emojis, one-line offer for the next step. Limited tokens: skip needless tests.
 
-## What he likes and dislikes
+## Taste
 
-- **Finished, solid, 3D buildings:** a second face, roof thickness, a footing, no gaps, floating parts or misaligned
-  sections. Look at sprites enlarged. Statues and figures must have real volume and proportions, never stick figures.
-- **No people.** No NPCs anywhere yet (coming later): only animals. The hero is the only person.
-- **Not crowded.** One strong feature per area, a few supporting pieces, thin scatter. If he says "crowded", cut a third.
-- **Calm ground.** No blotchy patches, no high-contrast stains; plain turf with soft variation.
-- **Rich, specific detail** where it matters: a Roman fountain is ornate, an aqueduct has depth and a channel on top.
-- **Smooth, subtle effects**; fires inside buildings animate; colours vibrant but not neon.
-- Every building with a door is enterable, with its own interior. Doors are never blocked. Animals sort with trees.
-- Life in every room: animals, smoke, steam, birds. One tune per cluster.
+- Finished, solid 3D buildings; statues with real volume, never stick figures.
+- No people, only animals.
+- Not crowded: one strong feature per area, a few supporting pieces, thin scatter. If he says "crowded", cut a third.
+- Calm ground: soft variation, no blotches or high-contrast stains.
+- Rich, specific detail where it matters. Smooth, subtle effects; vibrant but not neon colour.
+- Every building with a door is enterable, doors never blocked, fires inside animate.
+- Life in every room (animals, smoke, steam, birds); one tune per cluster.
 
-## The standard for every cluster
+## Standard for a cluster
 
-Total redo: new silhouettes and constructions for every sprite (at least three variants of each kind), new floor plans
-with a clean layout audit, at least three ground materials per room, winding roads, a 12-frame water animation where
-there is water, life and ambient effects placed from the new art, one tune, and colour checked in the real game.
+Total redo: new silhouettes (at least three variants per kind), new floor plans with a clean audit, at least three ground
+materials per room, winding roads, a 12-frame water animation, life and ambient effects, one tune.
 
 ## Open items
 
 - [ ] Give interiors a purpose (people, items, quests) once NPCs exist.
-- [ ] Jumping: only `Rock`, `SnowRock`, `Bush`, `Barrel` and `Amphora` can be jumped (`props::low_height`).
-- [ ] Convert the remaining ambient animals (kangaroos, koi, llamas) to `creatures.rs` as their clusters are redone.
-
+- [ ] Jumping: only `Rock`, `SnowRock`, `Bush`, `Barrel`, `Amphora` can be jumped (`props::low_height`).
+- [ ] Convert the remaining ambient animals (kangaroos, koi, llamas) to `creatures.rs`.

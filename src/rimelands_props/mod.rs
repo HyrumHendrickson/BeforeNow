@@ -6,8 +6,10 @@
 
 #![allow(clippy::too_many_arguments)]
 
-mod more;
-pub use more::*;
+mod halls;
+mod ships;
+pub use halls::*;
+pub use ships::*;
 
 use crate::canvas::{Cv, Rgb, mix, rnd, shade, vnoise};
 use crate::hollows::{blades, clumps};

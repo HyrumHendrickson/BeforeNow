@@ -25,25 +25,25 @@ pub fn casts(kind: Kind) -> bool {
     use Kind::*;
     !matches!(
         kind,
-        Flags
+        PrayerFlags
+            | Barque
+            | PapyrusStand
             | Reed
             | Raft
             | Fern
             | Bonfire
-            | ChariotRuts
             | MaraeGround
             | Longboat
             | Galley
-            | Trireme
             | Waka
             | Canoe
             | Currach
             | Outrigger
             | Felucca
+            | Penteconter
             | ReedBoat
             | Junk
             | Amphora
-            | Lantern
     )
 }
 

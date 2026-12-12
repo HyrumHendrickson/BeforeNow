@@ -17,6 +17,7 @@ pub enum Species {
     Sheep,
     Deer,
     Hare,
+    /// A bison: a huge dark head and a humped shoulder.
     Bison,
     /// A fjord pony: dun, with a dark stripe down the back and an upright mane.
     Horse,

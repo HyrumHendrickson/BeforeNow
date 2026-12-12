@@ -10,7 +10,7 @@
 use super::*;
 
 /// Pixels a point rises on screen for every pixel it lies further back.
-pub(super) const SL: f32 = 0.5;
+pub(crate) const SL: f32 = 0.5;
 
 /// Lightness of each kind of face before its surface pattern is added.
 const FRONT: f32 = 0.60;
@@ -19,7 +19,7 @@ const TOP: f32 = 0.72;
 
 /// The pattern of a surface: how the lightness of a face varies across it.
 #[derive(Clone, Copy)]
-pub(super) enum Skin {
+pub(crate) enum Skin {
     /// Cut stone in courses `bw` wide and `bh` tall.
     Ashlar(f32, f32),
     /// Small bricks.
@@ -37,7 +37,7 @@ pub(super) enum Skin {
 }
 
 /// Lightness change for `skin` at face coordinates (`u` along, `v` up), in pixels.
-pub(super) fn pat(skin: Skin, u: f32, v: f32, seed: u32) -> f32 {
+pub(crate) fn pat(skin: Skin, u: f32, v: f32, seed: u32) -> f32 {
     match skin {
         Skin::Ashlar(bw, bh) => {
             let row = (v / bh).floor();
@@ -125,7 +125,7 @@ pub(super) fn pat(skin: Skin, u: f32, v: f32, seed: u32) -> f32 {
 }
 
 /// A sprite being assembled: the canvas and the screen position of the ground point under the front centre.
-pub(super) struct Sc {
+pub(crate) struct Sc {
     pub cv: Cv,
     pub ox: f32,
     pub oy: f32,
@@ -164,6 +164,38 @@ impl Sc {
             }
         }
         finish(out, self.ox as i32 - x0, self.oy as i32 - y0)
+    }
+
+    /// A box whose walls lean in as they rise: half width `hwb` at the foot and `hwt` at the top, from depth `d0` to `d1`
+    /// (the front stays upright), and from height `z0` to `z1`. The east wall leans in with it, so every receding edge still
+    /// slopes by the game's one angle.
+    pub fn frustum(
+        &mut self,
+        (hwb, hwt): (f32, f32),
+        (d0, d1): (f32, f32),
+        (z0, z1): (f32, f32),
+        pal: &Pal,
+        skin: Skin,
+        seed: u32,
+    ) {
+        let s = self;
+        let (a, b, c, d) = (s.p(hwb, d0, z0), s.p(hwb, d1, z0), s.p(hwt, d1, z1), s.p(hwt, d0, z1));
+        let (ox, oy) = (s.ox, s.oy);
+        s.cv.poly_with(&[a, b, c, d], |px, py| {
+            let z = (z1 - (py as f32 + 0.5 - (oy - z1))).clamp(z0, z1);
+            let u = px as f32 + 0.5 - ox;
+            let l = 0.30 + pat(skin, u * 0.7, z - z0, seed + 11) * 0.6 - (z1 - z) / (z1 - z0).max(1.0) * 0.05;
+            pal[tone(l, px, py, 0.3)]
+        });
+        s.top(-hwt, hwt, d0, d1, z1, pal, Skin::Polished, seed);
+        s.front_poly(d0, &[(-hwt, z1), (hwt, z1), (hwb, z0), (-hwb, z0)], pal, skin, 0.60, seed);
+        // a lit lip along the top of the front, a dark corner down the right, a contact line at the foot
+        let (l, r) = (s.p(-hwt, d0, z1), s.p(hwt, d0, z1));
+        s.cv.line(l.0 as i32, l.1 as i32, r.0 as i32 - 1, r.1 as i32, pal[5]);
+        let (bl, br) = (s.p(-hwb, d0, z0), s.p(hwb, d0, z0));
+        s.cv.line(r.0 as i32 - 1, r.1 as i32, br.0 as i32 - 1, br.1 as i32, pal[1]);
+        s.cv.line(bl.0 as i32, bl.1 as i32, br.0 as i32 - 1, br.1 as i32, pal[1]);
+        s.cv.line(l.0 as i32, l.1 as i32, bl.0 as i32, bl.1 as i32, pal[4]);
     }
 
     /// A face standing at depth `d`, facing south, from `x0` to `x1` and `z0` to `z1`.
@@ -662,4 +694,4 @@ impl Sc {
 }
 
 /// The ground ellipse ratio: circles on the ground are drawn this much shallower than wide.
-pub(super) const FLAT: f32 = 0.40;
+pub(crate) const FLAT: f32 = 0.40;

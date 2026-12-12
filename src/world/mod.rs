@@ -11,9 +11,9 @@ pub use bake::*;
 
 use crate::canvas::*;
 use crate::hollows;
-use crate::marble;
+use crate::look;
+use crate::olive;
 use crate::props::{self, Kind};
-use crate::rimelands;
 use macroquad::prelude::*;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -63,26 +63,30 @@ impl Side {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[allow(dead_code)]
 pub enum Theme {
     Forest,
     Downs,
+    /// Prairie grass and cold lakes.
+    Prairie,
     Lotus,
     China,
     /// Red earth, gum trees and a turquoise sea.
     Outback,
+    /// Red rock and desert scrub.
+    Canyon,
     /// A pale coral sand cay.
     Cay,
+    /// A coral lagoon: painted like the Long Cloud Isles.
+    Lagoon,
     /// Lush fern country with dark volcanic sand.
     Pacific,
     Viking,
-    #[allow(dead_code)] // rooms of these themes arrive in later stages
     Egypt,
+    Mesopotamia,
     Marble,
     Greece,
     Japan,
     Himalaya,
-    #[allow(dead_code)]
     Maya,
     /// Snow and ice under a pale sky.
     Arctic,
@@ -124,20 +128,36 @@ pub struct Prop {
 }
 
 #[derive(Clone, Debug)]
-#[allow(dead_code)]
 pub enum Water {
     /// The sea along the west edge; the shore wanders around `edge`.
-    Sea { edge: f32 },
+    Sea {
+        edge: f32,
+    },
     /// The sea along the north edge.
-    NorthSea { edge: f32 },
+    NorthSea {
+        edge: f32,
+    },
     /// The sea along the east edge.
-    EastSea { edge: f32 },
+    EastSea {
+        edge: f32,
+    },
     /// The river or sea along the south edge.
-    SouthSea { edge: f32 },
-    #[allow(dead_code)]
-    Pond { cx: f32, cy: f32, rx: f32, ry: f32 },
+    SouthSea {
+        edge: f32,
+    },
+    Pond {
+        cx: f32,
+        cy: f32,
+        rx: f32,
+        ry: f32,
+    },
     /// Sea everywhere except an island (an ellipse of land).
-    Island { cx: f32, cy: f32, rx: f32, ry: f32 },
+    Island {
+        cx: f32,
+        cy: f32,
+        rx: f32,
+        ry: f32,
+    },
 }
 
 /// Things painted straight onto the ground.
@@ -159,6 +179,9 @@ pub enum Mark {
     Mountains,
     /// A deep ravine with a ragged rim; everything east of `x0` is chasm.
     Chasm { x0: f32 },
+    /// A raised rock or terrace: a cliff face `h` tall below the top edge at `y` from `x0` to `x1`, a stair cut across
+    /// it where `stair` says, dressed in fitted blocks when `polygonal`.
+    Cliff { x0: f32, x1: f32, y: f32, h: f32, polygonal: bool, stair: Option<(f32, f32)> },
 }
 
 /// A place to board a boat. All points are art pixels.
@@ -179,7 +202,6 @@ pub struct Dock {
 
 #[derive(Clone, Debug)]
 pub struct Room {
-    #[allow(dead_code)]
     pub id: usize,
     pub name: &'static str,
     pub theme: Theme,
@@ -382,44 +404,6 @@ impl Room {
 // ground painting
 // ---------------------------------------------------------------------------------------------------------------
 
-fn band(pal: &[Rgb], v: f32, x: i32, y: i32) -> Rgb {
-    let n = pal.len() as f32;
-    let k = (v * n + dither(x, y) * 0.5).floor() as i32;
-    pal[k.clamp(0, pal.len() as i32 - 1) as usize]
-}
-
-fn terrain(theme: Theme, x: i32, y: i32, seed: u32) -> Rgb {
-    terrain_with(theme, x, y, seed, fbm(x as f32, y as f32, 64.0, seed))
-}
-
-fn path_colors(theme: Theme) -> [Rgb; 4] {
-    match theme {
-        Theme::Forest => [[70, 52, 36], [92, 68, 46], [112, 84, 56], [132, 102, 70]],
-        Theme::China => [[150, 142, 128], [172, 164, 148], [192, 184, 166], [212, 204, 184]],
-        Theme::Outback => [[168, 128, 90], [190, 148, 104], [208, 168, 122], [224, 186, 140]],
-        Theme::Cay => [[196, 176, 128], [210, 190, 142], [224, 206, 158], [236, 218, 174]],
-        Theme::Pacific => [[104, 92, 80], [126, 112, 98], [148, 134, 114], [170, 156, 132]],
-        Theme::Lotus => [[176, 150, 112], [200, 176, 136], [220, 198, 158], [236, 218, 182]],
-        Theme::Downs => [[150, 140, 112], [176, 166, 134], [198, 190, 156], [218, 212, 180]],
-        Theme::Viking => [[104, 92, 80], [126, 112, 96], [148, 132, 112], [168, 152, 128]],
-        Theme::Egypt => [[170, 134, 90], [186, 150, 102], [200, 166, 114], [214, 182, 128]],
-        Theme::Marble => [[140, 130, 116], [166, 154, 136], [190, 178, 158], [208, 196, 174]],
-        Theme::Greece => [[170, 166, 154], [196, 192, 180], [220, 216, 204], [238, 234, 224]],
-        Theme::Japan => [[140, 138, 132], [164, 162, 156], [188, 186, 180], [210, 208, 202]],
-        Theme::Himalaya => [[96, 80, 62], [118, 98, 76], [140, 118, 90], [160, 138, 108]],
-        Theme::Maya => [[112, 78, 50], [134, 96, 62], [156, 116, 76], [176, 138, 94]],
-        Theme::Arctic => [[150, 166, 186], [176, 192, 210], [200, 214, 228], [222, 232, 242]],
-    }
-}
-
-fn plaza_colors(theme: Theme) -> [Rgb; 4] {
-    match theme {
-        Theme::Forest | Theme::Maya | Theme::Downs => [[98, 96, 86], [120, 118, 104], [142, 140, 122], [164, 162, 140]],
-        Theme::Japan => [[150, 148, 142], [188, 186, 178], [204, 202, 194], [220, 218, 212]],
-        t => path_colors(t),
-    }
-}
-
 fn dist_to_segment(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let l2 = dx * dx + dy * dy;
@@ -452,31 +436,8 @@ pub fn smooth_path(pts: &[(f32, f32)]) -> Vec<(f32, f32)> {
     out
 }
 
-fn stamp_flower(cv: &mut Cv, x: i32, y: i32, petal: Rgb) {
-    cv.set(x, y + 1, [40, 96, 44]);
-    cv.set(x, y, petal);
-    cv.set(x - 1, y - 1, petal);
-    cv.set(x + 1, y - 1, petal);
-    cv.set(x, y - 2, petal);
-    cv.set(x, y - 1, [250, 214, 72]);
-}
-
-fn stamp_tuft(cv: &mut Cv, x: i32, y: i32, light: Rgb, dark: Rgb) {
-    cv.set(x, y, dark);
-    cv.set(x, y - 1, light);
-    cv.set(x + 1, y - 2, light);
-    cv.set(x - 1, y - 1, dark);
-}
-
-fn stamp_pebble(cv: &mut Cv, x: i32, y: i32, base: Rgb) {
-    let p = ramp(base);
-    cv.rect(x, y, 3, 2, p[2]);
-    cv.set(x, y, p[3]);
-    cv.rect(x + 1, y + 2, 3, 1, shade(p[1], 0.9));
-}
-
-/// One frame of a room's ground.
-#[allow(dead_code)]
+/// One frame of a room's ground, for the tests.
+#[cfg(test)]
 pub fn paint_ground(room: &Room, phase: u32) -> Cv {
     paint_rest(room, paint_base(room), phase)
 }
@@ -550,19 +511,9 @@ enum Baked {
     Sprite { key: (Kind, u32), w: u16, h: u16, rgba: Vec<u8>, ox: i32, oy: i32 },
 }
 
-/// The GPU side: one ground texture per room (two for rooms with moving water) and the prop sprites.
-/// Frames in the water's wave loop.
-const WATER_FRAMES: u32 = 4;
-
-/// How many frames a room's water animation has: the redone rooms use more, cross-faded when drawn.
+/// How many frames a room's water animation has (cross-faded when drawn).
 pub fn frames_for(room: &Room) -> usize {
-    if room.water.is_empty() {
-        1
-    } else if hollows::redone(room.theme) {
-        12
-    } else {
-        WATER_FRAMES as usize
-    }
+    if room.water.is_empty() { 1 } else { 12 }
 }
 
 /// How opaque a tree's crown should be: `crown` is its area (left, top, right, bottom, art pixels) and `hero` is where
@@ -582,35 +533,13 @@ impl Room {
     }
 }
 
-/// Radius (render pixels) of a prop's contact shadow, or none for things that float or lie flat.
-fn shadow_radius(kind: Kind, tex_w: f32) -> Option<f32> {
-    use Kind::*;
-    let w = match kind {
-        Raft | Outrigger | Spinifex | Flags | Reed | Lantern | Barrel | Fern => return None,
-        ForestTree | Cherry | Pine | Spruce | Birch | SnowPine | Palm | Cypress | Olive | Jungle | AncientOak | Gum => {
-            tex_w * 0.3
-        }
-        Bamboo | Bush => tex_w * 0.34,
-        k => {
-            let fp = props::footprint(k);
-            if fp.is_empty() {
-                return None;
-            }
-            let (a, b) = fp.iter().fold((f32::MAX, f32::MIN), |(a, b), f| (a.min(f.0), b.max(f.2)));
-            (b - a) * 0.55
-        }
-    };
-    Some((w * 2.0).clamp(10.0, 300.0))
-}
-
 /// How far (radians) a prop rocks in the wind. Trunks are pinned at their base.
 fn sway_of(kind: Kind) -> f32 {
     use Kind::*;
     match kind {
-        ForestTree | Cherry | Olive | Jungle | AncientOak | Gum => 0.014,
+        ForestTree | Jungle | Gum => 0.014,
         Pine | Spruce | Birch | SnowPine | Cypress => 0.009,
-        Palm => 0.022,
-        Bamboo | Reed => 0.03,
+        Reed => 0.03,
         Bush | Fern | Spinifex => 0.012,
         _ => 0.0,
     }

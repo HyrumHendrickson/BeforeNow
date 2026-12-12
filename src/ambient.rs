@@ -70,21 +70,36 @@ pub fn draw(room: &Room, t: f32) {
             }
             Kind::Charcoal if p.v % 3 != 2 => smoke(p.x - 4.0, p.y - 34.0, t, 4, [150, 164, 178], 0.7, p.x as i32 + 1),
             Kind::Roundhouse => smoke(p.x, p.y - 76.0, t, 4, [214, 210, 204], 0.8, p.x as i32 + 3),
-            Kind::Lighthouse => beacon(p.x, p.y - 118.0, t),
             Kind::Pharos => {
                 let (dx, dy) = crate::marble_props::beacon_at(p.v);
                 beacon(p.x + dx, p.y - dy, t)
             }
             Kind::ForumFountain if p.v % 4 == 0 => fountain(p.x, p.y - 80.0, t),
             Kind::Taberna if p.v % 3 == 1 => smoke(p.x + 46.0, p.y - 76.0, t, 4, [190, 186, 182], 0.7, p.x as i32 + 2),
-            Kind::Fountain => fountain(p.x, p.y - 42.0, t),
             Kind::Bathhouse => {
                 for (i, (dx, dy)) in crate::marble_props::bath_steam(p.v).iter().enumerate() {
                     smoke(p.x + dx, p.y + dy, t, 6, [244, 248, 252], 0.9, p.x as i32 + i as i32 * 5);
                 }
             }
-            Kind::Flags => flutter(p.x, p.y, t),
-            Kind::Torii if room.in_water(p.x, p.y) => ripples(p.x, p.y, t),
+            Kind::Altar => {
+                let (dx, dy) = [(8.0, 24.0), (0.0, 36.0), (1.0, 28.0)][(p.v % 3) as usize];
+                fire(p.x + dx, p.y - dy, 0.8, t, p.x as i32);
+                smoke(p.x + dx, p.y - dy - 6.0, t, 4, [176, 172, 168], 0.7, p.x as i32 + 3);
+            }
+            Kind::MayaHouse if p.v % 3 != 1 => smoke(p.x, p.y - 62.0, t, 4, [200, 196, 190], 0.7, p.x as i32),
+            Kind::MudHut if p.v % 3 == 0 => smoke(p.x - 14.0, p.y - 34.0, t, 4, [200, 196, 190], 0.6, p.x as i32),
+            Kind::Rampart if p.v % 3 == 2 => fire(p.x + 7.0, p.y - 92.0, 0.4, t, p.x as i32),
+            Kind::LampPillar if p.v % 3 < 2 => {
+                // the lamps burn: a small flame in each of the top ring's niches
+                let (z, xs): (f32, [f32; 3]) =
+                    if p.v % 3 == 0 { (76.0, [-7.0, 0.0, 7.0]) } else { (92.0, [-4.6, 0.0, 4.6]) };
+                for (i, x) in xs.into_iter().enumerate() {
+                    fire(p.x + x - 3.0, p.y - z, 0.3, t, p.x as i32 + i as i32 * 7);
+                }
+            }
+            Kind::CubeHouse if p.v % 3 == 1 => smoke(p.x + 38.0, p.y - 70.0, t, 4, [200, 196, 190], 0.7, p.x as i32),
+            Kind::ToriiGate if room.in_water(p.x, p.y) => ripples(p.x, p.y, t),
+            Kind::StoneLantern => fire(p.x - 3.0, p.y - [60.0, 36.0, 62.0][(p.v % 3) as usize], 0.25, t, p.x as i32),
             Kind::Cauldron => smoke(p.x, p.y - 34.0, t, 4, [190, 236, 160], 0.8, p.x as i32),
             _ => {}
         }
@@ -104,8 +119,8 @@ pub fn draw(room: &Room, t: f32) {
         }
     }
     match room.theme {
-        Theme::Viking | Theme::Downs => wind(t, room.seed, 16, [244, 248, 255]),
-        Theme::Egypt => {
+        Theme::Viking | Theme::Downs | Theme::Prairie => wind(t, room.seed, 16, [244, 248, 255]),
+        Theme::Egypt | Theme::Mesopotamia => {
             wind(t, room.seed, 22, [238, 214, 160]);
             soar(t, room.seed);
         }
@@ -115,7 +130,7 @@ pub fn draw(room: &Room, t: f32) {
             wind(t, room.seed, 12, [240, 246, 255]);
         }
         Theme::Forest => leaves(t, room.seed, 16, &[[104, 160, 60], [186, 170, 64], [160, 104, 52], [84, 132, 70]]),
-        Theme::Outback | Theme::Cay => wind(t, room.seed, 10, [240, 200, 150]),
+        Theme::Outback | Theme::Canyon | Theme::Cay | Theme::Lagoon => wind(t, room.seed, 10, [240, 200, 150]),
         Theme::Japan => leaves(t, room.seed, 22, &[[250, 190, 206], [244, 150, 180], [255, 226, 232]]),
         _ => {}
     }
@@ -497,34 +512,6 @@ fn haka(x: f32, y: f32, t: f32) {
         } else {
             dot(wx - 5.0, y - 17.0 + bob, 2.0, 7.0, skin);
             dot(wx + 4.0, y - 17.0 + bob, 2.0, 7.0, skin);
-        }
-    }
-}
-
-/// The cloth of a string of prayer flags: sixteen small flags in five colours that ripple in turn along the line, with
-/// a strong gust now and then. The poles and string are part of the prop's sprite.
-fn flutter(px: f32, py: f32, t: f32) {
-    let cols: [[u8; 3]; 5] = [[56, 112, 214], [244, 244, 240], [214, 54, 46], [64, 150, 76], [244, 200, 52]];
-    let n = 16;
-    for i in 0..n {
-        let k = i as f32 / (n - 1) as f32;
-        let x = px - 58.0 + k * 116.0;
-        let y = py - 70.0 + 12.0 + 10.0 * (1.0 - (k * 2.0 - 1.0).powi(2)) + 1.0;
-        let gust = 0.6 + 0.4 * (t * 0.7 + k * 3.0).sin();
-        let wave = (t * 4.0 - k * 9.0).sin() * gust;
-        let c = cols[i % 5];
-        let h = 9.0 + wave * 1.5;
-        // a flag is a short column of cloth that streams a little to one side as it ripples
-        for r in 0..h as i32 {
-            let sway = (r as f32 / 9.0) * wave * 2.2;
-            let shade = if r > h as i32 - 3 { 0.78 } else { 1.0 };
-            dot(
-                x + sway,
-                y + r as f32,
-                5.0,
-                1.0,
-                rgba((c[0] as f32 * shade) as u8, (c[1] as f32 * shade) as u8, (c[2] as f32 * shade) as u8, 1.0),
-            );
         }
     }
 }

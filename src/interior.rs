@@ -32,18 +32,43 @@ pub fn enterable(k: Kind) -> bool {
             | Basilica
             | Taberna
             | WaysideTomb
-            | Temple
-            | Tholos
-            | WhiteHouse
+            | GreekTemple
+            | Gompa
+            | WheelHouse
+            | Mausoleum
+            | NileHouse
+            | TempleHall
+            | Caracol
+            | MayaHouse
+            | Wharenui
+            | Fale
+            | Badgir
+            | Apadana
+            | Pavilion
+            | Wigwam
+            | BarkLonghouse
+            | Pueblo
+            | CliffDwelling
+            | RockShelter
+            | BarkHut
+            | ShrineHall
+            | Tenshu
+            | Minka
+            | FivePagoda
+            | ImperialHall
+            | TierPagoda
+            | TeaPavilion
+            | Hypostyle
+            | RockTomb
+            | Gopura
+            | Vimana
+            | RoundTemple
+            | Treasury
+            | CubeHouse
+            | Windmill
             | Bathhouse
             | Tipi
             | Igloo
-            | TeaHouse
-            | PalaceHall
-            | Monastery
-            | Pagoda
-            | Castle
-            | Watchtower
             | Barrow
             | ShipMound
     )
@@ -56,7 +81,8 @@ pub fn label(k: Kind) -> &'static str {
         Longhouse => "HALL",
         Smithy => "FORGE",
         Naust => "BOAT SHED",
-        Roundhouse | MudHut | Tipi | Igloo => "HOME",
+        Roundhouse | MudHut | NileHouse | Minka | BarkHut | MayaHouse | Fale | Badgir | Wigwam | Pueblo | Tipi
+        | Igloo => "HOME",
         Barrow | ShipMound => "BURIAL MOUND",
         Bathhouse => "BATHS",
         Taberna => "SHOP",
@@ -64,7 +90,24 @@ pub fn label(k: Kind) -> &'static str {
         Basilica => "BASILICA",
         ForumTemple => "SHRINE",
         Villa => "VILLA",
-        Temple | Tholos | Monastery | Pagoda => "SHRINE",
+        GreekTemple | RoundTemple => "SHRINE",
+        Treasury => "TREASURY",
+        Gompa => "MONASTERY",
+        WheelHouse | Gopura | Vimana | Hypostyle => "SHRINE",
+        ImperialHall => "HALL",
+        ShrineHall | FivePagoda => "SHRINE",
+        Tenshu => "CASTLE",
+        TeaPavilion => "TEA HOUSE",
+        RockTomb => "TOMB",
+        TempleHall | Caracol => "TEMPLE",
+        Wharenui => "MEETING HOUSE",
+        Apadana => "AUDIENCE HALL",
+        Pavilion => "PAVILION",
+        BarkLonghouse => "LONGHOUSE",
+        CliffDwelling => "DWELLING",
+        RockShelter => "SHELTER",
+        Mausoleum => "TOMB",
+        Windmill => "MILL",
         _ => "HOUSE",
     }
 }
@@ -86,13 +129,17 @@ enum Style {
 fn style(k: Kind) -> Style {
     use Kind::*;
     match k {
-        Longhouse => Style::Hall,
-        Roundhouse | MudHut | Tipi | Igloo => Style::Hut,
-        Barrow | ShipMound | WaysideTomb => Style::Mound,
+        Longhouse | Wharenui | BarkLonghouse => Style::Hall,
+        Roundhouse | MudHut | NileHouse | Minka | BarkHut | MayaHouse | Fale | Badgir | Wigwam | Pueblo
+        | CliffDwelling | Tipi | Igloo => Style::Hut,
+        Barrow | ShipMound | WaysideTomb | RockTomb | RockShelter => Style::Mound,
         Villa => Style::Atrium,
         Bathhouse => Style::Baths,
         Taberna => Style::Shop,
-        ForumTemple | Basilica => Style::Cella,
+        ForumTemple | Basilica | GreekTemple | RoundTemple | Treasury | WheelHouse | Mausoleum | Gopura | Vimana
+        | Hypostyle => Style::Cella,
+        CubeHouse => Style::Hut,
+        Windmill => Style::Workshop,
         Smithy => Style::Workshop,
         Naust => Style::Boatshed,
         _ => Style::Grand,
@@ -103,9 +150,9 @@ fn style(k: Kind) -> Style {
 fn look(theme: Theme) -> (Rgb, Rgb, Rgb, Rgb) {
     match theme {
         Theme::Viking => ([112, 82, 60], [128, 96, 68], [82, 58, 44], [150, 56, 48]),
-        Theme::Forest | Theme::Downs => ([188, 168, 126], [140, 108, 76], [98, 72, 52], [58, 98, 150]),
+        Theme::Forest | Theme::Downs | Theme::Prairie => ([188, 168, 126], [140, 108, 76], [98, 72, 52], [58, 98, 150]),
         Theme::Marble | Theme::Greece => ([214, 200, 176], [196, 188, 176], [150, 120, 96], [150, 40, 48]),
-        Theme::Egypt => ([212, 178, 124], [190, 156, 108], [150, 108, 70], [46, 110, 150]),
+        Theme::Egypt | Theme::Mesopotamia => ([212, 178, 124], [190, 156, 108], [150, 108, 70], [46, 110, 150]),
         Theme::China | Theme::Japan => ([204, 176, 136], [160, 124, 88], [120, 52, 44], [176, 48, 44]),
         Theme::Arctic => ([176, 196, 214], [160, 170, 180], [98, 84, 80], [60, 100, 150]),
         Theme::Himalaya | Theme::Lotus => ([196, 150, 104], [150, 110, 80], [120, 60, 50], [176, 60, 56]),
@@ -868,22 +915,42 @@ mod tests {
             Kind::ShipMound,
             Kind::MudHut,
             Kind::Villa,
-            Kind::Temple,
-            Kind::Tholos,
-            Kind::WhiteHouse,
             Kind::Bathhouse,
             Kind::Tipi,
             Kind::Igloo,
-            Kind::TeaHouse,
-            Kind::PalaceHall,
-            Kind::Monastery,
-            Kind::Pagoda,
-            Kind::Castle,
-            Kind::Watchtower,
             Kind::ForumTemple,
             Kind::Basilica,
             Kind::Taberna,
             Kind::WaysideTomb,
+            Kind::Gompa,
+            Kind::WheelHouse,
+            Kind::Mausoleum,
+            Kind::Gopura,
+            Kind::Vimana,
+            Kind::NileHouse,
+            Kind::Hypostyle,
+            Kind::RockTomb,
+            Kind::ImperialHall,
+            Kind::TierPagoda,
+            Kind::TeaPavilion,
+            Kind::ShrineHall,
+            Kind::Tenshu,
+            Kind::Minka,
+            Kind::FivePagoda,
+            Kind::RockShelter,
+            Kind::BarkHut,
+            Kind::TempleHall,
+            Kind::Caracol,
+            Kind::MayaHouse,
+            Kind::Wharenui,
+            Kind::Fale,
+            Kind::Badgir,
+            Kind::Apadana,
+            Kind::Pavilion,
+            Kind::Wigwam,
+            Kind::BarkLonghouse,
+            Kind::Pueblo,
+            Kind::CliffDwelling,
         ];
         for k in kinds {
             assert!(enterable(k));
