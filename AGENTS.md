@@ -18,7 +18,7 @@ pixel resolution. Exploration and looking are the point.
   animals, colours). Colour, life and small animation come before systems.
 - **Solid, finished art.** Every building and monument must look like a real 3D object (a second face, roof thickness, a
   footing) with no gaps, floating parts or misaligned sections. Look at sprites enlarged before sending anything.
-- **Animals only.** There are no people (NPCs) anywhere yet; they come later. The only human is the hero. Statues are fine.
+- **Almost no people.** The only NPC so far is the old druid of the Mistletoe Grove (`Room::npcs`, drawn with the druid hero rig, no dialogue yet). The hero is the only other human. Statues are fine.
 - **Invented names.** Every name the player sees is invented; real references live only in this file and in code comments.
 - **Procedural art.** No image assets; everything is painted in code.
 - **A consistent world.** Places lie where their real counterparts lie; boats follow a compass rule.

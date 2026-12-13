@@ -239,6 +239,7 @@ pub struct Heroes {
     pal: Vec<Vec<[Color; 4]>>,
     world: RefCell<Target>,
     live: RefCell<Target>,
+    npc: RefCell<Target>,
     still: Vec<Texture2D>,
 }
 
@@ -281,6 +282,7 @@ impl Heroes {
             pal,
             world: RefCell::new(Target::new(WORLD.0, WORLD.1, WORLD.2, WORLD.3)),
             live: RefCell::new(Target::new(MENU.0, MENU.1, MENU.2, MENU.3)),
+            npc: RefCell::new(Target::new(WORLD.0, WORLD.1, WORLD.2, WORLD.3)),
             still: Vec::new(),
         };
         // One finished picture of every hero for menus that show several at once.
@@ -308,7 +310,16 @@ impl Heroes {
     /// Draw a hero in the world (native pixels) with the feet at `feet`, `z` pixels in the air.
     /// `facing` is an angle in radians (0 = east, pi/2 = towards the viewer).
     pub fn draw_world(&self, ch: usize, pose: &Pose, facing: f32, feet: Vec2, z: f32) -> Anchors {
-        let mut t = self.world.borrow_mut();
+        self.draw_in(&self.world, ch, pose, facing, feet, z)
+    }
+
+    /// Draw a standing person who is not the hero (its own texture, so it never mixes with the hero's in a batch).
+    pub fn draw_npc(&self, ch: usize, facing: f32, feet: Vec2) {
+        self.draw_in(&self.npc, ch, &crate::anim::idle(ch), facing, feet, 0.0);
+    }
+
+    fn draw_in(&self, cell: &RefCell<Target>, ch: usize, pose: &Pose, facing: f32, feet: Vec2, z: f32) -> Anchors {
+        let mut t = cell.borrow_mut();
         let yaw = snap_yaw(std::f32::consts::FRAC_PI_2 - facing);
         let a = self.render(ch, pose, yaw, WORLD_K, &mut t);
         // snap to the 2x2 pixel grid so the hero never shimmers between pixel phases

@@ -849,6 +849,7 @@ pub fn build(kind: Kind, v: u32, theme: Theme, seed: u32) -> Inside {
         marks: Vec::new(),
         ambient: Vec::new(),
         critters: Vec::new(),
+        npcs: Vec::new(),
     };
     Inside { room, art, door, flames }
 }

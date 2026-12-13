@@ -62,8 +62,8 @@ pub(super) fn mistletoe_grove(ex: &[Vec<Exit>]) -> Room {
     // the floor of the circle is bare worn stone
     b.room.plazas.push((R::new(c.0 - 56.0, c.1 - 30.0, c.0 + 56.0, c.1 + 30.0), true));
     b.reserve.push(R::new(380.0, 230.0, 580.0, 366.0));
-    // a cauldron on its tripod at the heart, ringed by standing stones with the ways in left open
-    b.put(Kind::Cauldron, c.0, c.1 + 10.0);
+    // an old druid stands at the heart, ringed by standing stones with the ways in left open
+    b.npc(c.0, c.1 + 10.0);
     for (k, deg) in [30.0f32, 135.0, 225.0, 330.0].iter().enumerate() {
         let a = deg.to_radians();
         b.put_v(Kind::StandingStone, c.0 + a.cos() * 98.0, c.1 + 8.0 + a.sin() * 56.0, k as u32);

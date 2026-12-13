@@ -206,6 +206,8 @@ pub struct Room {
     pub ambient: Vec<crate::ambient::Ambient>,
     /// Animals that wander about the room (see `creatures`).
     pub critters: Vec<crate::creatures::Spawn>,
+    /// People who stand about the room (feet in art pixels); each also blocks the ground it stands on.
+    pub npcs: Vec<(f32, f32)>,
 }
 
 impl Water {

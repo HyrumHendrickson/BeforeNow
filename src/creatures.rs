@@ -64,6 +64,20 @@ pub struct Critter {
     /// Counts decisions, so each one draws fresh random numbers.
     epoch: u32,
     seed: u32,
+    /// Hits it can still take; at zero it lies dead.
+    pub hp: i32,
+    /// Seconds it keeps running after a blow, whatever the hero does.
+    panic: f32,
+}
+
+/// How many blows an animal takes before it dies.
+fn toughness(s: Species) -> i32 {
+    match s {
+        Species::Hare => 1,
+        Species::Sheep | Species::Goat | Species::Deer => 2,
+        Species::Horse => 3,
+        Species::Bison => 4,
+    }
 }
 
 /// Walking speed (art pixels a second) and how close the hero may come before the animal moves off.
@@ -93,7 +107,34 @@ impl Critter {
             anim: 0.0,
             epoch: seed % 97,
             seed,
+            hp: toughness(sp.species),
+            panic: 0.0,
         }
+    }
+
+    pub fn dead(&self) -> bool {
+        self.hp <= 0
+    }
+
+    /// A blow from the hero at `from` (art pixels): the animal bolts away from them, or dies.
+    pub fn strike(&mut self, room: &Room, from: Vec2) {
+        self.hp -= 1;
+        if self.dead() {
+            self.act = Act::Rest;
+            return;
+        }
+        let d = (self.pos - from).normalize_or_zero();
+        let d = if d == Vec2::ZERO { vec2(self.dir, 0.0) } else { d };
+        self.act = Act::Flee;
+        self.panic = 3.5;
+        self.timer = 3.5;
+        let mut t = self.pos + d * 260.0;
+        t = vec2(t.x.clamp(50.0, 910.0), t.y.clamp(64.0, 490.0));
+        // a way that runs into something solid would stall at once: aim at the free ground that is farthest instead
+        if room.blocked(t) {
+            t = self.pos + d * 120.0;
+        }
+        self.target = t;
     }
 
     fn pick_target(&mut self, room: &Room) {
@@ -111,10 +152,14 @@ impl Critter {
 
     /// Advance by `dt` seconds; `hero` is the hero's feet in art pixels.
     pub fn update(&mut self, room: &Room, hero: Vec2, dt: f32) {
+        if self.dead() {
+            return;
+        }
+        self.panic = (self.panic - dt).max(0.0);
         let (speed, shy) = traits(self.species);
         let away = self.pos - hero;
         let near = away.length() < shy && away.y.abs() < shy * 0.8;
-        if near && self.act != Act::Flee {
+        if near && self.act != Act::Flee && self.panic <= 0.0 {
             self.act = Act::Flee;
             self.timer = 1.4;
             let d = away.normalize_or_zero();
@@ -142,14 +187,22 @@ impl Critter {
             }
             Act::Walk | Act::Flee => {
                 let fleeing = self.act == Act::Flee;
-                let v = speed * if fleeing { 2.4 } else { 1.0 };
+                let v = speed
+                    * if self.panic > 0.0 {
+                        3.4
+                    } else if fleeing {
+                        2.4
+                    } else {
+                        1.0
+                    };
                 let to = self.target - self.pos;
                 let step = v * dt;
                 // a hare moves in bounds: fast in the air, hardly at all as it crouches or lands
                 let hop =
                     if self.species == Species::Hare { [0.1, 1.6, 1.6, 0.3][(self.anim as usize) % 4] } else { 1.0 };
                 self.anim += dt * if self.species == Species::Hare { 7.0 } else { 0.0 };
-                if to.length() < 2.0 || (fleeing && self.timer <= 0.0 && away.length() > shy * 1.3) {
+                if to.length() < 2.0 || (fleeing && self.panic <= 0.0 && self.timer <= 0.0 && away.length() > shy * 1.3)
+                {
                     self.act = Act::Graze;
                     self.timer = 2.0 + rnd(self.epoch as i32, 4, self.seed) * 5.0;
                 } else {
@@ -446,9 +499,16 @@ impl Gfx {
 
     /// Draw one animal; its feet are at `c.pos` (art pixels).
     pub fn draw(&self, c: &Critter) {
+        self.draw_at(c, c.pos, 0.0);
+    }
+
+    /// Draw one animal with its feet at `pos` and `lift` art pixels in the air (a carried body is lifted).
+    pub fn draw_at(&self, c: &Critter, pos: Vec2, lift: f32) {
         let Some(t) = self.tex.get(&(c.species, c.pose())) else { return };
         let (w, h) = (t.width(), t.height());
-        let (x, y) = ((c.pos.x.round() - w / 2.0) * 2.0, (c.pos.y.round() - (FEET + 1) as f32 - c.lift()) * 2.0);
+        let sink = if c.dead() && lift == 0.0 { 12.0 } else { 0.0 };
+        let (x, y) =
+            ((pos.x.round() - w / 2.0) * 2.0, (pos.y.round() - (FEET + 1) as f32 - c.lift() - lift) * 2.0 + sink);
         let rx = match c.species {
             Species::Bison => 28.0,
             Species::Deer => 20.0,
@@ -459,8 +519,8 @@ impl Gfx {
         };
         for (k, a) in [(1.0, 0.07), (0.8, 0.07), (0.6, 0.08)] {
             draw_ellipse(
-                c.pos.x * 2.0 + rx * 0.2,
-                c.pos.y * 2.0 - 2.0,
+                pos.x * 2.0 + rx * 0.2,
+                pos.y * 2.0 - 2.0,
                 rx * k,
                 rx * 0.26 * k,
                 0.0,
@@ -472,7 +532,14 @@ impl Gfx {
             x,
             y,
             WHITE,
-            DrawTextureParams { dest_size: Some(vec2(w * 2.0, h * 2.0)), flip_x: c.dir < 0.0, ..Default::default() },
+            DrawTextureParams {
+                dest_size: Some(vec2(w * 2.0, h * 2.0)),
+                flip_x: c.dir < 0.0,
+                // a dead animal lies on its side, pivoting about the middle of its body
+                rotation: if c.dead() { -c.dir * 1.45 } else { 0.0 },
+                pivot: if c.dead() { Some(vec2(x + w, y + (FEET - 8) as f32 * 2.0)) } else { None },
+                ..Default::default()
+            },
         );
     }
 }
@@ -558,6 +625,26 @@ mod tests {
             sheep.update(room, hero, 0.05);
         }
         assert!((sheep.pos - hero).length() > 30.0, "the sheep stayed beside the hero");
+    }
+
+    #[test]
+    fn a_struck_animal_bolts_and_a_dead_one_stays_put() {
+        let rooms = crate::rooms::build();
+        let room = &rooms[0];
+        let mut deer = Critter::new(&room.critters[0], 5);
+        let hero = deer.pos + vec2(-10.0, 0.0);
+        deer.strike(room, hero);
+        assert!(!deer.dead());
+        let start = deer.pos;
+        for _ in 0..40 {
+            deer.update(room, vec2(-900.0, -900.0), 0.05);
+        }
+        assert!((deer.pos - start).length() > 40.0, "the struck deer did not run");
+        deer.strike(room, hero);
+        assert!(deer.dead());
+        let at = deer.pos;
+        deer.update(room, hero, 1.0);
+        assert_eq!(deer.pos, at);
     }
 
     /// `BN_CRITTERS=/tmp/c.ppm cargo test dump_critters` writes every pose of every animal on a green sheet.

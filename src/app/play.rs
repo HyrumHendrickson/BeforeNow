@@ -2,6 +2,44 @@ use crate::*;
 
 // Playing, doors and interiors, the map, voyages and the pause menu.
 impl App {
+    /// Blows land halfway through a swing; the grab key lifts the nearest dead animal or puts the carried one down.
+    fn fight_and_carry(&mut self, room: &Room, hero: Vec2) {
+        let p = &mut self.player;
+        if let Some(t) = p.swing {
+            let w = CHARS[p.character].weapon;
+            if !p.hit_done && t / w.duration() >= 0.4 {
+                p.hit_done = true;
+                let fwd = dir_vec(p.facing);
+                let reach = 14.0 + w.length() * 0.3;
+                for c in self.critters.iter_mut().filter(|c| !c.dead()) {
+                    let d = c.pos - hero;
+                    if d.length() < reach && d.normalize_or_zero().dot(fwd) > 0.25 {
+                        c.strike(room, hero);
+                    }
+                }
+            }
+        }
+        if self.controls.pressed(Action::Grab) && !self.player.airborne && self.player.swing.is_none() {
+            if let Some(c) = self.carried.take() {
+                let mut c = c;
+                let ahead = hero + dir_vec(self.player.facing) * 14.0;
+                c.pos = if room.blocked(ahead) { hero } else { ahead };
+                self.critters.push(c);
+            } else {
+                let near = self
+                    .critters
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, c)| c.dead() && (c.pos - hero).length() < 28.0)
+                    .min_by(|a, b| (a.1.pos - hero).length().total_cmp(&(b.1.pos - hero).length()))
+                    .map(|(i, _)| i);
+                if let Some(i) = near {
+                    self.carried = Some(self.critters.remove(i));
+                }
+            }
+        }
+    }
+
     pub(crate) fn playing(&mut self, a: &Assets, mouse: Vec2, click: bool, dt: f32) {
         self.play_secs += dt;
         self.banner = (self.banner - dt).max(0.0);
@@ -23,6 +61,8 @@ impl App {
         for c in &mut self.critters {
             c.update(room, hero, dt);
         }
+        self.player.carrying = self.carried.is_some();
+        self.fight_and_carry(room, hero);
         let mut near_dock = None;
         let mut near_house = None;
         if self.voyage.is_some() {
@@ -113,7 +153,7 @@ impl App {
         if self.options.help_text {
             let k = &self.controls;
             let hint = format!(
-                "{}/{}/{}/{} MOVE  {}/{} TURN  {} CROUCH  {} JUMP  {} ATTACK  {} PAUSE",
+                "{}/{}/{}/{} MOVE  {}/{} TURN  {} CROUCH  {} JUMP  {} ATTACK  {} GRAB  {} PAUSE",
                 k.hint(Action::Forward),
                 k.hint(Action::StrafeLeft),
                 k.hint(Action::Backward),
@@ -123,6 +163,7 @@ impl App {
                 k.hint(Action::Crouch),
                 k.hint(Action::Jump),
                 k.hint(Action::Attack),
+                k.hint(Action::Grab),
                 k.hint(Action::Pause),
             );
             let hsc = if text_w(&hint, 2.0) > VW - 40.0 { 1.0 } else { 2.0 };

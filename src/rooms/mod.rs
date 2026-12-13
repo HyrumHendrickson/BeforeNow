@@ -259,6 +259,7 @@ impl B {
                 marks: Vec::new(),
                 ambient: Vec::new(),
                 critters: Vec::new(),
+                npcs: Vec::new(),
             },
             n: 0,
             reserve: Vec::new(),
@@ -321,6 +322,12 @@ impl B {
             boat,
             to,
         });
+    }
+
+    /// An old druid who stands at (x, y) and keeps still; the ground under his feet is solid.
+    fn npc(&mut self, x: f32, y: f32) {
+        self.room.npcs.push((x, y));
+        self.room.extra.push(R::new(x - 7.0, y - 5.0, x + 7.0, y + 1.0));
     }
 
     /// A wandering animal that starts at (x, y) and roams within `range` of it.

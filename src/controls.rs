@@ -23,11 +23,12 @@ pub enum Action {
     Jump,
     Attack,
     Use,
+    Grab,
     Pause,
     Map,
 }
 
-pub const ACTIONS: [Action; 12] = [
+pub const ACTIONS: [Action; 13] = [
     Action::Forward,
     Action::Backward,
     Action::StrafeLeft,
@@ -38,6 +39,7 @@ pub const ACTIONS: [Action; 12] = [
     Action::Jump,
     Action::Attack,
     Action::Use,
+    Action::Grab,
     Action::Pause,
     Action::Map,
 ];
@@ -55,6 +57,7 @@ impl Action {
             Action::Jump => "JUMP",
             Action::Attack => "ATTACK",
             Action::Use => "USE / BOARD",
+            Action::Grab => "GRAB / DROP",
             Action::Pause => "PAUSE",
             Action::Map => "WORLD MAP",
         }
@@ -73,6 +76,7 @@ impl Action {
             Action::Jump => "jump",
             Action::Attack => "attack",
             Action::Use => "use",
+            Action::Grab => "grab",
             Action::Pause => "pause",
             Action::Map => "map",
         }
@@ -150,6 +154,7 @@ impl Default for Controls {
             (Action::Jump, KeyCode::Up),
             (Action::Attack, KeyCode::Space),
             (Action::Use, KeyCode::E),
+            (Action::Grab, KeyCode::R),
             (Action::Pause, KeyCode::P),
             (Action::Map, KeyCode::M),
         ];

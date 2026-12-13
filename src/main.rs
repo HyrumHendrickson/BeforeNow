@@ -80,6 +80,9 @@ fn dir_vec(angle: f32) -> Vec2 {
 // Player
 // ---------------------------------------------------------------------------
 
+/// The roster place of the druid hero, whose robes the old druid of the sacred forest wears.
+const DRUID: usize = 3;
+
 struct Player {
     character: usize,
     pos: Vec2, // ground position of the feet
@@ -94,6 +97,8 @@ struct Player {
     move_local: Vec2,    // movement relative to the facing (forwards, left) as a fraction of full speed
     turn: f32,           // +1 turning left, -1 turning right, 0 not turning
     swing: Option<f32>,  // seconds into a weapon swing
+    hit_done: bool,      // this swing has already struck (or missed)
+    carrying: bool,      // a dead animal is on the hero's shoulders: no swinging
     windup: Option<f32>, // seconds left squatting before a jump
     landing: f32,        // seconds left recovering from a landing
     dust: Vec<Dust>,
@@ -142,6 +147,8 @@ impl Player {
             move_local: Vec2::ZERO,
             turn: 0.0,
             swing: None,
+            hit_done: false,
+            carrying: false,
             windup: None,
             landing: 0.0,
             dust: Vec::new(),
@@ -321,8 +328,9 @@ impl Player {
                 return;
             }
 
-            if ctl.pressed(Action::Attack) && !self.crouching && self.swing.is_none() {
+            if ctl.pressed(Action::Attack) && !self.crouching && !self.carrying && self.swing.is_none() {
                 self.swing = Some(0.0);
+                self.hit_done = false;
             }
 
             if ctl.pressed(Action::Jump) && !self.crouching && self.swing.is_none() && self.landing <= 0.0 {
@@ -452,6 +460,8 @@ struct App {
     settings_from: Scene,
     critters: Vec<creatures::Critter>,
     critters_room: Option<usize>,
+    /// The dead animal the hero is carrying; it goes with them from room to room.
+    carried: Option<creatures::Critter>,
     critter_gfx: creatures::Gfx,
     music: music::Player,
     room: usize,
@@ -543,6 +553,7 @@ impl App {
             settings_from: Scene::Title,
             critters: Vec::new(),
             critters_room: None,
+            carried: None,
             critter_gfx: creatures::Gfx::bake(),
             music: music::Player::silent(),
             room: 0,
@@ -705,10 +716,16 @@ impl App {
         let hero_y = self.player.pos.y / 2.0;
         let hero = vec2(self.player.pos.x / 2.0, hero_y);
         let here = self.critters_room == Some(self.room);
-        let mut order: Vec<(f32, Option<&creatures::Critter>)> = vec![(hero_y, None)];
-        if here {
-            order.extend(self.critters.iter().map(|c| (c.pos.y, Some(c))));
+        enum Who<'a> {
+            Hero,
+            Critter(&'a creatures::Critter),
+            Druid(Vec2),
         }
+        let mut order: Vec<(f32, Who)> = vec![(hero_y, Who::Hero)];
+        if here {
+            order.extend(self.critters.iter().map(|c| (c.pos.y, Who::Critter(c))));
+        }
+        order.extend(room.npcs.iter().map(|n| (n.1, Who::Druid(vec2(n.0, n.1)))));
         order.sort_by(|p, q| p.0.total_cmp(&q.0));
         let split = room.split_at(hero_y);
         let mut drawn = 0;
@@ -721,8 +738,20 @@ impl App {
                 drawn = upto;
             }
             match who {
-                Some(c) => self.critter_gfx.draw(c),
-                None => self.player.draw(&a.heroes),
+                Who::Critter(c) => self.critter_gfx.draw(c),
+                Who::Druid(at) => {
+                    draw_shadow(at.x * 2.0, at.y * 2.0, 0.0);
+                    a.heroes.draw_npc(DRUID, std::f32::consts::FRAC_PI_2, at * 2.0);
+                }
+                Who::Hero => {
+                    self.player.draw(&a.heroes);
+                    if let Some(c) = &self.carried {
+                        // slung over the shoulders, head towards the way the hero faces
+                        let mut c = c.clone();
+                        c.dir = if dir_vec(self.player.facing).x < 0.0 { -1.0 } else { 1.0 };
+                        self.critter_gfx.draw_at(&c, hero, 22.0 + self.player.z / 2.0);
+                    }
+                }
             }
         }
         a.world.draw_props(room, drawn..room.props.len(), self.t, Some(hero));
