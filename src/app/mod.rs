@@ -1,2 +1,10 @@
+pub(crate) mod camp;
+pub(crate) mod dragon;
+mod hunt;
+mod keep;
 mod menus;
 mod play;
+mod quest;
+pub(crate) mod sea;
+mod tombs;
+pub(crate) mod trials;

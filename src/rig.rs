@@ -109,6 +109,8 @@ pub struct Pose {
     pub head: Vec3,
     pub arm: [Arm; 2],
     pub leg: [Leg; 2],
+    /// Leave the weapon out of the picture (a hero playing the flute, an old druid without his staff).
+    pub bare: bool,
 }
 
 impl Arm {
@@ -145,6 +147,7 @@ impl Pose {
             head: self.head.lerp(o.head, t),
             arm: [self.arm[0].lerp(&o.arm[0], t), self.arm[1].lerp(&o.arm[1], t)],
             leg: [self.leg[0].lerp(&o.leg[0], t), self.leg[1].lerp(&o.leg[1], t)],
+            bare: o.bare,
         }
     }
 }

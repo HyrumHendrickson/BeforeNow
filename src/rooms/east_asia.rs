@@ -53,6 +53,7 @@ pub(super) fn pearl_tomb(ex: &[Vec<Exit>]) -> Room {
 
 pub(super) fn stair_ghats(ex: &[Vec<Exit>]) -> Room {
     let mut b = B::new(STAIR_GHATS, "THE LAMP TEMPLE", Theme::Lotus, 838, ex);
+    b.folk(crate::characters::MONK, 400.0, 330.0);
     b.room.water.push(Water::SouthSea { edge: 120.0 });
     b.room.path_w = 28.0;
     let (n, w) = (side_exit(&b, Side::N), side_exit(&b, Side::W));
@@ -79,7 +80,7 @@ pub(super) fn long_wall(ex: &[Vec<Exit>]) -> Room {
     let mut b = B::new(LONG_WALL, "THE LONG WALL", Theme::China, 616, ex);
     b.room.path_w = 28.0;
     let c = (480.0, 320.0);
-    for side in [Side::W, Side::S, Side::E] {
+    for side in [Side::N, Side::W, Side::S, Side::E] {
         let e = side_exit(&b, side);
         b.room.paths.push(from_gap(&e, c));
     }
@@ -106,9 +107,10 @@ pub(super) fn long_wall(ex: &[Vec<Exit>]) -> Room {
 pub(super) fn vermilion_palace(ex: &[Vec<Exit>]) -> Room {
     let mut b = B::new(VERMILION_PALACE, "THE VERMILION PALACE", Theme::China, 626, ex);
     b.room.path_w = 28.0;
-    let (n, e) = (side_exit(&b, Side::N), side_exit(&b, Side::E));
-    b.room.paths.push(from_gap(&n, (480.0, 310.0)));
-    b.room.paths.push(from_gap(&e, (480.0, 310.0)));
+    for side in [Side::N, Side::E, Side::S] {
+        let e = side_exit(&b, side);
+        b.room.paths.push(from_gap(&e, (480.0, 310.0)));
+    }
     b.reserve.push(R::new(440.0, 56.0, 530.0, 470.0));
     b.put(Kind::Pailou, 480.0, 150.0);
     b.put(Kind::PalaceHall, 285.0, 280.0);
@@ -178,6 +180,7 @@ pub(super) fn mist_river(ex: &[Vec<Exit>]) -> Room {
     }
     b.put(Kind::Lantern, 640.0, 290.0);
     b.put(Kind::Lantern, 640.0, 350.0);
+    b.folk(crate::characters::SAGE, 540.0, 360.0);
     b.room.ambient.push(Ambient::Mist);
     b.border(&[Side::N, Side::W], &[(Kind::Bamboo, 0.6), (Kind::Bush, 0.2), (Kind::Rock, 0.2)], 24.0);
     let land = R::new(44.0, 90.0, 690.0, 400.0);
@@ -242,6 +245,7 @@ pub(super) fn sacred_peak(ex: &[Vec<Exit>]) -> Room {
 
 pub(super) fn white_heron(ex: &[Vec<Exit>]) -> Room {
     let mut b = B::new(WHITE_HERON, "CASTLE OF THE WHITE HERON", Theme::Japan, 676, ex);
+    b.folk(crate::characters::SENSEI, 420.0, 340.0);
     b.room.water.push(Water::SouthSea { edge: 110.0 });
     b.south_pier(400.0, Kind::Raft, vec![(TIDE_LANDING, 2), (FERN_WOOD, 2)]);
     b.room.path_w = 24.0;
@@ -290,5 +294,34 @@ pub(super) fn quiet_garden(ex: &[Vec<Exit>]) -> Room {
     b.scatter(&[(Kind::Cherry, 1.0)], 12, WALK, 14.0);
     b.scatter(&[(Kind::Bamboo, 1.0)], 4, WALK, 12.0);
     b.scatter(&[(Kind::Bush, 1.0)], 6, WALK, 8.0);
+    b.done()
+}
+
+/// The ancient dragon's lair: a bare scorched cavern mouth of karst pillars, with the dragon coiled at the far end.
+pub(super) fn dragon_lair(ex: &[Vec<Exit>]) -> Room {
+    let mut b = B::new(DRAGON_LAIR, "THE DRAGON'S LAIR", Theme::China, 686, ex);
+    b.clear_art = true;
+    b.room.path_w = 40.0;
+    let s = side_exit(&b, Side::S);
+    b.room.paths.push(from_gap(&s, (480.0, 400.0)));
+    b.room.paths.push(vec![(480.0, 400.0), (480.0, 220.0)]);
+    b.reserve.push(R::new(60.0, 170.0, 900.0, 500.0));
+    // the course: boulders to weave between, so that every lane of fire has a place to hide behind
+    for (x, y) in [
+        (262.0, 410.0),
+        (700.0, 410.0),
+        (408.0, 340.0),
+        (552.0, 340.0),
+        (190.0, 280.0),
+        (770.0, 280.0),
+        (335.0, 230.0),
+        (625.0, 230.0),
+    ] {
+        b.put(Kind::Boulder, x, y);
+    }
+    b.put(Kind::Karst, 110.0, 250.0);
+    b.put(Kind::Karst, 850.0, 250.0);
+    b.room.ambient.push(Ambient::Mist);
+    b.border(&[Side::N, Side::W, Side::E, Side::S], &[(Kind::Rock, 0.6), (Kind::Boulder, 0.4)], 24.0);
     b.done()
 }

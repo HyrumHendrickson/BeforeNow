@@ -13,6 +13,8 @@ pub(super) fn high_citadel(ex: &[Vec<Exit>]) -> Room {
         b.put(if (x as i32 / 10) % 2 == 0 { Kind::BrokenColumn } else { Kind::Column }, x, y);
     }
     b.put(Kind::Statue, 640.0, 380.0);
+    // a hoplite before the temple
+    b.folk(4, 400.0, 310.0);
     b.border(&[Side::S, Side::W, Side::E], &[(Kind::Olive, 0.45), (Kind::Cypress, 0.3), (Kind::Rock, 0.25)], 28.0);
     let land = R::new(44.0, 90.0, 916.0, 500.0);
     b.scatter(&[(Kind::Olive, 1.0)], 14, land, 14.0);
@@ -94,6 +96,8 @@ pub(super) fn oracle_cliff(ex: &[Vec<Exit>]) -> Room {
     for (x, y) in [(660.0, 140.0), (668.0, 420.0), (330.0, 160.0), (300.0, 420.0)] {
         b.put(Kind::Column, x, y);
     }
+    let s = side_exit(&b, Side::S);
+    b.room.paths.push(from_gap(&s, (500.0, 292.0)));
     b.put(Kind::Statue, 600.0, 360.0);
     b.put(Kind::Amphora, 420.0, 350.0);
     b.border(&[Side::N, Side::S, Side::W], &[(Kind::Olive, 0.45), (Kind::Cypress, 0.3), (Kind::Rock, 0.25)], 28.0);
@@ -168,6 +172,8 @@ pub(super) fn reed_landing(ex: &[Vec<Exit>]) -> Room {
     }
     b.put(Kind::Amphora, 330.0, 350.0);
     b.put(Kind::Amphora, 346.0, 356.0);
+    // a sun-priest by the river path
+    b.folk(2, 430.0, 340.0);
     b.border(&[Side::S, Side::E, Side::W], &[(Kind::SandRock, 0.55), (Kind::Palm, 0.45)], 30.0);
     let land = R::new(44.0, 130.0, 916.0, 500.0);
     b.scatter(&[(Kind::SandRock, 0.6), (Kind::Rock, 0.4)], 7, land, 10.0);
@@ -197,6 +203,7 @@ pub(super) fn great_peaks(ex: &[Vec<Exit>]) -> Room {
 
 pub(super) fn hall_of_pillars(ex: &[Vec<Exit>]) -> Room {
     let mut b = B::new(HALL_OF_PILLARS, "THE HALL OF PILLARS", Theme::Egypt, 333, ex);
+    b.folk(crate::characters::PRIEST, 480.0, 330.0);
     b.room.path_w = 28.0;
     let (n, e) = (side_exit(&b, Side::N), side_exit(&b, Side::E));
     b.room.paths.push(from_gap(&n, (480.0, 270.0)));
@@ -326,5 +333,36 @@ pub(super) fn great_river(ex: &[Vec<Exit>]) -> Room {
     b.border(&[Side::N, Side::S, Side::W, Side::E], &[(Kind::SandRock, 0.55), (Kind::Palm, 0.45)], 30.0);
     b.scatter(&[(Kind::SandRock, 0.5), (Kind::Rock, 0.5)], 6, WALK, 10.0);
     b.scatter(&[(Kind::Palm, 1.0)], 4, WALK, 14.0);
+    b.done()
+}
+
+/// The games field below the Oracle Cliff: a long running track between two pairs of columns, statues of victors, and the
+/// philosopher, who teaches only those with a strong body.
+pub(super) fn running_field(ex: &[Vec<Exit>]) -> Room {
+    let mut b = B::new(RUNNING_FIELD, "THE RUNNING FIELD", Theme::Greece, 545, ex);
+    b.room.path_w = 34.0;
+    let n = side_exit(&b, Side::N);
+    b.room.paths.push(from_gap(&n, (480.0, 300.0)));
+    b.room.paths.push(vec![(90.0, 300.0), (480.0, 300.0), (870.0, 300.0)]);
+    b.reserve.push(R::new(60.0, 240.0, 900.0, 360.0));
+    // the start and finish: a pair of columns each, with a victor's statue beyond
+    for x in [112.0, 846.0] {
+        b.put(Kind::Column, x, 262.0);
+        b.put(Kind::Column, x, 346.0);
+    }
+    b.put(Kind::Statue, 250.0, 190.0);
+    b.put(Kind::Statue, 710.0, 190.0);
+    b.put(Kind::Amphora, 330.0, 400.0);
+    b.put(Kind::Amphora, 346.0, 406.0);
+    b.folk(crate::characters::THINKER, 480.0, 190.0);
+    b.border(
+        &[Side::N, Side::S, Side::W, Side::E],
+        &[(Kind::Olive, 0.45), (Kind::Cypress, 0.3), (Kind::Rock, 0.25)],
+        28.0,
+    );
+    let land = R::new(44.0, 90.0, 916.0, 500.0);
+    b.scatter(&[(Kind::Olive, 1.0)], 6, land, 14.0);
+    b.scatter(&[(Kind::Cypress, 1.0)], 4, land, 14.0);
+    b.scatter(&[(Kind::Rock, 1.0)], 4, land, 8.0);
     b.done()
 }

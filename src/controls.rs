@@ -26,9 +26,11 @@ pub enum Action {
     Grab,
     Pause,
     Map,
+    Flute,
+    Dance,
 }
 
-pub const ACTIONS: [Action; 13] = [
+pub const ACTIONS: [Action; 15] = [
     Action::Forward,
     Action::Backward,
     Action::StrafeLeft,
@@ -42,6 +44,8 @@ pub const ACTIONS: [Action; 13] = [
     Action::Grab,
     Action::Pause,
     Action::Map,
+    Action::Flute,
+    Action::Dance,
 ];
 
 impl Action {
@@ -60,6 +64,8 @@ impl Action {
             Action::Grab => "GRAB / DROP",
             Action::Pause => "PAUSE",
             Action::Map => "WORLD MAP",
+            Action::Flute => "PLAY FLUTE",
+            Action::Dance => "DANCE",
         }
     }
 
@@ -79,6 +85,8 @@ impl Action {
             Action::Grab => "grab",
             Action::Pause => "pause",
             Action::Map => "map",
+            Action::Flute => "flute",
+            Action::Dance => "dance",
         }
     }
 
@@ -157,6 +165,8 @@ impl Default for Controls {
             (Action::Grab, KeyCode::R),
             (Action::Pause, KeyCode::P),
             (Action::Map, KeyCode::M),
+            (Action::Flute, KeyCode::F),
+            (Action::Dance, KeyCode::G),
         ];
         for (a, k) in defaults {
             binds[a.index()][0] = Some(k);
@@ -178,6 +188,11 @@ impl Controls {
     /// Was any key bound to the action pressed this frame?
     pub fn pressed(&self, a: Action) -> bool {
         self.binds[a.index()].iter().flatten().any(|&k| is_key_pressed(k))
+    }
+
+    /// Was any key bound to the action released this frame?
+    pub fn released(&self, a: Action) -> bool {
+        self.binds[a.index()].iter().flatten().any(|&k| macroquad::input::is_key_released(k))
     }
 
     /// Bind (or clear, with `None`) one slot. A key can only do one thing, so it

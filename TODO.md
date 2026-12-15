@@ -39,6 +39,7 @@ there is water, life and ambient effects placed from the new art, one tune, and 
 
 ## Open items
 
+- [ ] **Next update:** add a Viking NPC (Rimelands) who teaches the player how to butcher animals (what a carcass can be cut into; the first use for the bodies the hero carries).
 - [ ] Give interiors a purpose (people, items, quests) once NPCs exist.
 - [ ] Jumping: only `Rock`, `SnowRock`, `Bush`, `Barrel` and `Amphora` can be jumped (`props::low_height`).
 - [ ] Convert the remaining ambient animals (kangaroos, koi, llamas) to `creatures.rs` as their clusters are redone.

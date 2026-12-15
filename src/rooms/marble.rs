@@ -22,6 +22,8 @@ pub(super) fn grand_forum(ex: &[Vec<Exit>]) -> Room {
     b.put_v(Kind::ForumFountain, 380.0, 360.0, 0);
     b.put_v(Kind::ForumColumn, 640.0, 360.0, 0);
     b.critter(Species::Sheep, 860.0, 400.0, 40.0);
+    // a legionary on the forum
+    b.folk(1, 400.0, 330.0);
     b.border(&[Side::S, Side::W, Side::E], &MARBLE_WOOD, 52.0);
     b.border(&[Side::N], &[(Kind::Cypress, 0.7), (Kind::StonePine, 0.3)], 56.0);
     b.scatter(&[(Kind::StonePine, 0.5), (Kind::Cypress, 0.5)], 2, WALK, 14.0);
@@ -31,6 +33,7 @@ pub(super) fn grand_forum(ex: &[Vec<Exit>]) -> Room {
 
 pub(super) fn triumphal_way(ex: &[Vec<Exit>]) -> Room {
     let mut b = B::new(TRIUMPHAL_WAY, "THE TRIUMPHAL WAY", Theme::Marble, 414, ex);
+    b.folk(crate::characters::SENATOR, 560.0, 330.0);
     b.clear_art = true;
     b.room.path_w = 28.0;
     let (e, s) = (side_exit(&b, Side::E), side_exit(&b, Side::S));

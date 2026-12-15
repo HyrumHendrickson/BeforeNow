@@ -251,6 +251,45 @@ pub fn render(track: Track) -> Vec<i16> {
     mix.iter().map(|v| (v / peak * 0.8 * 32767.0) as i16).collect()
 }
 
+/// The druid's flute tune: exactly `TUNE_SECS` long, so that it loops cleanly while a key is held.
+pub fn render_flute() -> Vec<i16> {
+    // (MIDI note, beats): a slow, winding phrase in D dorian that comes to rest on the tonic
+    const TUNE: [(u8, f32); 15] = [
+        (74, 1.0),
+        (77, 1.0),
+        (81, 2.0),
+        (79, 1.0),
+        (77, 1.0),
+        (74, 2.0),
+        (76, 1.0),
+        (77, 1.0),
+        (81, 1.0),
+        (84, 1.0),
+        (81, 2.0),
+        (79, 1.0),
+        (77, 1.0),
+        (76, 1.0),
+        (74, 3.0),
+    ];
+    let beat = crate::druid::TUNE_SECS / 20.0;
+    let total = (crate::druid::TUNE_SECS * RATE as f32) as usize;
+    let mut lead = Voice::new(total);
+    let mut at = 0.0;
+    for (n, b) in TUNE {
+        lead.note(at, b * beat * 0.92, hz(n), 0.6, Kind::Flute);
+        // a soft low drone under the phrase gives the tone some body
+        lead.note(at, b * beat * 0.92, hz(n - 12), 0.12, Kind::Flute);
+        at += b * beat;
+    }
+    let delay = (beat * 1.5 * RATE as f32) as usize;
+    let mut mix = lead.samples.clone();
+    for i in 0..total {
+        mix[(i + delay) % total] += lead.samples[i] * 0.25;
+    }
+    let peak = mix.iter().fold(0.0f32, |m, v| m.max(v.abs())).max(1e-3);
+    mix.iter().map(|v| (v / peak * 0.85 * 32767.0) as i16).collect()
+}
+
 /// Wrap mono 16-bit samples in a WAV file.
 pub fn wav(samples: &[i16]) -> Vec<u8> {
     let data = samples.len() as u32 * 2;
@@ -278,6 +317,8 @@ pub struct Player {
     green_hollows: Option<Sound>,
     rimelands: Option<Sound>,
     marble: Option<Sound>,
+    flute: Option<Sound>,
+    flute_on: bool,
     now: Option<Track>,
     volume: f32,
     /// The volume last sent to the mixer, so that a steady tune sends nothing.
@@ -287,7 +328,16 @@ pub struct Player {
 impl Player {
     /// A player that makes no sound (until the real one is loaded).
     pub fn silent() -> Player {
-        Player { green_hollows: None, rimelands: None, marble: None, now: None, volume: 0.0, sent: -1.0 }
+        Player {
+            green_hollows: None,
+            rimelands: None,
+            marble: None,
+            flute: None,
+            flute_on: false,
+            now: None,
+            volume: 0.0,
+            sent: -1.0,
+        }
     }
 
     pub async fn load() -> Player {
@@ -295,7 +345,23 @@ impl Player {
         let green_hollows = load_sound_from_bytes(&bytes).await.ok();
         let rimelands = load_sound_from_bytes(&wav(&render(Track::Rimelands))).await.ok();
         let marble = load_sound_from_bytes(&wav(&render(Track::Marble))).await.ok();
-        Player { green_hollows, rimelands, marble, now: None, volume: 0.0, sent: -1.0 }
+        let flute = load_sound_from_bytes(&wav(&render_flute())).await.ok();
+        Player { green_hollows, rimelands, marble, flute, flute_on: false, now: None, volume: 0.0, sent: -1.0 }
+    }
+
+    /// Start or stop the flute (it loops while on). It is heard at a fixed volume, whatever the music is set to.
+    pub fn flute(&mut self, on: bool) {
+        if on == self.flute_on {
+            return;
+        }
+        self.flute_on = on;
+        if let Some(s) = &self.flute {
+            if on {
+                play_sound(s, PlaySoundParams { looped: true, volume: 0.8 });
+            } else {
+                stop_sound(s);
+            }
+        }
     }
 
     fn sound(&self, t: Track) -> Option<&Sound> {

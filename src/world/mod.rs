@@ -190,6 +190,8 @@ pub struct Room {
     /// Low obstacles with their heights (see `props::low_height`): solid on foot, but a high enough jump clears them.
     pub soft: Vec<(R, f32)>,
     pub water: Vec<Water>,
+    /// How far into the water (art pixels) the hero may wade; 0 keeps all water out of reach.
+    pub wade: f32,
     /// Walkable planks and bridges laid over water.
     pub decks: Vec<R>,
     /// Paved or dirt paths as polylines.
@@ -208,6 +210,8 @@ pub struct Room {
     pub critters: Vec<crate::creatures::Spawn>,
     /// People who stand about the room (feet in art pixels); each also blocks the ground it stands on.
     pub npcs: Vec<(f32, f32)>,
+    /// Figures who stand in the room and watch the hero: (figure in `characters::CHARS`, x, y). One to a room.
+    pub folk: Vec<(usize, f32, f32)>,
 }
 
 impl Water {
@@ -288,7 +292,7 @@ impl Room {
             let mut x = 0.0;
             while x < AW as f32 {
                 let w = 12.0;
-                let wet = self.water.iter().any(|wt| wt.depth(x + 12.0, yc, self.seed) > 1.0);
+                let wet = self.water.iter().any(|wt| wt.depth(x + 12.0, yc, self.seed) > 1.0 + self.wade);
                 if wet {
                     let r = R::new(x, y, x + w, y + step);
                     if !self.decks.iter().any(|d| d.hits(&r)) {

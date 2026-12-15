@@ -6,8 +6,6 @@ use std::path::Path;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Options {
-    /// Whether the world map can be opened. Off by default.
-    pub world_map: bool,
     /// Whether the line of key hints is shown along the bottom of the screen. On by default.
     pub help_text: bool,
     /// Music volume: 0 is off, 1 low, 2 medium, 3 high. Low by default.
@@ -16,7 +14,7 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Options { world_map: false, help_text: true, music: 1 }
+        Options { help_text: true, music: 1 }
     }
 }
 
@@ -40,12 +38,7 @@ impl Options {
     }
 
     pub fn encode(&self) -> String {
-        format!(
-            "# Before Now options\nworld_map={}\nhelp_text={}\nmusic={}\n",
-            on_off(self.world_map),
-            on_off(self.help_text),
-            self.music.min(3)
-        )
+        format!("# Before Now options\nhelp_text={}\nmusic={}\n", on_off(self.help_text), self.music.min(3))
     }
 
     /// Parse a config file. Anything missing or invalid keeps its default.
@@ -54,7 +47,6 @@ impl Options {
         for line in s.lines() {
             let Some((k, v)) = line.trim().split_once('=') else { continue };
             match k.trim() {
-                "world_map" => o.world_map = is_on(v),
                 "help_text" => o.help_text = is_on(v),
                 "music" => {
                     if let Ok(n) = v.trim().parse::<u8>() {
@@ -89,25 +81,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_map_is_off_by_default() {
-        assert!(!Options::default().world_map);
-        assert!(!Options::decode("").world_map);
-        assert!(!Options::decode("garbage\nworld_map=maybe\n").world_map);
-    }
-
-    #[test]
     fn the_help_text_is_on_by_default_and_old_files_keep_it() {
         assert!(Options::default().help_text);
         assert!(Options::decode("").help_text);
         // a file written before the setting existed
-        assert!(Options::decode("# Before Now options\nworld_map=on\n").help_text);
+        assert!(Options::decode("# Before Now options\nhelp_text=on\n").help_text);
         assert!(!Options::decode("help_text=off\n").help_text);
     }
 
     #[test]
     fn music_defaults_to_low_cycles_and_survives_bad_values() {
         assert_eq!(Options::default().music, 1);
-        assert_eq!(Options::decode("world_map=on\n").music, 1);
+        assert_eq!(Options::decode("help_text=on\n").music, 1);
         assert_eq!(Options::decode("music=0\n").music, 0);
         assert_eq!(Options::decode("music=9\n").music, 3);
         assert_eq!(Options::decode("music=loud\n").music, 1);
@@ -125,7 +110,7 @@ mod tests {
 
     #[test]
     fn roundtrip_and_file() {
-        let on = Options { world_map: true, help_text: false, music: 3 };
+        let on = Options { help_text: false, music: 3 };
         assert_eq!(Options::decode(&on.encode()), on);
         assert_eq!(Options::decode(&Options::default().encode()), Options::default());
         let dir = std::env::temp_dir().join(format!("bn_opt_{}", std::process::id()));

@@ -10,6 +10,11 @@ pub enum Weapon {
     Khopesh,
     Staff,
     Spear,
+    Longsword,
+    /// A knotted oak club: Arthur's first weapon.
+    Club,
+    /// Drawn and loosed: the swing is the draw and release of an arrow (see `folk.rs` for the arrow).
+    Bow,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -27,13 +32,16 @@ impl Weapon {
             Weapon::Khopesh => 0.54,
             Weapon::Staff => 0.60,
             Weapon::Spear => 0.64,
+            Weapon::Longsword => 0.5,
+            Weapon::Club => 0.56,
+            Weapon::Bow => 1.3,
         }
     }
 
     pub fn motion(self) -> Motion {
         match self {
-            Weapon::Axe | Weapon::Khopesh | Weapon::Staff => Motion::Slash,
-            Weapon::Gladius | Weapon::Spear => Motion::Thrust,
+            Weapon::Axe | Weapon::Khopesh | Weapon::Staff | Weapon::Longsword | Weapon::Club => Motion::Slash,
+            Weapon::Gladius | Weapon::Spear | Weapon::Bow => Motion::Thrust,
         }
     }
 
@@ -45,6 +53,9 @@ impl Weapon {
             Weapon::Khopesh => 36.0,
             Weapon::Staff => 46.0,
             Weapon::Spear => 52.0,
+            Weapon::Longsword => 42.0,
+            Weapon::Club => 36.0,
+            Weapon::Bow => 30.0,
         }
     }
 

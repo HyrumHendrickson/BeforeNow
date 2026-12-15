@@ -151,6 +151,19 @@ fn fire(x: f32, y: f32, size: f32, t: f32, seed: i32) {
     }
 }
 
+/// A small camp fire the hero lit: flames and a column of smoke.
+pub fn campfire(x: f32, y: f32, t: f32, seed: i32) {
+    fire(x, y - 2.0, 0.8, t, seed);
+    smoke(x, y - 14.0, t, 5, [176, 172, 168], 0.7, seed);
+}
+
+/// Thin smoke and a glowing ember over a drill that is about to catch; `k` is 0..1.
+pub fn wisp(x: f32, y: f32, t: f32, k: f32) {
+    smoke(x, y - 4.0, t, 3, [196, 192, 188], 0.2 + 0.6 * k, x as i32);
+    let glow = 0.3 + 0.7 * k;
+    dot(x - 1.0, y - 2.0, 3.0, 2.0, rgba(255, 140, 40, glow * (0.7 + 0.3 * (t * 20.0).sin())));
+}
+
 /// Glowing coals in a forge: the colour breathes and sparks jump off now and then.
 fn coals(x: f32, y: f32, w: f32, h: f32, t: f32, seed: i32) {
     let tick = (t * 8.0) as i32;

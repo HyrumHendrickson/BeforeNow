@@ -44,8 +44,8 @@ fn leg(fwd: f32, out: f32, knee: f32) -> Leg {
 pub fn ready(w: Weapon) -> Pose {
     // the weapon is held up beside the body, clear of the face
     let right = match w {
-        Weapon::Axe | Weapon::Gladius | Weapon::Khopesh => arm(0.25, 0.5, 0.0, 1.5),
-        Weapon::Staff | Weapon::Spear => Arm { grip: -0.1, ..arm(0.9, 0.3, 0.0, 1.35) },
+        Weapon::Axe | Weapon::Gladius | Weapon::Khopesh | Weapon::Longsword | Weapon::Club => arm(0.25, 0.5, 0.0, 1.5),
+        Weapon::Staff | Weapon::Spear | Weapon::Bow => Arm { grip: -0.1, ..arm(0.9, 0.3, 0.0, 1.35) },
     };
 
     Pose {
@@ -249,9 +249,47 @@ fn sample(keys: &[Key], p: f32) -> Pose {
     keys[keys.len() - 1].pose
 }
 
+/// Drawing a bow: the bow arm reaches out, the other hand draws the string back to the cheek, holds, and looses (at
+/// about three quarters of the way), then both come down.
+const BOW_GRIP: f32 = 1.57;
+
+fn bow_pose(rd: Pose, p: f32) -> Pose {
+    let up = smooth(p / 0.25) * (1.0 - smooth((p - 0.88) / 0.12));
+    let draw = smooth((p - 0.2) / 0.5);
+    let loose = smooth((p - 0.76) / 0.06);
+    let mut o = rd;
+    o.arm[1] = Arm {
+        fwd: lerp(rd.arm[1].fwd, 1.5, up),
+        out: lerp(rd.arm[1].out, 0.12, up),
+        twist: 0.0,
+        elbow: lerp(rd.arm[1].elbow, 0.12, up),
+        grip: lerp(rd.arm[1].grip, BOW_GRIP, up),
+    };
+    // the string hand reaches to the bow, then comes back to the cheek, and flies back when the string is loosed
+    let back = (draw * (1.0 - loose * 0.4)) * up;
+    o.arm[0] = Arm {
+        fwd: lerp(rd.arm[0].fwd, 1.45 - 0.2 * back, up),
+        out: lerp(rd.arm[0].out, 0.35 + 0.65 * back, up),
+        twist: 0.0,
+        elbow: lerp(rd.arm[0].elbow, 0.3 + 1.8 * back, up),
+        grip: 0.0,
+    };
+    o.torso.x = -0.06 * up;
+    o.torso.y = -0.3 * up;
+    o.head.y = 0.25 * up;
+    for l in &mut o.leg {
+        l.fwd = 0.12 * up;
+        l.out = 0.08 + 0.12 * up;
+    }
+    ground(o)
+}
+
 /// Pose of a swing at progress `p` in 0..1.
 pub fn swing_pose(w: Weapon, p: f32) -> Pose {
     let rd = ready(w);
+    if w == Weapon::Bow {
+        return bow_pose(rd, p);
+    }
     let keys = match w.motion() {
         Motion::Slash => {
             // overhead wind-up to the right, chop down across the body, follow through, recover
@@ -460,6 +498,10 @@ mod tests {
     fn the_weapon_arm_travels_during_a_swing() {
         for def in CHARS.iter() {
             let w = def.weapon;
+            if w == Weapon::Bow {
+                // an archer's arms draw and hold; the bow itself stays up
+                continue;
+            }
             let reach = |p: f32| {
                 let sk = rig::skeleton(&swing_pose(w, p), 0.0);
                 sk[rig::Bone::Weapon as usize].point(v3(0.0, -w.length(), 0.0))

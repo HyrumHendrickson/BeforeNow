@@ -16,6 +16,8 @@ mod east_asia;
 use east_asia::*;
 mod americas_mesopotamia;
 use americas_mesopotamia::*;
+mod broad_lands;
+use broad_lands::*;
 
 use crate::ambient::Ambient;
 use crate::canvas::{hash, rnd};
@@ -23,7 +25,7 @@ use crate::creatures::{Spawn, Species};
 use crate::props::{self, Kind};
 use crate::world::*;
 
-pub const ROOM_COUNT: usize = 56;
+pub const ROOM_COUNT: usize = 65;
 /// The room a new game, and an old save, starts in.
 pub const FOREST: usize = 0;
 
@@ -83,6 +85,17 @@ pub const GREAT_LAKES: usize = 52;
 pub const GREAT_PLAINS: usize = 53;
 pub const GRAND_CANYON: usize = 54;
 pub const FROZEN_SHORE: usize = 55;
+/// The games field below the Oracle Cliff: a running track, and the philosopher.
+pub const RUNNING_FIELD: usize = 60;
+pub const DRAGON_LAIR: usize = 61;
+/// The tyrant's keep in the Twin Rivers: the gate, the barracks hall and the throne hall.
+pub const KEEP_GATE: usize = 62;
+pub const BARRACKS_HALL: usize = 63;
+pub const THRONE_HALL: usize = 64;
+pub const WILD_RICE_SHALLOWS: usize = 56;
+pub const SPIRIT_FIELD: usize = 57;
+pub const CLIFF_PALACE: usize = 58;
+pub const INUKSUK_COAST: usize = 59;
 
 /// Which cluster a room belongs to, for the banner under the room name.
 pub fn cluster(id: usize) -> &'static str {
@@ -90,11 +103,11 @@ pub fn cluster(id: usize) -> &'static str {
         0..=3 => "THE GREEN HOLLOWS",
         4..=7 => "THE RIMELANDS",
         8 | 11..=13 => "THE MARBLE DOMINION",
-        9 | 14..=16 | 45 | 46 => "THE OLIVE COAST",
+        9 | 14..=16 | 45 | 46 | 60 => "THE OLIVE COAST",
         17..=20 | 47 => "THE GOLDEN RIVER",
-        24..=27 => "THE CELESTIAL COURT",
-        48..=51 => "THE TWIN RIVERS",
-        52..=55 => "THE BROAD LANDS",
+        24..=27 | 61 => "THE CELESTIAL COURT",
+        48..=51 | 62..=64 => "THE TWIN RIVERS",
+        52..=59 => "THE BROAD LANDS",
         28..=31 => "THE SUNRISE ISLES",
         32..=35 => "THE SOUTHERN REACH",
         36..=39 => "THE VINE KINGDOMS",
@@ -159,6 +172,18 @@ const LINKS: &[(usize, Side, usize)] = &[
     (GREAT_PLAINS, Side::S, PLAZA_OF_STEPS),
     (GRAND_CANYON, Side::E, FROZEN_SHORE),
     (FROZEN_SHORE, Side::S, GREAT_LAKES),
+    (GREAT_PLAINS, Side::W, SPIRIT_FIELD),
+    (GRAND_CANYON, Side::W, CLIFF_PALACE),
+    (SPIRIT_FIELD, Side::N, CLIFF_PALACE),
+    (GRAND_CANYON, Side::N, INUKSUK_COAST),
+    (FROZEN_SHORE, Side::E, WILD_RICE_SHALLOWS),
+    // the one way on foot into the Southern Reach, so that its elder can be met before anyone can sail
+    (VERMILION_PALACE, Side::S, GREAT_MONOLITH),
+    (ORACLE_CLIFF, Side::S, RUNNING_FIELD),
+    (LONG_WALL, Side::N, DRAGON_LAIR),
+    (BULL_PALACE, Side::S, KEEP_GATE),
+    (KEEP_GATE, Side::S, BARRACKS_HALL),
+    (BARRACKS_HALL, Side::S, THRONE_HALL),
 ];
 
 fn opposite(s: Side) -> Side {
@@ -250,6 +275,7 @@ impl B {
                 solids: Vec::new(),
                 soft: Vec::new(),
                 water: Vec::new(),
+                wade: 0.0,
                 decks: Vec::new(),
                 paths: Vec::new(),
                 path_w: 30.0,
@@ -260,6 +286,7 @@ impl B {
                 ambient: Vec::new(),
                 critters: Vec::new(),
                 npcs: Vec::new(),
+                folk: Vec::new(),
             },
             n: 0,
             reserve: Vec::new(),
@@ -324,10 +351,14 @@ impl B {
         });
     }
 
-    /// An old druid who stands at (x, y) and keeps still; the ground under his feet is solid.
+    /// An old druid who starts at (x, y); the game moves and draws him (`druid.rs`).
     fn npc(&mut self, x: f32, y: f32) {
         self.room.npcs.push((x, y));
-        self.room.extra.push(R::new(x - 7.0, y - 5.0, x + 7.0, y + 1.0));
+    }
+
+    /// One of the folk (a figure of `characters::CHARS`) who stands near (x, y) and watches the hero.
+    fn folk(&mut self, ch: usize, x: f32, y: f32) {
+        self.room.folk.push((ch, x, y));
     }
 
     /// A wandering animal that starts at (x, y) and roams within `range` of it.
@@ -614,6 +645,15 @@ pub fn build() -> Vec<Room> {
         great_plains(&ex),
         grand_canyon(&ex),
         frozen_shore(&ex),
+        wild_rice_shallows(&ex),
+        spirit_field(&ex),
+        cliff_palace(&ex),
+        inuksuk_coast(&ex),
+        running_field(&ex),
+        dragon_lair(&ex),
+        keep_gate(&ex),
+        barracks_hall(&ex),
+        throne_hall(&ex),
     ];
     debug_assert_eq!(rooms.len(), ROOM_COUNT);
     rooms

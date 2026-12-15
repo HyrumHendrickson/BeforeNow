@@ -205,9 +205,10 @@ fn the_coral_reef_is_reached_only_from_inside_its_cluster() {
         }
     }
     assert!(entrances >= 1, "nothing leads to the reef");
-    // the Southern Reach cannot be walked to, and is entered by sea only at Red Plains and Shell Beach
+    // the Southern Reach can be walked to only from the Vermilion Palace (where its elder teaches sailing), and is entered
+    // by sea only at Red Plains and Shell Beach
     for r in &rooms {
-        if cluster(r.id) == cluster(SHELL_BEACH) {
+        if cluster(r.id) == cluster(SHELL_BEACH) || r.id == VERMILION_PALACE {
             continue;
         }
         assert!(
@@ -312,9 +313,6 @@ fn exactly_the_island_rooms_need_a_boat() {
         SACRED_PEAK,
         WHITE_HERON,
         QUIET_GARDEN,
-        RED_PLAINS,
-        GREAT_MONOLITH,
-        SHELL_BEACH,
         CORAL_REEF,
         JUNGLE_SHORE,
         PLAZA_OF_STEPS,
@@ -331,6 +329,10 @@ fn exactly_the_island_rooms_need_a_boat() {
         GREAT_PLAINS,
         GRAND_CANYON,
         FROZEN_SHORE,
+        WILD_RICE_SHALLOWS,
+        SPIRIT_FIELD,
+        CLIFF_PALACE,
+        INUKSUK_COAST,
     ];
     assert_eq!(boat_only, expected, "the set of rooms that cannot be walked to has changed");
 }

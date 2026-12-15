@@ -67,7 +67,38 @@ pub const POS: [(i32, i32); ROOM_COUNT] = [
     (-3, -1), // Great Plains
     (-3, -2), // Grand Canyon
     (-2, -2), // Frozen Shore
+    (-1, -2), // Wild Rice Shallows
+    (-4, -1), // Spirit Field
+    (-4, -2), // Cliff Palace
+    (-3, -3), // Inuksuk Coast
+    (3, 6),   // Running Field
+    (6, 3),   // Dragon's Lair
+    (5, 8),   // Keep Gate
+    (5, 9),   // Barracks Hall
+    (5, 10),  // Throne Hall
 ];
+
+/// What the hero has found out: the rooms they have been in and the ways they have taken between rooms. A world with the
+/// full map knows everything.
+pub struct Known<'a> {
+    pub full: bool,
+    pub seen: u128,
+    pub paths: &'a [(u8, u8)],
+}
+
+impl Known<'_> {
+    fn room(&self, id: usize) -> bool {
+        self.full || self.seen >> id & 1 == 1
+    }
+
+    fn path(&self, a: usize, b: usize) -> bool {
+        self.full || self.paths.contains(&(a.min(b) as u8, a.max(b) as u8))
+    }
+
+    fn cluster(&self, ids: &[usize]) -> bool {
+        ids.iter().any(|&i| self.room(i))
+    }
+}
 
 /// Which level of the map is showing.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -182,15 +213,23 @@ fn you_are_here(x: f32, y: f32, w: f32, h: f32, t: f32) {
 
 /// Draw the map at the given level. Returns what is under the mouse: a cluster index on the overview, a room id
 /// inside a cluster.
-pub fn draw(rooms: &[Room], gfx: &WorldGfx, current: usize, view: View, t: f32, mouse: Vec2) -> Option<usize> {
+pub fn draw(
+    rooms: &[Room],
+    gfx: &WorldGfx,
+    current: usize,
+    view: View,
+    t: f32,
+    mouse: Vec2,
+    known: &Known,
+) -> Option<usize> {
     rect(0.0, 0.0, VW, VH, Color::from_rgba(8, 10, 24, 238));
     match view {
-        View::Overview => overview(rooms, gfx, current, t, mouse),
-        View::Cluster(i) => detail(rooms, gfx, current, i, t, mouse),
+        View::Overview => overview(rooms, gfx, current, t, mouse, known),
+        View::Cluster(i) => detail(rooms, gfx, current, i, t, mouse, known),
     }
 }
 
-fn overview(rooms: &[Room], gfx: &WorldGfx, current: usize, t: f32, mouse: Vec2) -> Option<usize> {
+fn overview(rooms: &[Room], gfx: &WorldGfx, current: usize, t: f32, mouse: Vec2, known: &Known) -> Option<usize> {
     let groups = clusters();
     let cluster_of = |id: usize| groups.iter().position(|g| g.1.contains(&id)).unwrap_or(0);
     text_center("WORLD MAP", 12.0, 4.0, GOLD);
@@ -206,14 +245,14 @@ fn overview(rooms: &[Room], gfx: &WorldGfx, current: usize, t: f32, mouse: Vec2)
         let a = cluster_of(r.id);
         for e in &r.exits {
             let b = cluster_of(e.to);
-            if a != b {
+            if a != b && known.path(r.id, e.to) {
                 foot.insert((a.min(b), a.max(b)));
             }
         }
         for d in &r.docks {
             for &(to, _) in &d.to {
                 let b = cluster_of(to);
-                if a != b {
+                if a != b && known.path(r.id, to) {
                     boat.insert((a.min(b), a.max(b)));
                 }
             }
@@ -230,6 +269,16 @@ fn overview(rooms: &[Room], gfx: &WorldGfx, current: usize, t: f32, mouse: Vec2)
     for (i, (name, ids)) in groups.iter().enumerate() {
         let (x, y, w, h) = tile_rect(name);
         let c = colour_of(i);
+        if !known.cluster(ids) {
+            // a land nobody has seen yet
+            rect(x, y, w, h, rgb(14, 18, 36));
+            rect(x, y, w, 2.0, rgb(40, 46, 80));
+            rect(x, y + h - 2.0, w, 2.0, rgb(40, 46, 80));
+            rect(x, y, 2.0, h, rgb(40, 46, 80));
+            rect(x + w - 2.0, y, 2.0, h, rgb(40, 46, 80));
+            text_center_at("?", x + w / 2.0, y + h / 2.0 - 12.0, 4.0, rgb(70, 78, 120));
+            continue;
+        }
         if in_rect(mouse, x, y, w, h) {
             hovered = Some(i);
         }
@@ -239,10 +288,17 @@ fn overview(rooms: &[Room], gfx: &WorldGfx, current: usize, t: f32, mouse: Vec2)
         let sc = if text_w(label, 2.0) <= w - 8.0 { 2.0 } else { 1.0 };
         text_shadow(label, x + 5.0, y + 4.0, sc, rgb(236, 238, 250));
         // a mosaic of the cluster's rooms
-        let (tw, th) = (42.0, 24.0);
+        let cols = if ids.len() > 6 { 4 } else { 3 };
+        let tw = (w - 12.0 - (cols - 1) as f32 * 3.0) / cols as f32;
+        let th = tw * 9.0 / 16.0;
         for (k, &id) in ids.iter().enumerate() {
-            let (col, row) = ((k % 3) as f32, (k / 3) as f32);
-            gfx.draw_thumb(id, x + 6.0 + col * (tw + 3.0), y + 22.0 + row * (th + 3.0), tw, th);
+            let (col, row) = ((k % cols) as f32, (k / cols) as f32);
+            let (tx, ty) = (x + 6.0 + col * (tw + 3.0), y + 22.0 + row * (th + 3.0));
+            if known.room(id) {
+                gfx.draw_thumb(id, tx, ty, tw, th);
+            } else {
+                rect(tx, ty, tw, th, rgb(22, 26, 50));
+            }
         }
     }
     if let Some(cur) = groups.iter().position(|g| g.1.contains(&current)) {
@@ -253,15 +309,23 @@ fn overview(rooms: &[Room], gfx: &WorldGfx, current: usize, t: f32, mouse: Vec2)
         let (x, y, w, h) = tile_rect(groups[i].0);
         rect(x - 5.0, y - 5.0, w + 10.0, 2.0, WHITE);
         rect(x - 5.0, y + h + 3.0, w + 10.0, 2.0, WHITE);
-        let n = groups[i].1.len();
-        text_center(&format!("{}   {} ROOMS", groups[i].0, n), 45.0, 2.0, WHITE);
+        let n = groups[i].1.iter().filter(|&&r| known.room(r)).count();
+        text_center(&format!("{}   {} ROOMS FOUND", groups[i].0, n), 45.0, 2.0, WHITE);
     } else {
         text_center("CLICK A LAND TO OPEN IT", 45.0, 2.0, rgb(244, 212, 72));
     }
     hovered
 }
 
-fn detail(rooms: &[Room], gfx: &WorldGfx, current: usize, cluster: usize, t: f32, mouse: Vec2) -> Option<usize> {
+fn detail(
+    rooms: &[Room],
+    gfx: &WorldGfx,
+    current: usize,
+    cluster: usize,
+    t: f32,
+    mouse: Vec2,
+    known: &Known,
+) -> Option<usize> {
     let groups = clusters();
     let (name, ids) = groups.get(cluster)?;
     let colour = colour_of(cluster);
@@ -284,13 +348,16 @@ fn detail(rooms: &[Room], gfx: &WorldGfx, current: usize, cluster: usize, t: f32
 
     for &id in ids {
         for e in &rooms[id].exits {
-            if e.to > id && ids.contains(&e.to) {
+            if e.to > id && ids.contains(&e.to) && known.path(id, e.to) {
                 line(centre(id), centre(e.to), 5.0, rgb(FOOT.0, FOOT.1, FOOT.2));
             }
         }
         for d in &rooms[id].docks {
             for &(to, _) in &d.to {
-                if ids.contains(&to) && (to > id || !rooms[to].docks.iter().any(|x| x.to.iter().any(|t| t.0 == id))) {
+                if ids.contains(&to)
+                    && known.path(id, to)
+                    && (to > id || !rooms[to].docks.iter().any(|x| x.to.iter().any(|t| t.0 == id)))
+                {
                     dashed(centre(id), centre(to), rgb(BOAT.0, BOAT.1, BOAT.2));
                 }
             }
@@ -299,6 +366,9 @@ fn detail(rooms: &[Room], gfx: &WorldGfx, current: usize, cluster: usize, t: f32
 
     let mut hovered = None;
     for &id in ids {
+        if !known.room(id) {
+            continue;
+        }
         let p = centre(id);
         let (x, y) = (p.x - bw / 2.0, p.y - bh / 2.0);
         if in_rect(mouse, x - 4.0, y - 4.0, bw + 8.0, bh + 8.0) {
@@ -309,13 +379,13 @@ fn detail(rooms: &[Room], gfx: &WorldGfx, current: usize, cluster: usize, t: f32
         // the ways out of the cluster, named under the room
         let mut outs: Vec<(String, bool)> = Vec::new();
         for e in &rooms[id].exits {
-            if !ids.contains(&e.to) {
+            if !ids.contains(&e.to) && known.path(id, e.to) {
                 outs.push((rooms::cluster(e.to).trim_start_matches("THE ").to_string(), true));
             }
         }
         for d in &rooms[id].docks {
             for &(to, _) in &d.to {
-                if !ids.contains(&to) {
+                if !ids.contains(&to) && known.path(id, to) {
                     let n = rooms::cluster(to).trim_start_matches("THE ").to_string();
                     if !outs.iter().any(|o| o.0 == n && !o.1) {
                         outs.push((n, false));
@@ -362,7 +432,7 @@ mod tests {
         assert!(groups.len() <= PALETTE.len(), "more clusters than colours");
         let mut seen = BTreeSet::new();
         for (name, ids) in &groups {
-            assert!((4..=6).contains(&ids.len()), "{name} should hold four to six rooms");
+            assert!((4..=8).contains(&ids.len()), "{name} should hold four to eight rooms");
             assert!(seen.insert(overview_pos(name)), "{name} shares an overview square or has none");
             let (x, y, w, h) = tile_rect(name);
             assert!(x >= 0.0 && y >= 40.0 && x + w <= VW && y + h <= 500.0, "{name} is off the screen");

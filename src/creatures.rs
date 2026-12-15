@@ -7,6 +7,8 @@
 #![allow(clippy::too_many_arguments)]
 
 use crate::canvas::{Cv, Rgb, rnd};
+use crate::druid;
+use crate::gfx::rect;
 use crate::paint::{lump, ramp6};
 use crate::world::Room;
 use macroquad::prelude::*;
@@ -22,6 +24,10 @@ pub enum Species {
     Horse,
     /// A mountain goat with a beard and swept-back horns.
     Goat,
+    /// A brown bear: it hunts the hero, and its body is too heavy to carry.
+    Bear,
+    /// A grey wolf: lean and quick, it hunts the hero (and the sheep) in the lands of the north.
+    Wolf,
 }
 
 /// Where an animal starts and how far from there it likes to roam (art pixels).
@@ -39,6 +45,13 @@ pub enum Pose {
     Walk(u8),
     Graze,
     Rest,
+    /// A bear up on its hind legs, about to strike.
+    Rear,
+    /// Lying dead on its back, and slung limp over a shoulder.
+    Dead,
+    Held,
+    /// What is left of a butchered animal.
+    Bones,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -68,15 +81,36 @@ pub struct Critter {
     pub hp: i32,
     /// Seconds it keeps running after a blow, whatever the hero does.
     panic: f32,
+    /// Most hits it ever had, and seconds since the last blow and since it fell.
+    pub max_hp: i32,
+    pub hurt: f32,
+    pub down_for: f32,
+    /// Seconds it stands dazed after a blow, and the push the blow gave it (art pixels a second).
+    stun: f32,
+    kb: Vec2,
+    /// A bear that has been hit, or has hit the hero, chases them until they leave the room.
+    pub enraged: bool,
+    /// Seconds until a bear may strike again, and until the swipe it is winding up lands.
+    cool: f32,
+    wind: f32,
+    /// Set for one frame when a bear's swipe reaches the hero; the game takes the heart.
+    pub swipe: bool,
+    /// The hero has butchered it: only bones are left.
+    pub bones: bool,
+    /// A wolf the hero has killed has been counted towards the hunt.
+    pub counted: bool,
 }
 
-/// How many blows an animal takes before it dies.
+/// How many blows an animal takes before it dies (the hero's blow is always worth one).
 fn toughness(s: Species) -> i32 {
     match s {
-        Species::Hare => 1,
-        Species::Sheep | Species::Goat | Species::Deer => 2,
-        Species::Horse => 3,
-        Species::Bison => 4,
+        Species::Hare => 2,
+        Species::Sheep | Species::Goat => 4,
+        Species::Deer => 5,
+        Species::Horse => 8,
+        Species::Bison => 12,
+        Species::Bear => 12,
+        Species::Wolf => 5,
     }
 }
 
@@ -89,6 +123,8 @@ fn traits(s: Species) -> (f32, f32) {
         Species::Bison => (9.0, 40.0),
         Species::Horse => (15.0, 70.0),
         Species::Goat => (14.0, 60.0),
+        Species::Bear => (12.0, 0.0),
+        Species::Wolf => (44.0, 0.0),
     }
 }
 
@@ -109,6 +145,17 @@ impl Critter {
             seed,
             hp: toughness(sp.species),
             panic: 0.0,
+            max_hp: toughness(sp.species),
+            hurt: 9.0,
+            down_for: 0.0,
+            stun: 0.0,
+            kb: Vec2::ZERO,
+            enraged: false,
+            cool: 0.0,
+            wind: 0.0,
+            swipe: false,
+            bones: false,
+            counted: false,
         }
     }
 
@@ -116,18 +163,45 @@ impl Critter {
         self.hp <= 0
     }
 
+    /// A dead animal the hero can lift; a bear's body is too heavy.
+    pub fn carryable(&self) -> bool {
+        self.dead() && !self.bones && self.species != Species::Bear
+    }
+
+    /// A fresh carcass the knife can work on (a bear too).
+    pub fn butcherable(&self) -> bool {
+        self.dead() && !self.bones
+    }
+
     /// A blow from the hero at `from` (art pixels): the animal bolts away from them, or dies.
-    pub fn strike(&mut self, room: &Room, from: Vec2) {
-        self.hp -= 1;
-        if self.dead() {
-            self.act = Act::Rest;
-            return;
-        }
+    pub fn strike(&mut self, room: &Room, from: Vec2, dmg: i32) {
+        self.hp -= dmg;
+        self.hurt = 0.0;
         let d = (self.pos - from).normalize_or_zero();
         let d = if d == Vec2::ZERO { vec2(self.dir, 0.0) } else { d };
+        if self.dead() {
+            self.act = Act::Rest;
+            self.down_for = 0.0;
+            self.kb = d * 150.0;
+            if d.x.abs() > 0.1 {
+                self.dir = -d.x.signum();
+            }
+            return;
+        }
+        if matches!(self.species, Species::Bear | Species::Wolf) {
+            // a bear shrugs the blow off and turns on whoever struck it
+            self.enraged = true;
+            self.kb = d * 60.0;
+            self.stun = 0.1;
+            self.wind = 0.0;
+            return;
+        }
+        // thrown back and dazed for a moment, then it bolts
+        self.kb = d * 190.0;
+        self.stun = 0.28;
         self.act = Act::Flee;
-        self.panic = 3.5;
-        self.timer = 3.5;
+        self.panic = 2.2;
+        self.timer = 2.2;
         let mut t = self.pos + d * 260.0;
         t = vec2(t.x.clamp(50.0, 910.0), t.y.clamp(64.0, 490.0));
         // a way that runs into something solid would stall at once: aim at the free ground that is farthest instead
@@ -152,7 +226,22 @@ impl Critter {
 
     /// Advance by `dt` seconds; `hero` is the hero's feet in art pixels.
     pub fn update(&mut self, room: &Room, hero: Vec2, dt: f32) {
+        self.hurt += dt;
+        // a blow shoves it along, never into something solid
+        let step = self.kb * dt;
+        if step != Vec2::ZERO && !room.blocked(self.pos + step) {
+            self.pos += step;
+        }
+        self.kb *= (-9.0 * dt).exp();
         if self.dead() {
+            self.down_for += dt;
+            return;
+        }
+        if self.stun > 0.0 {
+            self.stun -= dt;
+            return;
+        }
+        if matches!(self.species, Species::Bear | Species::Wolf) && self.hunt(room, hero, dt) {
             return;
         }
         self.panic = (self.panic - dt).max(0.0);
@@ -209,7 +298,8 @@ impl Critter {
                     let d = to.normalize_or_zero() * step * hop;
                     let mut moved = Vec2::ZERO;
                     for cand in [d, vec2(d.x, 0.0), vec2(0.0, d.y)] {
-                        if cand != Vec2::ZERO && !room.blocked(self.pos + cand) {
+                        // a slide along a wall that is almost no movement does not count as a way out
+                        if cand.length() > step * hop * 0.3 && !room.blocked(self.pos + cand) {
                             moved = cand;
                             break;
                         }
@@ -231,7 +321,68 @@ impl Critter {
         }
     }
 
+    /// A bear's behaviour. Far from the hero it wanders like any animal (false: carry on as usual); within earshot it
+    /// ambles towards them, and too close it charges and rears up to strike. A bear that has struck or been struck
+    /// chases at a run until the hero leaves the room. True when the bear took this frame for itself.
+    fn hunt(&mut self, room: &Room, hero: Vec2, dt: f32) -> bool {
+        const REACH: f32 = 26.0;
+        self.cool -= dt;
+        let to = hero - self.pos;
+        let dist = to.length();
+        if self.wind > 0.0 {
+            // rearing: the swipe lands at the end if the hero is still in reach
+            self.wind -= dt;
+            if self.wind <= 0.0 {
+                self.cool = 1.1;
+                if dist < REACH + 6.0 {
+                    self.swipe = true;
+                    self.enraged = true;
+                }
+            }
+            return true;
+        }
+        let speed = if self.enraged {
+            62.0
+        } else if dist < 58.0 {
+            50.0
+        } else if dist < 190.0 {
+            traits(self.species).0
+        } else {
+            return false;
+        };
+        if to.x.abs() > 0.5 {
+            self.dir = to.x.signum();
+        }
+        if dist < REACH {
+            if self.cool <= 0.0 {
+                self.wind = 0.4;
+            }
+            return true;
+        }
+        let d = to.normalize_or_zero() * speed * dt;
+        for cand in [d, vec2(d.x, 0.0), vec2(0.0, d.y)] {
+            if cand != Vec2::ZERO && !room.blocked(self.pos + cand) {
+                self.pos += cand;
+                self.anim += cand.length() * 0.11;
+                break;
+            }
+        }
+        self.act = Act::Walk;
+        self.target = self.pos;
+        true
+    }
+
     pub fn pose(&self) -> Pose {
+        if self.dead() {
+            return Pose::Dead;
+        }
+        if self.wind > 0.0 {
+            // a wolf lunges instead of rearing
+            return if self.species == Species::Wolf { Pose::Walk(1) } else { Pose::Rear };
+        }
+        if self.stun > 0.0 {
+            return Pose::Walk(0);
+        }
         match self.act {
             // deer stand with their heads up instead of bending to the grass
             Act::Graze if self.species == Species::Deer => Pose::Walk(0),
@@ -239,6 +390,20 @@ impl Critter {
             Act::Rest => Pose::Rest,
             Act::Walk | Act::Flee => Pose::Walk((self.anim as i32).rem_euclid(4) as u8),
         }
+    }
+
+    /// Make this animal the hero's mount: it stands where the hero stands, facing `dir` (-1 or 1), walking or standing.
+    pub fn mount_pose(&mut self, pos: Vec2, dir: f32, walking: bool, dt: f32) {
+        self.pos = pos;
+        if dir != 0.0 {
+            self.dir = dir.signum();
+        }
+        self.act = if walking { Act::Walk } else { Act::Graze };
+        if walking {
+            self.anim += dt * 9.0;
+        }
+        self.hp = self.max_hp;
+        self.hurt = 9.0;
     }
 
     /// How far a hopping hare is off the ground right now, in art pixels.
@@ -260,9 +425,9 @@ pub fn spawn_room(room: &Room) -> Vec<Critter> {
 // painting
 // ---------------------------------------------------------------------------------------------------------------
 
-const W: i32 = 60;
-const H: i32 = 48;
-const FEET: i32 = 40;
+pub(crate) const W: i32 = 60;
+pub(crate) const H: i32 = 48;
+pub(crate) const FEET: i32 = 40;
 
 fn leg(cv: &mut Cv, x: f32, hip: f32, step: i32, lift: bool, col: Rgb, hoof: Rgb) {
     let foot_y = FEET as f32 - if lift { 2.0 } else { 0.0 };
@@ -271,7 +436,7 @@ fn leg(cv: &mut Cv, x: f32, hip: f32, step: i32, lift: bool, col: Rgb, hoof: Rgb
 }
 
 /// The leg offsets of the four legs at one step of a walk.
-fn swing(k: u8, i: usize) -> (i32, bool) {
+pub(crate) fn swing(k: u8, i: usize) -> (i32, bool) {
     let ph = (k as usize + [0usize, 2, 2, 0][i]) % 4;
     ([-2, 0, 2, 0][ph], ph == 1)
 }
@@ -356,7 +521,7 @@ fn hare(pose: Pose) -> Cv {
         Pose::Walk(2) => (1.0, 2.0),
         Pose::Walk(_) => (0.3, 0.0),
         Pose::Graze => (-0.2, 0.0),
-        Pose::Rest => (-0.4, 0.0),
+        Pose::Rest | Pose::Rear | Pose::Dead | Pose::Held | Pose::Bones => (-0.4, 0.0),
     };
     let by = base - 5.0 - height;
     // hind leg and haunch
@@ -466,6 +631,40 @@ fn goat(pose: Pose) -> Cv {
     cv
 }
 
+/// A grey wolf: lean, with a ruff at the shoulders, a bushy dark-tipped tail, pricked ears and a yellow eye.
+fn wolf(pose: Pose) -> Cv {
+    let mut cv = Cv::new(W, H);
+    let fur = ramp6([132, 130, 136]);
+    let dark = ramp6([58, 56, 64]);
+    let pale = ramp6([208, 202, 192]);
+    let (cx, resting) = (28.0f32, pose == Pose::Rest);
+    let by = if resting { 34.0 } else { 28.0 };
+    if !resting {
+        for (i, lx) in [cx + 7.0, cx + 4.5, cx - 5.5, cx - 8.0].iter().enumerate() {
+            let (st, up) = if let Pose::Walk(k) = pose { swing(k, i) } else { (0, false) };
+            leg(&mut cv, *lx, by + 3.0, st, up, fur[if i % 2 == 0 { 2 } else { 1 }], dark[0]);
+        }
+    }
+    // the tail hangs back from the rump, dark at the tip
+    lump(&mut cv, cx - 14.0, by + 3.0, 3.4, 5.4, &fur, 4, 0.1, 0.0, 0.1);
+    lump(&mut cv, cx - 15.0, by + 7.0, 2.2, 3.0, &dark, 3, 0.05, 0.0, 0.0);
+    lump(&mut cv, cx - 1.0, by, 11.0, 6.2, &fur, 5, 0.1, 0.0, 0.15);
+    lump(&mut cv, cx + 5.0, by - 2.0, 6.0, 5.4, &fur, 8, 0.12, 0.0, 0.15);
+    cv.ell(cx + 1.0, by + 3.0, 7.0, 1.5, pale[3]);
+    // a dark saddle along the back
+    cv.thick(cx - 8.0, by - 4.0, cx + 6.0, by - 5.0, 1.4, 1.2, dark[3]);
+    let (hx, hy) = if pose == Pose::Graze { (cx + 14.0, by + 6.0) } else { (cx + 13.0, by - 4.0) };
+    cv.thick(cx + 7.0, by - 1.0, hx - 1.0, hy + 1.0, 3.6, 2.8, fur[3]);
+    lump(&mut cv, hx, hy, 3.6, 2.8, &fur, 6, 0.05, 0.0, 0.0);
+    // the long pale muzzle with a black nose, the yellow eye, the pricked ears
+    cv.thick(hx + 2.0, hy + 1.0, hx + 6.0, hy + 2.0, 2.2, 1.4, pale[3]);
+    cv.set(hx as i32 + 7, hy as i32 + 2, [20, 16, 18]);
+    cv.set(hx as i32 + 1, hy as i32 - 1, [240, 204, 70]);
+    cv.thick(hx - 1.0, hy - 2.0, hx - 2.0, hy - 6.0, 1.8, 0.6, fur[2]);
+    cv.thick(hx + 1.0, hy - 2.0, hx + 1.0, hy - 5.0, 1.6, 0.6, fur[4]);
+    cv
+}
+
 /// One pose of an animal facing right, on a canvas whose horizontal centre is the animal's middle.
 pub fn animal(s: Species, pose: Pose) -> Cv {
     match s {
@@ -475,6 +674,29 @@ pub fn animal(s: Species, pose: Pose) -> Cv {
         Species::Bison => bison(pose),
         Species::Horse => horse(pose),
         Species::Goat => goat(pose),
+        Species::Bear => crate::bears::bear(pose),
+        Species::Wolf => wolf(pose),
+    }
+}
+
+const ALL: [Species; 8] = [
+    Species::Sheep,
+    Species::Deer,
+    Species::Hare,
+    Species::Bison,
+    Species::Horse,
+    Species::Goat,
+    Species::Bear,
+    Species::Wolf,
+];
+
+/// The picture of an animal in a pose: the dead and held ones have pictures of their own.
+fn picture(s: Species, pose: Pose) -> Cv {
+    match pose {
+        Pose::Dead => crate::bears::dead(s),
+        Pose::Held => crate::bears::held(s),
+        Pose::Bones => crate::bones::bones(s),
+        _ => animal(s, pose),
     }
 }
 
@@ -486,9 +708,23 @@ pub struct Gfx {
 impl Gfx {
     pub fn bake() -> Gfx {
         let mut tex = HashMap::new();
-        for s in [Species::Sheep, Species::Deer, Species::Hare, Species::Bison, Species::Horse, Species::Goat] {
-            for pose in [Pose::Walk(0), Pose::Walk(1), Pose::Walk(2), Pose::Walk(3), Pose::Graze, Pose::Rest] {
-                let cv = animal(s, pose).padded(1).graded();
+        for s in ALL {
+            for pose in [
+                Pose::Walk(0),
+                Pose::Walk(1),
+                Pose::Walk(2),
+                Pose::Walk(3),
+                Pose::Graze,
+                Pose::Rest,
+                Pose::Rear,
+                Pose::Dead,
+                Pose::Held,
+                Pose::Bones,
+            ] {
+                if pose == Pose::Rear && s != Species::Bear {
+                    continue;
+                }
+                let cv = picture(s, pose).padded(1).graded();
                 let t = Texture2D::from_rgba8(cv.w as u16, cv.h as u16, &cv.rgba_bytes());
                 t.set_filter(FilterMode::Nearest);
                 tex.insert((s, pose), t);
@@ -497,18 +733,106 @@ impl Gfx {
         Gfx { tex }
     }
 
-    /// Draw one animal; its feet are at `c.pos` (art pixels).
+    /// Draw one animal; its feet are at `c.pos` (art pixels). A struck one flinches, flashes and shows sparks; a fallen one
+    /// tumbles onto its side with a hop and a bounce.
     pub fn draw(&self, c: &Critter) {
-        self.draw_at(c, c.pos, 0.0);
+        if !c.dead() {
+            let k = (1.0 - c.hurt / 0.28).clamp(0.0, 1.0);
+            let shake = if k > 0.0 { (c.hurt * 90.0).sin() * 3.0 * k } else { 0.0 };
+            let tint = if c.hurt < 0.12 {
+                Color::new(1.0, 0.3, 0.3, 1.0)
+            } else if c.hurt < 0.35 {
+                Color::new(1.0, 0.7, 0.68, 1.0)
+            } else {
+                WHITE
+            };
+            self.blit(c, c.pose(), c.pos, 0.0, 0.0, vec2(1.0 + 0.2 * k, 1.0 - 0.15 * k), tint, shake, true);
+            let at = vec2(c.pos.x * 2.0, (c.pos.y - 10.0) * 2.0);
+            druid::hit_sparks(at, c.hurt);
+            if c.hurt < 2.5 {
+                let (w, y) = (30.0, (c.pos.y - FEET as f32 - 3.0) * 2.0 + 12.0);
+                let x = c.pos.x * 2.0 - w / 2.0;
+                let f = c.hp as f32 / c.max_hp as f32;
+                let a = (2.5 - c.hurt).min(0.5) * 2.0;
+                rect(x - 1.0, y - 1.0, w + 2.0, 6.0, Color::new(0.0, 0.0, 0.0, 0.7 * a));
+                rect(x, y, w * f, 4.0, Color::new(0.9 - 0.5 * f, 0.3 + 0.55 * f, 0.2, a));
+            }
+            return;
+        }
+        if c.bones {
+            self.blit(c, Pose::Bones, c.pos, 0.0, 0.0, Vec2::ONE, Color::new(0.94, 0.92, 0.95, 1.0), 0.0, true);
+            return;
+        }
+        // the fall: the animal flinches over for a moment, then hops onto its back with a small bounce
+        let t = c.down_for;
+        let tint = Color::new(0.94, 0.92, 0.95, 1.0);
+        if t < 0.16 {
+            self.blit(c, Pose::Walk(1), c.pos, 0.0, -c.dir * 2.6 * t, Vec2::ONE, tint, 0.0, true);
+        } else {
+            let k = ((t - 0.16) / 0.34).min(1.0);
+            let hop = 9.0 * (std::f32::consts::PI * k).sin()
+                + if t > 0.5 && t < 0.75 { 2.5 * ((t - 0.5) / 0.25 * std::f32::consts::PI).sin() } else { 0.0 };
+            self.blit(c, Pose::Dead, c.pos, hop, 0.0, Vec2::ONE, tint, 0.0, true);
+        }
+        druid::hit_sparks(vec2(c.pos.x * 2.0, (c.pos.y - 10.0) * 2.0), c.hurt);
     }
 
-    /// Draw one animal with its feet at `pos` and `lift` art pixels in the air (a carried body is lifted).
-    pub fn draw_at(&self, c: &Critter, pos: Vec2, lift: f32) {
-        let Some(t) = self.tex.get(&(c.species, c.pose())) else { return };
+    /// How far below the shoulders the middle of the body hangs in the held picture (art pixels).
+    fn sling(_: Species) -> f32 {
+        14.0
+    }
+
+    /// The hero lifting a carcass or setting it down: `k` runs from 0 (on the ground at `from`) to 1 (on the shoulders).
+    pub fn draw_lifting(&self, c: &Critter, from: Vec2, hero: Vec2, toward: f32, k: f32, lift: f32) {
+        let e = k * k * (3.0 - 2.0 * k);
+        let mut c = c.clone();
+        c.dir = if k > 0.5 { toward } else { c.dir };
+        let at = from + (hero - from) * e;
+        let height = (lift - Self::sling(c.species)) * e + 7.0 * (std::f32::consts::PI * k).sin();
+        let pose = if k > 0.5 { Pose::Held } else { Pose::Dead };
+        self.blit(&c, pose, at, height, 0.0, Vec2::ONE, Color::new(0.94, 0.92, 0.95, 1.0), 0.0, k < 0.5);
+    }
+
+    /// Draw a carcass slung across the shoulders of a hero whose feet are at `hero`; `lift` is the height of their
+    /// shoulders (art pixels) and `step` swings it as they walk.
+    pub fn draw_carried(&self, c: &Critter, hero: Vec2, toward: f32, lift: f32, step: f32) {
+        let mut c = c.clone();
+        c.dir = toward;
+        let tint = Color::new(0.94, 0.92, 0.95, 1.0);
+        let bob = step.cos().abs() * 0.8;
+        self.blit(
+            &c,
+            Pose::Held,
+            hero,
+            lift - Self::sling(c.species) + bob,
+            toward * 0.18 + step.sin() * 0.05,
+            Vec2::ONE,
+            tint,
+            0.0,
+            false,
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn blit(
+        &self,
+        c: &Critter,
+        pose: Pose,
+        pos: Vec2,
+        lift: f32,
+        rot: f32,
+        squash: Vec2,
+        tint: Color,
+        shake: f32,
+        shadow: bool,
+    ) {
+        let Some(t) = self.tex.get(&(c.species, pose)) else { return };
         let (w, h) = (t.width(), t.height());
-        let sink = if c.dead() && lift == 0.0 { 12.0 } else { 0.0 };
-        let (x, y) =
-            ((pos.x.round() - w / 2.0) * 2.0, (pos.y.round() - (FEET + 1) as f32 - c.lift() - lift) * 2.0 + sink);
+        let sink = if rot != 0.0 && shadow { 12.0 * (rot.abs() / 1.45).min(1.0) } else { 0.0 };
+        let (x, y) = (
+            (pos.x.round() - w / 2.0) * 2.0 + shake,
+            (pos.y.round() - (FEET + 1) as f32 - c.lift() - lift) * 2.0 + sink,
+        );
         let rx = match c.species {
             Species::Bison => 28.0,
             Species::Deer => 20.0,
@@ -516,28 +840,36 @@ impl Gfx {
             Species::Hare => 10.0,
             Species::Horse => 24.0,
             Species::Goat => 15.0,
+            Species::Bear => 26.0,
+            Species::Wolf => 19.0,
         };
-        for (k, a) in [(1.0, 0.07), (0.8, 0.07), (0.6, 0.08)] {
-            draw_ellipse(
-                pos.x * 2.0 + rx * 0.2,
-                pos.y * 2.0 - 2.0,
-                rx * k,
-                rx * 0.26 * k,
-                0.0,
-                Color::new(0.02, 0.05, 0.1, a),
-            );
+        if shadow {
+            let lifted = (lift / 14.0).clamp(0.0, 1.0);
+            for (k, a) in [(1.0, 0.07), (0.8, 0.07), (0.6, 0.08)] {
+                draw_ellipse(
+                    pos.x * 2.0 + rx * 0.2,
+                    pos.y * 2.0 - 2.0,
+                    rx * k * (1.0 - 0.3 * lifted),
+                    rx * 0.26 * k,
+                    0.0,
+                    Color::new(0.02, 0.05, 0.1, a * (1.0 - 0.5 * lifted)),
+                );
+            }
         }
+        // a squashed body stays planted on its feet
+        let (dw, dh) = (w * 2.0 * squash.x, h * 2.0 * squash.y);
+        let (dx, dy) = (x - (dw - w * 2.0) / 2.0, y - (dh - h * 2.0));
         draw_texture_ex(
             t,
-            x,
-            y,
-            WHITE,
+            dx,
+            dy,
+            tint,
             DrawTextureParams {
-                dest_size: Some(vec2(w * 2.0, h * 2.0)),
+                dest_size: Some(vec2(dw, dh)),
                 flip_x: c.dir < 0.0,
-                // a dead animal lies on its side, pivoting about the middle of its body
-                rotation: if c.dead() { -c.dir * 1.45 } else { 0.0 },
-                pivot: if c.dead() { Some(vec2(x + w, y + (FEET - 8) as f32 * 2.0)) } else { None },
+                // a fallen animal pivots about the middle of its body
+                rotation: rot,
+                pivot: if rot != 0.0 { Some(vec2(x + w, y + (FEET - 8) as f32 * 2.0)) } else { None },
                 ..Default::default()
             },
         );
@@ -550,7 +882,7 @@ mod tests {
 
     #[test]
     fn every_pose_paints_something_and_walks_differ() {
-        for s in [Species::Sheep, Species::Deer, Species::Hare, Species::Bison, Species::Horse, Species::Goat] {
+        for s in ALL {
             let frames: Vec<Cv> = (0..4)
                 .map(|k| animal(s, Pose::Walk(k)))
                 .chain([animal(s, Pose::Graze), animal(s, Pose::Rest)])
@@ -633,33 +965,72 @@ mod tests {
         let room = &rooms[0];
         let mut deer = Critter::new(&room.critters[0], 5);
         let hero = deer.pos + vec2(-10.0, 0.0);
-        deer.strike(room, hero);
+        deer.strike(room, hero, 1);
         assert!(!deer.dead());
         let start = deer.pos;
         for _ in 0..40 {
             deer.update(room, vec2(-900.0, -900.0), 0.05);
         }
         assert!((deer.pos - start).length() > 40.0, "the struck deer did not run");
-        deer.strike(room, hero);
-        assert!(deer.dead());
+        while !deer.dead() {
+            deer.strike(room, hero, 1);
+        }
         let at = deer.pos;
         deer.update(room, hero, 1.0);
-        assert_eq!(deer.pos, at);
+        assert!((deer.pos - at).length() < 30.0, "a fallen deer slid far");
+    }
+
+    #[test]
+    fn a_bear_comes_for_a_near_hero_and_chases_once_hit() {
+        let rooms = crate::rooms::build();
+        let room = &rooms[0];
+        let sp = *room.critters.iter().find(|c| c.species == Species::Bear).expect("a bear in the first room");
+        let mut bear = Critter::new(&sp, 3);
+        let hero = bear.pos + vec2(-120.0, 0.0);
+        let mut hit = false;
+        for _ in 0..400 {
+            bear.update(room, hero, 0.05);
+            hit |= std::mem::take(&mut bear.swipe);
+        }
+        assert!(hit, "the bear never reached a hero standing near it");
+        assert!(bear.enraged && !bear.carryable());
+        // far away it ignores a hero, but a struck bear chases at once
+        let mut calm = Critter::new(&sp, 3);
+        let far = calm.pos + vec2(-400.0, 0.0);
+        let start = calm.pos;
+        calm.update(room, far, 0.05);
+        assert!((calm.pos - start).length() < 2.0 && !calm.enraged);
+        calm.strike(room, far, 1);
+        for _ in 0..40 {
+            calm.update(room, far, 0.05);
+        }
+        assert!((calm.pos - far).length() < (start - far).length() - 40.0, "the struck bear did not chase");
     }
 
     /// `BN_CRITTERS=/tmp/c.ppm cargo test dump_critters` writes every pose of every animal on a green sheet.
     #[test]
     fn dump_critters() {
         let Ok(path) = std::env::var("BN_CRITTERS") else { return };
-        let mut sheet = Cv::filled(W * 6, H * 6, [88, 140, 86]);
-        for (r, s) in [Species::Sheep, Species::Deer, Species::Hare, Species::Bison, Species::Horse, Species::Goat]
+        let mut sheet = Cv::filled(W * 9, H * ALL.len() as i32, [88, 140, 86]);
+        for (r, s) in ALL.iter().enumerate() {
+            for (c, pose) in [
+                Pose::Walk(0),
+                Pose::Walk(1),
+                Pose::Walk(2),
+                Pose::Walk(3),
+                Pose::Graze,
+                Pose::Rest,
+                Pose::Rear,
+                Pose::Dead,
+                Pose::Held,
+            ]
             .iter()
             .enumerate()
-        {
-            for (c, pose) in
-                [Pose::Walk(0), Pose::Walk(1), Pose::Walk(2), Pose::Walk(3), Pose::Graze, Pose::Rest].iter().enumerate()
             {
-                sheet.blit(&animal(*s, *pose), c as i32 * W, r as i32 * H);
+                if *pose == Pose::Rear && *s != Species::Bear {
+                    continue;
+                }
+                sheet.blit(&picture(*s, *pose), c as i32 * W, r as i32 * H);
             }
         }
         let mut out = format!("P6\n{} {}\n255\n", sheet.w, sheet.h).into_bytes();

@@ -37,6 +37,8 @@ pub fn enterable(k: Kind) -> bool {
             | WhiteHouse
             | Bathhouse
             | Tipi
+            | Wigwam
+            | CliffHouse
             | Igloo
             | TeaHouse
             | PalaceHall
@@ -56,7 +58,8 @@ pub fn label(k: Kind) -> &'static str {
         Longhouse => "HALL",
         Smithy => "FORGE",
         Naust => "BOAT SHED",
-        Roundhouse | MudHut | Tipi | Igloo => "HOME",
+        Roundhouse | MudHut | Tipi | Wigwam | Igloo => "HOME",
+        CliffHouse => "STONE ROOMS",
         Barrow | ShipMound => "BURIAL MOUND",
         Bathhouse => "BATHS",
         Taberna => "SHOP",
@@ -87,7 +90,7 @@ fn style(k: Kind) -> Style {
     use Kind::*;
     match k {
         Longhouse => Style::Hall,
-        Roundhouse | MudHut | Tipi | Igloo => Style::Hut,
+        Roundhouse | MudHut | Tipi | Wigwam | CliffHouse | Igloo => Style::Hut,
         Barrow | ShipMound | WaysideTomb => Style::Mound,
         Villa => Style::Atrium,
         Bathhouse => Style::Baths,
@@ -840,6 +843,7 @@ pub fn build(kind: Kind, v: u32, theme: Theme, seed: u32) -> Inside {
         solids,
         soft: Vec::new(),
         water: Vec::new(),
+        wade: 0.0,
         decks: Vec::new(),
         paths: Vec::new(),
         path_w: 0.0,
@@ -850,6 +854,7 @@ pub fn build(kind: Kind, v: u32, theme: Theme, seed: u32) -> Inside {
         ambient: Vec::new(),
         critters: Vec::new(),
         npcs: Vec::new(),
+        folk: Vec::new(),
     };
     Inside { room, art, door, flames }
 }
@@ -874,6 +879,8 @@ mod tests {
             Kind::WhiteHouse,
             Kind::Bathhouse,
             Kind::Tipi,
+            Kind::Wigwam,
+            Kind::CliffHouse,
             Kind::Igloo,
             Kind::TeaHouse,
             Kind::PalaceHall,

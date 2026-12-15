@@ -26,6 +26,7 @@ pub(super) fn deep_wood(ex: &[Vec<Exit>]) -> Room {
     b.critter(Species::Deer, 740.0, 420.0, 70.0);
     b.critter(Species::Hare, 360.0, 200.0, 50.0);
     b.critter(Species::Hare, 620.0, 130.0, 50.0);
+    b.critter(Species::Bear, 820.0, 150.0, 60.0);
     b.border(&[Side::N, Side::S, Side::W, Side::E], &[(Kind::ForestTree, 0.86), (Kind::Bush, 0.14)], 23.0);
     let wood = R::new(236.0, 56.0, 916.0, 500.0);
     b.scatter(&[(Kind::ForestTree, 1.0)], 30, wood, 14.0);
@@ -70,6 +71,7 @@ pub(super) fn mistletoe_grove(ex: &[Vec<Exit>]) -> Room {
     }
     b.critter(Species::Deer, 330.0, 400.0, 60.0);
     b.critter(Species::Hare, 660.0, 380.0, 50.0);
+    b.critter(Species::Bear, 150.0, 140.0, 50.0);
     b.border(&[Side::N, Side::S, Side::W, Side::E], &[(Kind::ForestTree, 0.86), (Kind::Bush, 0.14)], 23.0);
     b.scatter(&[(Kind::ForestTree, 1.0)], 14, WALK, 14.0);
     b.scatter(&[(Kind::Bush, 1.0)], 14, WALK, 8.0);
@@ -114,6 +116,7 @@ pub(super) fn hillfort(ex: &[Vec<Exit>]) -> Room {
         b.critter(Species::Sheep, x, y, 50.0);
     }
     b.critter(Species::Hare, 220.0, 240.0, 50.0);
+    b.critter(Species::Bear, 130.0, 470.0, 40.0);
     // gate stones beside the outer gap
     b.put_v(Kind::StandingStone, 434.0, 132.0, 0);
     b.put_v(Kind::StandingStone, 530.0, 132.0, 2);
@@ -163,7 +166,8 @@ pub(super) fn giants_ring(ex: &[Vec<Exit>]) -> Room {
         }
     }
     // the altar stone alone in the middle
-    b.put_v(Kind::StandingStone, c.0, c.1 + 14.0, 1);
+    // (the sword in the stone is drawn on top of it while it is still there: see `sticks::draw_stone_sword`)
+    b.put_v(Kind::StandingStone, c.0, c.1 + 14.0, 2);
     // a barrow on the north-east rise, and a few fallen and outlying stones
     b.put(Kind::Barrow, 718.0, 200.0);
     for (x, y) in [(210.0, 250.0), (236.0, 372.0), (420.0, 468.0), (556.0, 450.0), (440.0, 150.0)] {

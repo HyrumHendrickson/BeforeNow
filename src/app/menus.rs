@@ -7,11 +7,8 @@ impl App {
         text_center("BEFORE NOW", 64.0, 10.0, GOLD);
         text_center("A JOURNEY THROUGH OLD WORLDS", 156.0, 4.0, rgb(220, 230, 255));
 
-        // The five heroes line up along the bottom.
-        for i in 0..CHAR_COUNT {
-            let x = VW / 2.0 + (i as f32 - 2.0) * 120.0;
-            a.heroes.draw_still(i, vec2(x, 498.0), 1.0);
-        }
+        // Arthur stands along the bottom.
+        a.heroes.draw_still(ARTHUR, vec2(VW / 2.0, 498.0), 1.0);
 
         match menu(&["PLAY", "SETTINGS", "CLOSE GAME"], 200.0, &mut self.sel, mouse, click) {
             Some(0) => {
@@ -56,14 +53,12 @@ impl App {
             rect(cx, y, cw, ch, if selected { rgb(70, 76, 150) } else { rgb(40, 44, 88) });
             rect(cx, y, cw, 2.0, Color::from_rgba(255, 255, 255, 40));
 
-            text_shadow(&format!("SLOT {}", i + 1), cx + 112.0, y + 12.0, 3.0, rgb(200, 204, 236));
+            text_shadow(&format!("SLOT {}", i + 1), cx + 24.0, y + 12.0, 3.0, rgb(200, 204, 236));
             match &self.slots[i] {
                 Some(s) => {
-                    a.heroes.draw_still(s.character, vec2(cx + 56.0, y + ch - 2.0), 1.0);
-                    text_shadow(CHARS[s.character].name, cx + 112.0, y + 40.0, 4.0, GOLD);
                     text_shadow(
                         &format!("PLAYTIME {}", save::fmt_time(s.play_secs)),
-                        cx + 112.0,
+                        cx + 24.0,
                         y + 76.0,
                         2.0,
                         rgb(200, 204, 236),
@@ -77,8 +72,8 @@ impl App {
                     }
                 }
                 None => {
-                    text_shadow("EMPTY", cx + 112.0, y + 40.0, 4.0, rgb(150, 156, 196));
-                    text_shadow("START A NEW GAME", cx + 112.0, y + 76.0, 2.0, rgb(150, 156, 196));
+                    text_shadow("EMPTY", cx + 24.0, y + 40.0, 4.0, rgb(150, 156, 196));
+                    text_shadow("START A NEW GAME", cx + 24.0, y + 76.0, 2.0, rgb(150, 156, 196));
                 }
             }
             if hover && click && delete.is_none() {
@@ -121,7 +116,8 @@ impl App {
             match self.slots[i].clone() {
                 Some(data) => self.start_slot(a, &data, i),
                 None => {
-                    self.char_sel = 0;
+                    self.char_sel = ARTHUR;
+                    self.new_map = false;
                     self.scene = Scene::CharSelect;
                 }
             }
@@ -157,18 +153,12 @@ impl App {
 
     pub(crate) fn char_select(&mut self, a: &Assets, mouse: Vec2, click: bool) {
         self.backdrop(a, 150);
-        text_center("CHOOSE YOUR HERO", 50.0, 6.0, GOLD);
+        text_center("YOUR HERO", 50.0, 6.0, GOLD);
         text_center(&format!("SLOT {}", self.slot + 1), 100.0, 3.0, rgb(200, 204, 236));
 
         let (cw, ch, gap, y) = (168.0, 290.0, 12.0, 130.0);
-        let x0 = ((VW - (CHAR_COUNT as f32 * cw + (CHAR_COUNT as f32 - 1.0) * gap)) / 2.0).floor();
-
-        if is_key_pressed(KeyCode::Right) || is_key_pressed(KeyCode::D) {
-            self.char_sel = (self.char_sel + 1) % CHAR_COUNT;
-        }
-        if is_key_pressed(KeyCode::Left) || is_key_pressed(KeyCode::A) {
-            self.char_sel = (self.char_sel + CHAR_COUNT - 1) % CHAR_COUNT;
-        }
+        let count = PLAYABLE.len() as f32;
+        let x0 = ((VW - (count * cw + (count - 1.0) * gap)) / 2.0).floor();
 
         // The selected hero turns slowly on the spot, walking in place.
         if self.preview.0 != self.char_sel {
@@ -179,8 +169,9 @@ impl App {
         let live = self.preview.1.update(self.char_sel, dt, &walking);
         let pose = self.preview.2.hold(dt, &live, false);
 
-        for (i, hero) in CHARS.iter().enumerate() {
-            let x = x0 + i as f32 * (cw + gap);
+        for (n, &i) in PLAYABLE.iter().enumerate() {
+            let hero = &CHARS[i];
+            let x = x0 + n as f32 * (cw + gap);
             let hover = in_rect(mouse, x, y, cw, ch);
             if hover && click {
                 self.char_sel = i;
@@ -218,6 +209,22 @@ impl App {
             text_center_at(name, x + cw / 2.0, ny, nsc, if selected { WHITE } else { rgb(200, 204, 236) });
         }
 
+        // the world map is chosen once, when the world is made
+        let map_box = (VW / 2.0 + 120.0, 240.0, 330.0, 56.0);
+        let map_hover = in_rect(mouse, map_box.0, map_box.1, map_box.2, map_box.3);
+        if (map_hover && click) || is_key_pressed(KeyCode::M) {
+            self.new_map = !self.new_map;
+        }
+        let label = if self.new_map { "FULL MAP: ON" } else { "FULL MAP: OFF" };
+        draw_button(label, map_box.0, map_box.1, map_box.2, map_box.3, 3.0, map_hover);
+        text_center_at(
+            "ON: SEE AND TRAVEL TO EVERY ROOM. OFF: THE MAP FILLS AS YOU EXPLORE. M TOGGLES",
+            map_box.0 + map_box.2 / 2.0,
+            map_box.1 + 66.0,
+            2.0,
+            rgb(200, 204, 236),
+        );
+
         let (bw, bh, by) = (250.0, 56.0, 442.0);
         let back = (VW / 2.0 - bw - 20.0, by);
         let start = (VW / 2.0 + 20.0, by);
@@ -237,11 +244,27 @@ impl App {
                 facing: std::f32::consts::FRAC_PI_2,
                 play_secs: 0.0,
                 room: rooms::FOREST,
+                flute: false,
+                deer: 0,
+                met: 0,
+                knife: false,
+                meat: 0,
+                pelts: 0,
+                fire: false,
+                sail: false,
+                arms: 0,
+                extra: Default::default(),
+                seen: 0,
+                paths: Vec::new(),
+                map: self.new_map,
             };
             match save::store(self.slot, &data) {
                 Ok(()) => {
                     self.slots[self.slot] = Some(data.clone());
                     self.start_slot(a, &data, self.slot);
+                    // a new world opens in the dark, with Arthur lying on the ground until he sits up
+                    self.intro = Some(0.0);
+                    self.rise = RISE_SECS;
                 }
                 Err(e) => {
                     eprintln!("could not create save: {e}");
@@ -281,7 +304,7 @@ impl App {
         text_center("SETTINGS", 30.0, 5.0, GOLD);
 
         let (row_y0, row_h, box_w, box_h) = (74.0, 23.0, 150.0, 21.0);
-        let map_y = row_y0 + ACTIONS.len() as f32 * row_h + 4.0;
+        let help_y = row_y0 + ACTIONS.len() as f32 * row_h + 4.0;
         let box_x = [540.0, 700.0];
         let reset_rect = (VW / 2.0 - 320.0, 474.0, 300.0, 46.0);
         let back_rect = (VW / 2.0 + 20.0, 474.0, 300.0, 46.0);
@@ -290,11 +313,9 @@ impl App {
         let mut start_capture: Option<(usize, usize)> = None;
         let mut reset = false;
         let mut go_back = false;
-        let mut toggle_map = false;
         let mut toggle_help = false;
         let mut cycle_music = false;
-        let help_y = map_y + row_h;
-        let music_y = map_y + 2.0 * row_h;
+        let music_y = help_y + row_h;
         let mut clicked_something = false;
 
         // mouse
@@ -311,15 +332,6 @@ impl App {
                         clicked_something = true;
                     }
                 }
-            }
-        }
-        if in_rect(mouse, box_x[0], map_y, box_w, box_h) {
-            if moved && self.settings.capture.is_none() {
-                self.settings.row = ROW_MAP;
-            }
-            if click {
-                toggle_map = true;
-                clicked_something = true;
             }
         }
         if in_rect(mouse, box_x[0], help_y, box_w, box_h) {
@@ -393,8 +405,6 @@ impl App {
             if is_key_pressed(KeyCode::Left) || is_key_pressed(KeyCode::Right) {
                 if self.settings.row < ACTIONS.len() {
                     self.settings.col = (self.settings.col + 1) % SLOTS_PER_ACTION;
-                } else if self.settings.row == ROW_MAP {
-                    toggle_map = true;
                 } else if self.settings.row == ROW_HELP {
                     toggle_help = true;
                 } else if self.settings.row == ROW_MUSIC {
@@ -405,7 +415,6 @@ impl App {
             }
             if is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space) {
                 match self.settings.row {
-                    ROW_MAP => toggle_map = true,
                     ROW_HELP => toggle_help = true,
                     ROW_MUSIC => cycle_music = true,
                     ROW_RESET => reset = true,
@@ -428,10 +437,6 @@ impl App {
             self.settings.row = r;
             self.settings.col = c;
             self.settings.capture = Some((r, c, 0.0));
-        }
-        if toggle_map {
-            self.options.world_map = !self.options.world_map;
-            self.persist_options();
         }
         if toggle_help {
             self.options.help_text = !self.options.help_text;
@@ -483,10 +488,9 @@ impl App {
         }
 
         // the switches
-        for (row, y, label, on, note) in [
-            (ROW_MAP, map_y, "SHOW WORLD MAP", self.options.world_map, "OPENS WITH THE MAP KEY ABOVE"),
-            (ROW_HELP, help_y, "SHOW HELP TEXT", self.options.help_text, "THE KEY HINTS AT THE BOTTOM"),
-        ] {
+        {
+            let (row, y, label, on, note) =
+                (ROW_HELP, help_y, "SHOW HELP TEXT", self.options.help_text, "THE KEY HINTS AT THE BOTTOM");
             let row_sel = self.settings.row == row;
             rect(120.0, y - 2.0, 720.0, row_h - 1.0, Color::from_rgba(0, 0, 0, 80));
             text_shadow(label, 150.0, y + 4.0, 2.0, if row_sel { WHITE } else { rgb(200, 204, 236) });

@@ -29,8 +29,10 @@ pub(super) fn red_plains(ex: &[Vec<Exit>]) -> Room {
 pub(super) fn great_monolith(ex: &[Vec<Exit>]) -> Room {
     let mut b = B::new(GREAT_MONOLITH, "THE GREAT MONOLITH", Theme::Outback, 716, ex);
     b.room.path_w = 24.0;
-    let e = side_exit(&b, Side::E);
-    b.room.paths.push(from_gap(&e, (400.0, 270.0)));
+    for side in [Side::E, Side::N] {
+        let e = side_exit(&b, side);
+        b.room.paths.push(from_gap(&e, (400.0, 270.0)));
+    }
     b.reserve.push(R::new(150.0, 240.0, 900.0, 300.0));
     b.put(Kind::Monolith, 470.0, 200.0);
     b.put(Kind::RockArtCave, 730.0, 190.0);
@@ -57,6 +59,8 @@ pub(super) fn great_monolith(ex: &[Vec<Exit>]) -> Room {
 pub(super) fn shell_beach(ex: &[Vec<Exit>]) -> Room {
     let mut b = B::new(SHELL_BEACH, "SHELL BEACH", Theme::Outback, 726, ex);
     b.room.water.push(Water::EastSea { edge: 200.0 });
+    // the shallows can be waded (and the sharks of Bennelong's trial hunt there)
+    b.room.wade = 40.0;
     b.east_pier(320.0, Kind::Outrigger, vec![(CORAL_REEF, 0), (TIDE_LANDING, 0)]);
     b.room.path_w = 24.0;
     let n = side_exit(&b, Side::N);
@@ -69,6 +73,7 @@ pub(super) fn shell_beach(ex: &[Vec<Exit>]) -> Room {
         b.put(Kind::Gum, x, y);
     }
     b.room.ambient.push(Ambient::Roo { x: 300.0, y: 260.0, range: 45.0 });
+    b.folk(crate::characters::ELDER, 540.0, 380.0);
     b.border(&[Side::S, Side::W], &[(Kind::Gum, 0.4), (Kind::Outcrop, 0.4), (Kind::Palm, 0.2)], 30.0);
     b.border(&[Side::N], &[(Kind::Gum, 0.5), (Kind::Outcrop, 0.5)], 30.0);
     let land = R::new(44.0, 90.0, 690.0, 500.0);
@@ -136,6 +141,7 @@ pub(super) fn plaza_of_steps(ex: &[Vec<Exit>]) -> Room {
     b.room.paths.push(vec![(480.0, 300.0), (380.0, 296.0), (300.0, 270.0)]);
     b.put(Kind::MayaPyramid, 290.0, 240.0);
     b.put(Kind::BallCourt, 740.0, 190.0);
+    b.folk(crate::characters::YOUTH, 640.0, 320.0);
     for (x, y) in [(400.0, 160.0), (570.0, 160.0), (420.0, 380.0), (560.0, 380.0)] {
         b.put(Kind::Stela, x, y);
     }
@@ -207,6 +213,7 @@ pub(super) fn glazed_gate(ex: &[Vec<Exit>]) -> Room {
     }
     b.put(Kind::WingedBull, 420.0, 400.0);
     b.put(Kind::WingedBull, 540.0, 400.0);
+    b.folk(crate::characters::RIDER, 380.0, 330.0);
     b.put(Kind::Amphora, 700.0, 330.0);
     b.border(
         &[Side::N, Side::S, Side::W, Side::E],
@@ -257,6 +264,8 @@ pub(super) fn bull_palace(ex: &[Vec<Exit>]) -> Room {
     b.room.paths.push(from_gap(&w, (480.0, 300.0)));
     b.room.paths.push(from_gap(&n, (480.0, 300.0)));
     b.room.paths.push(from_gap(&e, (480.0, 300.0)));
+    let s = side_exit(&b, Side::S);
+    b.room.paths.push(from_gap(&s, (480.0, 300.0)));
     b.room.paths.push(vec![(480.0, 300.0), (600.0, 340.0), (700.0, 380.0)]);
     b.reserve.push(R::new(440.0, 56.0, 520.0, 330.0));
     b.put(Kind::GlazedGate, 720.0, 420.0);
@@ -353,7 +362,7 @@ pub(super) fn great_plains(ex: &[Vec<Exit>]) -> Room {
     // endless grass under a wide sky, with herds of bison and a camp of tipis
     let mut b = B::new(GREAT_PLAINS, "THE GREAT PLAINS", Theme::Downs, 976, ex);
     b.room.path_w = 28.0;
-    for side in [Side::E, Side::N, Side::S] {
+    for side in [Side::E, Side::N, Side::S, Side::W] {
         let e = side_exit(&b, side);
         b.room.paths.push(from_gap(&e, (480.0, 300.0)));
     }
@@ -377,9 +386,10 @@ pub(super) fn grand_canyon(ex: &[Vec<Exit>]) -> Room {
     let mut b = B::new(GRAND_CANYON, "THE GRAND CANYON", Theme::Outback, 986, ex);
     b.room.water.push(Water::Pond { cx: 230.0, cy: 400.0, rx: 190.0, ry: 36.0 });
     b.room.path_w = 28.0;
-    let (s, e) = (side_exit(&b, Side::S), side_exit(&b, Side::E));
-    b.room.paths.push(from_gap(&s, (480.0, 300.0)));
-    b.room.paths.push(from_gap(&e, (480.0, 300.0)));
+    for side in [Side::S, Side::E, Side::W, Side::N] {
+        let e = side_exit(&b, side);
+        b.room.paths.push(from_gap(&e, (480.0, 300.0)));
+    }
     b.reserve.push(R::new(440.0, 56.0, 520.0, 500.0));
     b.put(Kind::Mesa, 200.0, 200.0);
     b.put(Kind::Mesa, 720.0, 170.0);
@@ -398,9 +408,10 @@ pub(super) fn frozen_shore(ex: &[Vec<Exit>]) -> Room {
     let mut b = B::new(FROZEN_SHORE, "THE FROZEN SHORE", Theme::Arctic, 996, ex);
     b.room.water.push(Water::NorthSea { edge: 120.0 });
     b.room.path_w = 26.0;
-    let (w, s) = (side_exit(&b, Side::W), side_exit(&b, Side::S));
-    b.room.paths.push(from_gap(&w, (480.0, 320.0)));
-    b.room.paths.push(from_gap(&s, (480.0, 320.0)));
+    for side in [Side::W, Side::S, Side::E] {
+        let e = side_exit(&b, side);
+        b.room.paths.push(from_gap(&e, (480.0, 320.0)));
+    }
     b.room.paths.push(vec![(480.0, 320.0), (600.0, 300.0), (680.0, 270.0)]);
     b.reserve.push(R::new(440.0, 200.0, 520.0, 500.0));
     b.put(Kind::Igloo, 680.0, 250.0);
@@ -436,6 +447,7 @@ pub(super) fn isle_lanes(id: usize) -> [Vec<(usize, usize)>; 2] {
 
 pub(super) fn tide_landing(ex: &[Vec<Exit>]) -> Room {
     let mut b = B::new(TIDE_LANDING, "TIDE LANDING", Theme::Pacific, 846, ex);
+    b.folk(crate::characters::DANCER, 500.0, 340.0);
     b.room.water.push(Water::Island { cx: 480.0, cy: 285.0, rx: 330.0, ry: 172.0 });
     let [west, east] = isle_lanes(TIDE_LANDING);
     b.west_pier(300.0, Kind::Waka, west);
@@ -556,5 +568,63 @@ pub(super) fn watchers_isle(ex: &[Vec<Exit>]) -> Room {
     b.scatter(&[(Kind::Bush, 1.0)], 6, isle, 8.0);
     b.scatter(&[(Kind::Fern, 1.0)], 8, isle, 4.0);
     b.scatter(&[(Kind::Rock, 1.0)], 6, isle, 8.0);
+    b.done()
+}
+
+/// A hall of the tyrant's keep: a way south between two files of columns.
+fn keep_hall(b: &mut B, columns: &[f32], bulls: bool, south: bool) {
+    b.room.path_w = 46.0;
+    let n = side_exit(b, Side::N);
+    b.room.paths.push(from_gap(&n, (480.0, 270.0)));
+    if south {
+        let s = side_exit(b, Side::S);
+        b.room.paths.push(from_gap(&s, (480.0, 270.0)));
+    } else {
+        b.room.paths.push(vec![(480.0, 270.0), (480.0, 400.0)]);
+    }
+    b.reserve.push(R::new(400.0, 44.0, 560.0, 500.0));
+    for &y in columns {
+        b.put(Kind::Column, 340.0, y);
+        b.put(Kind::Column, 620.0, y);
+    }
+    if bulls {
+        b.put(Kind::WingedBull, 220.0, 300.0);
+        b.put(Kind::WingedBull, 740.0, 300.0);
+    }
+}
+
+pub(super) fn keep_gate(ex: &[Vec<Exit>]) -> Room {
+    // the outer gate of the tyrant's keep: a glazed gate between two pylons, with braziers
+    let mut b = B::new(KEEP_GATE, "THE TYRANT'S GATE", Theme::Egypt, 976, ex);
+    b.clear_art = true;
+    keep_hall(&mut b, &[200.0, 320.0, 440.0], true, true);
+    b.put(Kind::GlazedGate, 480.0, 120.0);
+    b.put(Kind::Pylon, 200.0, 170.0);
+    b.put(Kind::Pylon, 760.0, 170.0);
+    b.put(Kind::Bonfire, 420.0, 400.0);
+    b.put(Kind::Bonfire, 540.0, 400.0);
+    b.border(&[Side::N, Side::S, Side::W, Side::E], &[(Kind::SandRock, 0.6), (Kind::Boulder, 0.4)], 26.0);
+    b.done()
+}
+
+pub(super) fn barracks_hall(ex: &[Vec<Exit>]) -> Room {
+    let mut b = B::new(BARRACKS_HALL, "THE BARRACKS HALL", Theme::Egypt, 986, ex);
+    b.clear_art = true;
+    keep_hall(&mut b, &[160.0, 260.0, 360.0, 460.0], false, true);
+    b.put(Kind::Amphora, 250.0, 200.0);
+    b.put(Kind::Amphora, 720.0, 360.0);
+    b.border(&[Side::N, Side::S, Side::W, Side::E], &[(Kind::SandRock, 0.7), (Kind::Boulder, 0.3)], 26.0);
+    b.done()
+}
+
+pub(super) fn throne_hall(ex: &[Vec<Exit>]) -> Room {
+    // the end of the keep: a ziggurat-stepped dais where the warlord sits
+    let mut b = B::new(THRONE_HALL, "THE THRONE HALL", Theme::Egypt, 996, ex);
+    b.clear_art = true;
+    keep_hall(&mut b, &[180.0, 300.0], true, false);
+    b.put(Kind::Ziggurat, 480.0, 150.0);
+    b.put(Kind::Bonfire, 400.0, 360.0);
+    b.put(Kind::Bonfire, 560.0, 360.0);
+    b.border(&[Side::N, Side::S, Side::W, Side::E], &[(Kind::SandRock, 0.7), (Kind::Boulder, 0.3)], 26.0);
     b.done()
 }

@@ -39,6 +39,8 @@ pub(super) fn gale_harbor(ex: &[Vec<Exit>]) -> Room {
     b.put_v(Kind::Runestone, 548.0, 214.0, 0);
     b.put(Kind::Bonfire, 610.0, 360.0);
     b.critter(Species::Sheep, 560.0, 410.0, 40.0);
+    // a Viking waits by the hall
+    b.folk(0, 470.0, 330.0);
     b.critter(Species::Goat, 690.0, 372.0, 40.0);
     b.border(&[Side::N, Side::S, Side::E], &NORTH_WOOD, 34.0);
     let land = R::new(250.0, 56.0, 916.0, 500.0);
