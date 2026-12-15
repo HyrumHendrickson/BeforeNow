@@ -1,37 +1,37 @@
 use super::*;
 
 /// Polished white marble with a faint warmth.
-pub(super) fn marble() -> Pal {
+pub(crate) fn marble() -> Pal {
     ramp6([214, 208, 196])
 }
 
 /// Travertine: the warm tan limestone of the Colosseum and the forum paving.
-pub(super) fn travertine() -> Pal {
+pub(crate) fn travertine() -> Pal {
     ramp6([206, 184, 142])
 }
 
 /// Tufa: the grey-brown volcanic stone of foundations and old walls.
-pub(super) fn tufa() -> Pal {
+pub(crate) fn tufa() -> Pal {
     ramp6([160, 146, 122])
 }
 
 /// Fired brick, the walls of basilicas, baths and lighthouses.
-pub(super) fn brick() -> Pal {
+pub(crate) fn brick() -> Pal {
     ramp6([176, 88, 64])
 }
 
 /// Terracotta roof tiles.
-pub(super) fn terracotta() -> Pal {
+pub(crate) fn terracotta() -> Pal {
     ramp6([190, 98, 64])
 }
 
 /// Bronze with a green patina.
-pub(super) fn bronze() -> Pal {
+pub(crate) fn bronze() -> Pal {
     ramp6([150, 108, 58])
 }
 
 /// A column shaft lit as a cylinder, a little thicker at the foot than at the top and fluted when wide enough.
-pub(super) fn shaft(cv: &mut Cv, cx: i32, y0: i32, y1: i32, w: i32, pal: &Pal, fluted: bool, seed: u32) {
+pub(crate) fn shaft(cv: &mut Cv, cx: i32, y0: i32, y1: i32, w: i32, pal: &Pal, fluted: bool, seed: u32) {
     for y in y0..y1 {
         let t = (y - y0) as f32 / (y1 - y0).max(1) as f32;
         let hw = w as f32 / 2.0 * (0.88 + 0.12 * (t * PI).sin().max(0.0) * 0.5 + 0.12 * t);
@@ -55,7 +55,7 @@ pub(super) fn shaft(cv: &mut Cv, cx: i32, y0: i32, y1: i32, w: i32, pal: &Pal, f
 }
 
 /// The foot of a column: a square plinth and two rounded rings.
-pub(super) fn column_base(cv: &mut Cv, cx: i32, y: i32, w: i32, pal: &Pal) {
+pub(crate) fn column_base(cv: &mut Cv, cx: i32, y: i32, w: i32, pal: &Pal) {
     let hw = w / 2;
     cv.rect(cx - hw - 2, y - 2, w + 4, 2, pal[3]);
     cv.rect(cx - hw - 2, y - 2, w + 4, 1, pal[4]);
@@ -66,7 +66,7 @@ pub(super) fn column_base(cv: &mut Cv, cx: i32, y: i32, w: i32, pal: &Pal) {
 }
 
 /// The head of a column. 0 is Tuscan (a plain cushion), 1 Ionic (two volutes), 2 Corinthian (a bell of acanthus leaves).
-pub(super) fn capital(cv: &mut Cv, cx: i32, y: i32, w: i32, pal: &Pal, order: u32) {
+pub(crate) fn capital(cv: &mut Cv, cx: i32, y: i32, w: i32, pal: &Pal, order: u32) {
     let hw = w / 2;
     match order {
         0 => {
@@ -112,7 +112,7 @@ pub(super) fn capital(cv: &mut Cv, cx: i32, y: i32, w: i32, pal: &Pal, order: u3
 }
 
 /// A whole column on a square base: foot, shaft and capital. Returns the y of the top of the capital.
-pub(super) fn column(cv: &mut Cv, cx: i32, y_foot: i32, h: i32, w: i32, pal: &Pal, order: u32, seed: u32) -> i32 {
+pub(crate) fn column(cv: &mut Cv, cx: i32, y_foot: i32, h: i32, w: i32, pal: &Pal, order: u32, seed: u32) -> i32 {
     let cap_h = match order {
         0 => 5,
         1 => 6,
@@ -125,20 +125,20 @@ pub(super) fn column(cv: &mut Cv, cx: i32, y_foot: i32, h: i32, w: i32, pal: &Pa
 }
 
 /// Timber of doors, shutters and balconies.
-pub(super) fn wood() -> Pal {
+pub(crate) fn wood() -> Pal {
     ramp6([132, 92, 60])
 }
 
 /// Painted plaster: 0 ochre, 1 cream, 2 Pompeian red.
-pub(super) fn plaster(i: u32) -> Pal {
+pub(crate) fn plaster(i: u32) -> Pal {
     ramp6([[216, 172, 104], [228, 212, 176], [188, 90, 68]][(i % 3) as usize])
 }
 
 /// The cloth of the cluster: door mats, awnings and hangings in one red, one ochre and one blue.
-pub(super) const CLOTH: [Rgb; 3] = [[158, 44, 50], [204, 156, 62], [58, 86, 142]];
+pub(crate) const CLOTH: [Rgb; 3] = [[158, 44, 50], [204, 156, 62], [58, 86, 142]];
 
 /// Darken what is already painted below an overhang: the shadow an eave or a cornice throws on the wall under it.
-pub(super) fn eave_shadow(cv: &mut Cv, x0: i32, x1: i32, y0: i32, rows: i32, strength: f32) {
+pub(crate) fn eave_shadow(cv: &mut Cv, x0: i32, x1: i32, y0: i32, rows: i32, strength: f32) {
     for y in y0..y0 + rows {
         for x in x0..x1 {
             if let Some(c) = cv.get(x, y) {

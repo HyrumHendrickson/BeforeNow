@@ -248,17 +248,10 @@ impl WorldGfx {
             if x > 1920.0 || y > 1080.0 || x + tex.width() * 2.0 < 0.0 || y + tex.height() * 2.0 < 0.0 {
                 continue;
             }
-            // a soft contact shadow, thrown a little to the right and down from the upper-left light
-            if let Some(rx) = shadow_radius(p.kind, tex.width()).filter(|_| !hollows::redone(room.theme)) {
-                let (bx, by) = (p.x * 2.0 + rx * 0.5, p.y * 2.0 - 2.0);
-                for (k, a) in [(1.0, 0.07), (0.82, 0.07), (0.6, 0.08)] {
-                    draw_ellipse(bx, by, rx * k, (rx * 0.26).min(24.0) * k, 0.0, Color::new(0.02, 0.05, 0.1, a));
-                }
-            }
             let (w, h) = (tex.width() * 2.0, tex.height() * 2.0);
             let sway = sway_of(p.kind);
             let (mut dy, mut dh) = (y, h);
-            if matches!(p.kind, Kind::Elephant | Kind::Yak | Kind::Bison | Kind::SnowMonkey) {
+            if matches!(p.kind, Kind::Elephant | Kind::Yak | Kind::SnowMonkey) {
                 // slow breathing: the body swells a little, the feet stay put
                 let k = 0.014 * (t * 1.3 + p.x * 0.1).sin();
                 dh = h * (1.0 + k);
