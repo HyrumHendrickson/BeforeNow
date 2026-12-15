@@ -100,7 +100,6 @@ pub fn draw(room: &Room, t: f32) {
             Kind::CubeHouse if p.v % 3 == 1 => smoke(p.x + 38.0, p.y - 70.0, t, 4, [200, 196, 190], 0.7, p.x as i32),
             Kind::ToriiGate if room.in_water(p.x, p.y) => ripples(p.x, p.y, t),
             Kind::StoneLantern => fire(p.x - 3.0, p.y - [60.0, 36.0, 62.0][(p.v % 3) as usize], 0.25, t, p.x as i32),
-            Kind::Cauldron => smoke(p.x, p.y - 34.0, t, 4, [190, 236, 160], 0.8, p.x as i32),
             _ => {}
         }
     }

@@ -238,7 +238,6 @@ fn art_reach(kind: Kind) -> Option<(f32, f32, f32)> {
         Kind::Barrow => (62.0, 58.0, 10.0),
         Kind::Trilithon => (44.0, 66.0, 6.0),
         Kind::StandingStone => (16.0, 66.0, 6.0),
-        Kind::Cauldron => (24.0, 58.0, 6.0),
         Kind::Bonfire => (38.0, 34.0, 8.0),
         Kind::Barrel => (20.0, 28.0, 6.0),
         Kind::Longhouse => (96.0, 100.0, 6.0),

@@ -96,8 +96,6 @@ pub enum Kind {
     Trilithon,
     Barrow,
     Roundhouse,
-    #[allow(dead_code)]
-    Cauldron,
     Currach,
     // egypt
     Reed,
@@ -345,7 +343,6 @@ pub fn footprint(k: Kind) -> &'static [(f32, f32, f32, f32)] {
         Trilithon => &[(-34.0, -8.0, -14.0, 1.0), (14.0, -8.0, 34.0, 1.0)],
         Barrow => &[(-54.0, -16.0, 54.0, 1.0)],
         Roundhouse => &[(-31.0, -24.0, 31.0, 1.0)],
-        Cauldron => &[(-14.0, -8.0, 14.0, 1.0)],
         Bonfire => &[(-12.0, -8.0, 12.0, 1.0)],
         Currach => &[],
         OliveTree => &[(-5.0, -7.0, 5.0, 1.0)],
@@ -551,7 +548,6 @@ pub fn sprite(k: Kind, v: u32) -> Sprite {
         Trilithon => crate::hollows_props::trilithon(v),
         Barrow => crate::hollows_props::barrow(),
         Roundhouse => crate::hollows_props::roundhouse(v),
-        Cauldron => crate::hollows_props::cauldron(),
         Currach => crate::hollows_props::currach(v),
         FeastTable => crate::rimelands_props::feast_table(v),
         Smithy => crate::rimelands_props::smithy(v),
@@ -745,7 +741,6 @@ mod tests {
         Kind::Trilithon,
         Kind::Barrow,
         Kind::Roundhouse,
-        Kind::Cauldron,
         Kind::Currach,
         Kind::FeastTable,
         Kind::Smithy,

@@ -117,7 +117,7 @@ pub fn audit(r: &Room) -> Vec<String> {
             if r.decks.iter().any(|d| rect_hit(f, d, 1.0)) {
                 out.push(format!("{} overlaps a pier", name(p)));
             }
-            if !matches!(p.kind, Kind::Cauldron | Kind::Bonfire | Kind::ZenStones)
+            if !matches!(p.kind, Kind::Bonfire | Kind::ZenStones)
                 && !matches!(p.kind, Kind::ForumStatue | Kind::ForumFountain | Kind::ForumColumn)
                 && r.plazas.iter().any(|(pr, _)| rect_hit(f, pr, 0.0))
             {
