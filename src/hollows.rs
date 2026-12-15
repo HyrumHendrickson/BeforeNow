@@ -307,12 +307,6 @@ use crate::paint::{LIGHT, facing};
 use crate::world::{AH, AW, Theme, smooth_path};
 use std::sync::OnceLock;
 
-/// Whether a theme is painted by the redone painters (this module for the Green Hollows, `rimelands.rs` for the Rimelands)
-/// instead of the older ones in `world.rs`.
-pub fn redone(theme: Theme) -> bool {
-    matches!(theme, Theme::Forest | Theme::Downs | Theme::Viking | Theme::Marble)
-}
-
 struct Pals {
     forest: [Rgb; 6],
     litter: [Rgb; 6],
@@ -348,11 +342,8 @@ fn pals() -> &'static Pals {
 
 /// The colour of the ground at a pixel. `n` is the room's slow base noise there.
 pub fn terrain(theme: Theme, x: i32, y: i32, seed: u32, n: f32) -> Rgb {
-    if theme == Theme::Viking {
-        return crate::rimelands::terrain(x, y, seed, n);
-    }
-    if theme == Theme::Marble {
-        return crate::marble::terrain(x, y, seed, n);
+    if let Some(l) = crate::look::of(theme) {
+        return (l.terrain)(x, y, seed, n);
     }
     let p = pals();
     let (fx, fy) = (x as f32, y as f32);
@@ -397,11 +388,8 @@ pub fn terrain(theme: Theme, x: i32, y: i32, seed: u32, n: f32) -> Rgb {
 /// A path pixel. `t` is the distance from the path's centre line as a fraction of its half width (0 centre, 1 edge) and
 /// `g` the unit vector pointing outwards, so the banks can be lit: the one on the upper left is in shadow.
 pub fn path_pixel(theme: Theme, t: f32, g: (f32, f32), x: i32, y: i32, seed: u32) -> Rgb {
-    if theme == Theme::Viking {
-        return crate::rimelands::path_pixel(t, g, x, y, seed);
-    }
-    if theme == Theme::Marble {
-        return crate::marble::path_pixel(t, g, x, y, seed);
+    if let Some(l) = crate::look::of(theme) {
+        return (l.path)(t, g, x, y, seed);
     }
     let p = pals();
     let pal = if theme == Theme::Downs { &p.chalk_path } else { &p.earth };
@@ -580,11 +568,8 @@ fn pebble(cv: &mut Cv, x: i32, y: i32, base: Rgb) {
 
 /// Scattered detail on the ground of a redone room: blades of grass, drifts of flowers, mushrooms, leaves and stones.
 pub fn decorate(theme: Theme, seed: u32, cv: &mut Cv, ok: &dyn Fn(i32, i32) -> bool) {
-    if theme == Theme::Viking {
-        return crate::rimelands::decorate(seed, cv, ok);
-    }
-    if theme == Theme::Marble {
-        return crate::marble::decorate(seed, cv, ok);
+    if let Some(l) = crate::look::of(theme) {
+        return (l.decorate)(seed, cv, ok);
     }
     let n = |k: u32| (hash(k as i32, 7, seed) % 10_000) as f32 / 10_000.0;
     let p = pals();
@@ -895,7 +880,6 @@ pub fn skirts(cv: &mut Cv, props: &[crate::world::Prop], seed: u32) {
             Kind::StandingStone => (16.0, 5.5, [120, 112, 90]),
             Kind::Cauldron => (24.0, 8.0, [86, 70, 58]),
             Kind::Bonfire => (30.0, 10.0, [80, 66, 56]),
-            Kind::AncientOak => (42.0, 11.0, [138, 104, 56]),
             Kind::Barrel => (14.0, 5.0, [140, 108, 70]),
             Kind::ForestTree => (16.0, 4.5, [118, 88, 56]),
             _ => continue,
@@ -930,7 +914,6 @@ mod tests {
     fn redesigned_sprites_cover_their_footprints() {
         use crate::world::R;
         let kinds = [
-            Kind::AncientOak,
             Kind::StandingStone,
             Kind::Trilithon,
             Kind::Barrow,
@@ -1013,14 +996,6 @@ mod tests {
         let dark: i32 =
             (0..60).map(|i| path_pixel(Theme::Forest, 0.9, (-0.7, -0.7), 100 + i, 50, 3)).map(|c| c[0] as i32).sum();
         assert!(lit > dark, "lit {lit} should exceed shadowed {dark}");
-    }
-
-    #[test]
-    fn only_the_finished_clusters_use_the_new_painters() {
-        assert!(redone(Theme::Forest) && redone(Theme::Downs) && redone(Theme::Viking) && redone(Theme::Marble));
-        for t in [Theme::Greece, Theme::Egypt, Theme::China, Theme::Japan, Theme::Arctic] {
-            assert!(!redone(t), "{t:?} has not been redone yet");
-        }
     }
 
     #[test]

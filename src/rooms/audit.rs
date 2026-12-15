@@ -9,12 +9,38 @@ fn filler(k: Kind) -> bool {
             | Kind::Fern
             | Kind::Rock
             | Kind::Boulder
-            | Kind::Cherry
             | Kind::Pine
             | Kind::Spruce
             | Kind::Birch
             | Kind::Cypress
             | Kind::StonePine
+            | Kind::OliveTree
+            | Kind::AlpinePine
+            | Kind::MangoTree
+            | Kind::Rhododendron
+            | Kind::CragRock
+            | Kind::SandRock
+            | Kind::PlumTree
+            | Kind::Fujiyama
+            | Kind::Sakura
+            | Kind::BlackPine
+            | Kind::BambooStand
+            | Kind::ClayWarrior
+            | Kind::DatePalm
+            | Kind::Gum
+            | Kind::Spinifex
+            | Kind::Outcrop
+            | Kind::Termite
+            | Kind::Pandanus
+            | Kind::CohunePalm
+            | Kind::Jungle
+            | Kind::TreeFern
+            | Kind::Kauri
+            | Kind::Pohutukawa
+            | Kind::Coconut
+            | Kind::Pomegranate
+            | Kind::Reed
+            | Kind::Sage
     )
 }
 
@@ -91,14 +117,24 @@ pub fn audit(r: &Room) -> Vec<String> {
             if r.decks.iter().any(|d| rect_hit(f, d, 1.0)) {
                 out.push(format!("{} overlaps a pier", name(p)));
             }
-            if !matches!(p.kind, Kind::Cauldron | Kind::Bonfire)
+            if !matches!(p.kind, Kind::Cauldron | Kind::Bonfire | Kind::ZenStones)
                 && !matches!(p.kind, Kind::ForumStatue | Kind::ForumFountain | Kind::ForumColumn)
                 && r.plazas.iter().any(|(pr, _)| rect_hit(f, pr, 0.0))
             {
                 out.push(format!("{} overlaps a plaza", name(p)));
             }
         }
-        if r.in_water(p.x, p.y) || r.in_water(p.x, p.y - 8.0) {
+        if !matches!(
+            p.kind,
+            Kind::Barque
+                | Kind::PapyrusStand
+                | Kind::Junk
+                | Kind::ToriiGate
+                | Kind::SnowMonkey
+                | Kind::ReedBoat
+                | Kind::Shaduf
+        ) && (r.in_water(p.x, p.y) || r.in_water(p.x, p.y - 8.0))
+        {
             out.push(format!("{} stands in the water", name(p)));
         }
         if art.x0 < 2.0 || art.x1 > AW as f32 - 2.0 || art.y0 < 2.0 || art.y1 > AH as f32 + 2.0 {
@@ -146,7 +182,28 @@ fn audit_report() {
 #[test]
 fn the_redone_rooms_pass_the_audit() {
     let rooms = build();
-    for r in rooms.iter().filter(|r| r.id < 8 || (r.theme == Theme::Marble && [8, 11, 12, 13].contains(&r.id))) {
+    for r in rooms.iter().filter(|r| {
+        r.id < 8
+            || (r.theme == Theme::Marble && [8, 11, 12, 13].contains(&r.id))
+            || matches!(
+                r.theme,
+                Theme::Greece
+                    | Theme::Himalaya
+                    | Theme::Lotus
+                    | Theme::Egypt
+                    | Theme::China
+                    | Theme::Japan
+                    | Theme::Outback
+                    | Theme::Cay
+                    | Theme::Maya
+                    | Theme::Pacific
+                    | Theme::Lagoon
+                    | Theme::Mesopotamia
+                    | Theme::Prairie
+                    | Theme::Canyon
+                    | Theme::Arctic
+            )
+    }) {
         let found = audit(r);
         assert!(found.is_empty(), "{}: {:#?}", r.name, found);
     }

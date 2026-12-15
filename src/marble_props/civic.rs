@@ -24,7 +24,7 @@ pub fn forum_temple(v: u32) -> Sprite {
             }
             s.column(38.0, 5.0, 16.0, 62.0, 8, &mar, 2, seed + 4);
             for x in [13.0, -13.0, -38.0] {
-                s.column(x, 5.0, 16.0, 62.0, 8, &mar, 2, seed + 7 + x as i32 as u32);
+                s.column(x, 5.0, 16.0, 62.0, 8, &mar, 2, seed.wrapping_add(7).wrapping_add(x as i32 as u32));
             }
             s.block((-44.0, 44.0), (0.0, 74.0), (62.0, 71.0), &mar, Skin::Polished, seed + 2);
             // a row of dentils under the cornice, and the frieze a shade darker
@@ -80,7 +80,7 @@ pub fn forum_temple(v: u32) -> Sprite {
             s.block((-24.0, 24.0), (10.0, 46.0), (12.0, 50.0), &mar, Skin::Ashlar(14.0, 6.0), seed + 1);
             s.door(-4.0, 10.0, 12.0, 22.0, 38.0, &mar, &wd, CLOTH[2]);
             for x in [22.0, -22.0] {
-                s.column(x, 4.0, 12.0, 50.0, 8, &mar, 1, seed + x as i32 as u32);
+                s.column(x, 4.0, 12.0, 50.0, 8, &mar, 1, seed.wrapping_add(x as i32 as u32));
             }
             s.block((-30.0, 30.0), (0.0, 46.0), (50.0, 56.0), &mar, Skin::Polished, seed + 2);
             s.gable_d((-32.0, 32.0), (-1.0, 47.0), 56.0, 18.0, &mar, &roof, seed);
@@ -162,67 +162,11 @@ pub fn basilica(v: u32) -> Sprite {
             }
             for x in (-56..=56).step_by(28) {
                 let x = x as f32;
-                s.column(x, -3.0, 44.0, 80.0, 6, &mar, 1, seed + x as i32 as u32);
+                s.column(x, -3.0, 44.0, 80.0, 6, &mar, 1, seed.wrapping_add(x as i32 as u32));
                 s.column(x, -3.0, 7.0, 40.0, 6, &mar, 0, seed + 9);
             }
             s.door(0.0, 0.0, 7.0, 26.0, 46.0, &tr, &wd, CLOTH[1]);
             s.steps((-20.0, 20.0), 2, 3.5, 4.0, 7.0, &tr, seed);
-        }
-    }
-    s.finish()
-}
-
-/// A stoa or colonnade. `v % 3`: 0 a roofed portico of six columns before a wall of doors, 1 a Corinthian colonnade
-/// with a balustrade, 2 a ruin of broken columns with a piece of architrave.
-pub fn colonnade(v: u32) -> Sprite {
-    let seed = v * 31 + 5;
-    let (tr, mar, roof, wd) = (travertine(), marble(), terracotta(), wood());
-    let mut s = Sc::new(300, 190, 140, 170);
-    let xs = [-75.0f32, -45.0, -15.0, 15.0, 45.0, 75.0];
-    s.block((-88.0, 88.0), (-4.0, 26.0), (0.0, 4.0), &tr, Skin::Slabs(18.0, 5.0), seed);
-    match v % 3 {
-        0 | 1 => {
-            let pal = if v % 3 == 0 { &tr } else { &mar };
-            s.block((-86.0, 86.0), (18.0, 28.0), (4.0, 62.0), &plaster(1), Skin::Plaster, seed);
-            for x in [-50.0f32, 0.0, 50.0] {
-                s.arch_hole(x, 18.0, 4.0, 16.0, 34.0, pal, [26, 22, 44], true);
-            }
-            for (k, &x) in xs.iter().enumerate() {
-                s.column(x, 2.0, 4.0, 54.0, 8, pal, if v % 3 == 0 { 0 } else { 2 }, seed + k as u32);
-            }
-            s.block((-86.0, 86.0), (0.0, 28.0), (54.0, 62.0), pal, Skin::Polished, seed + 1);
-            if v % 3 == 0 {
-                s.slope((-90.0, 90.0), (-90.0, 90.0), (-3.0, 60.0), (24.0, 76.0), &roof, Skin::Tile, 0.60, seed);
-                let (a, b) = s.p(90.0, -3.0, 60.0);
-                s.cv.rect(a as i32 - 180, b as i32, 180, 2, roof[4]);
-                s.east_poly(86.0, &[(0.0, 62.0), (28.0, 62.0), (24.0, 76.0), (0.0, 62.0)], pal, Skin::Plaster, seed);
-            } else {
-                s.block((-88.0, 88.0), (0.0, 28.0), (62.0, 65.0), pal, Skin::Polished, seed + 2);
-                for k in 0..30 {
-                    let x = -84.0 + k as f32 * 5.8;
-                    s.block((x - 1.0, x + 1.0), (0.0, 2.0), (65.0, 74.0), pal, Skin::Polished, seed);
-                }
-                s.block((-88.0, 88.0), (0.0, 2.0), (74.0, 76.0), pal, Skin::Polished, seed + 3);
-                let _ = wd;
-            }
-        }
-        _ => {
-            for (k, &x) in xs.iter().enumerate() {
-                let h = [54.0, 30.0, 54.0, 14.0, 44.0, 22.0][k];
-                s.column(x, 2.0, 4.0, 4.0 + h, 8, &tr, 0, seed + k as u32);
-                if h < 50.0 {
-                    let (cx, cy) = s.p(x, 2.0, 4.0 + h);
-                    for dx in -5i32..5 {
-                        let j = ((dx as f32 * 1.9).sin() * 2.0) as i32 + dx.abs() / 2;
-                        for y in cy as i32 - 4..cy as i32 + j {
-                            s.cv.clear(cx as i32 + dx, y);
-                        }
-                    }
-                }
-            }
-            s.block((-80.0, -40.0), (0.0, 12.0), (58.0, 66.0), &tr, Skin::Polished, seed + 4);
-            s.block((-36.0, -12.0), (-6.0, 8.0), (4.0, 14.0), &tr, Skin::Ashlar(10.0, 5.0), seed + 5);
-            s.block((52.0, 70.0), (-8.0, 6.0), (4.0, 12.0), &tr, Skin::Ashlar(10.0, 5.0), seed + 6);
         }
     }
     s.finish()
@@ -285,7 +229,7 @@ pub fn wayside_tomb(v: u32) -> Sprite {
             s.block((-34.0, 34.0), (6.0, 50.0), (8.0, 58.0), &tr, Skin::Ashlar(16.0, 7.0), seed + 1);
             s.door(0.0, 6.0, 8.0, 22.0, 38.0, &mar, &wd, CLOTH[2]);
             for x in [-33.0, 33.0] {
-                s.column(x, 4.0, 8.0, 56.0, 7, &tr, 1, seed + x as i32 as u32);
+                s.column(x, 4.0, 8.0, 56.0, 7, &tr, 1, seed.wrapping_add(x as i32 as u32));
             }
             s.block((-38.0, 38.0), (0.0, 50.0), (56.0, 62.0), &mar, Skin::Polished, seed + 2);
             s.gable_d((-40.0, 40.0), (-1.0, 51.0), 62.0, 22.0, &mar, &roof, seed);

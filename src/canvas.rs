@@ -146,15 +146,6 @@ impl Cv {
         }
     }
 
-    /// Fill a rectangle with a four-tone bevel: lit top and left edges, shadowed bottom and right edges.
-    pub fn bevel(&mut self, x: i32, y: i32, w: i32, h: i32, pal: &[Rgb; 4]) {
-        self.rect(x, y, w, h, pal[2]);
-        self.rect(x, y, w, 1, pal[3]);
-        self.rect(x, y, 1, h, pal[3]);
-        self.rect(x, y + h - 1, w, 1, pal[1]);
-        self.rect(x + w - 1, y, 1, h, pal[1]);
-    }
-
     pub fn line(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, c: Rgb) {
         let (dx, dy) = ((x1 - x0).abs(), -(y1 - y0).abs());
         let (sx, sy) = (if x0 < x1 { 1 } else { -1 }, if y0 < y1 { 1 } else { -1 });

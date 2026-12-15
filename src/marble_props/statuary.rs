@@ -42,6 +42,12 @@ pub enum Dress {
     Victory,
     /// A bearded orator in a himation.
     Himation,
+    /// An archaic nude youth, left foot forward, arms at his sides and a long fall of hair.
+    Kouros,
+    /// A goddess in a peplos with a crested helmet, an aegis on her breast and a spear.
+    Peplos,
+    /// A charioteer in a long belted chiton, the reins held in both hands.
+    Charioteer,
 }
 
 /// The bare body: pelvis, torso, a calm face with carved hair, and arms and legs.
@@ -110,6 +116,49 @@ fn parts(d: Dress) -> Vec<Prim> {
     let mut v = Vec::new();
     body(&mut v, matches!(d, Dress::Himation));
     match d {
+        Dress::Kouros => {
+            // the archaic hair: a long fall down the back in ranks of beads, a fillet round the brow
+            v.push(ell(Head, (0.0, 3.0, -4.6), (4.8, 8.2, 2.6), Part::Hair));
+            for k in 0..4 {
+                v.push(ell(Torso, (0.0, 14.0 - k as f32 * 2.4, -5.8), (3.4, 1.4, 1.4), Part::Hair));
+            }
+            v.push(cone(Head, (-5.6, 10.6, 1.5), (5.6, 10.6, 1.5), 0.9, 0.9, Part::Gold));
+        }
+        Dress::Peplos => {
+            // a long peplos belted high, folds below, an aegis across the breast, a helmet with a crest, a tall spear
+            v.push(cone(Pelvis, (0.0, 4.0, 0.0), (0.0, -23.0, 0.0), 9.6, 11.6, Part::White));
+            folds(&mut v, 0.0, -22.0, 8.5, 7, 11.0, Part::Over);
+            v.push(
+                ell(Torso, (0.0, 9.5, 0.0), (10.6, 10.6, 6.6), Part::White).clip(v3(0.0, 16.5, 0.0), v3(0.0, 1.0, 0.0)),
+            );
+            v.push(ell(Torso, (0.0, 12.2, 0.4), (11.2, 3.0, 7.0), Part::Metal));
+            v.push(ell(Torso, (0.0, 4.0, 0.0), (11.0, 1.2, 7.0), Part::Gold));
+            v.push(
+                ell(Head, (0.0, 9.6, -0.2), (6.6, 5.6, 6.7), Part::Metal).clip(v3(0.0, 8.0, 0.0), v3(0.0, -1.0, 0.0)),
+            );
+            v.push(cone(Head, (0.0, 14.0, -3.0), (0.0, 21.0, -7.0), 1.6, 0.9, Part::Metal));
+            v.push(cone(HandL, (0.0, -14.0, 1.6), (0.0, 34.0, 1.6), 0.9, 0.7, Part::Bone));
+            v.push(cone(HandL, (0.0, 34.0, 1.6), (0.0, 40.0, 1.6), 1.1, 0.1, Part::Metal));
+        }
+        Dress::Charioteer => {
+            // a long chiton with sleeves, belted at the waist and again under the breast, a band round the hair, reins
+            v.push(cone(Pelvis, (0.0, 4.0, 0.0), (0.0, -23.0, 0.0), 9.6, 10.6, Part::Over));
+            folds(&mut v, 0.0, -22.0, 8.5, 8, 10.4, Part::Top);
+            v.push(
+                ell(Torso, (0.0, 9.5, 0.0), (10.8, 10.6, 6.8), Part::Over).clip(v3(0.0, 16.5, 0.0), v3(0.0, 1.0, 0.0)),
+            );
+            v.push(ell(Torso, (0.0, 4.0, 0.0), (11.0, 1.3, 7.0), Part::Gold));
+            both(&mut v, |s| {
+                let (ua, fa) = (Bone::pick(s, UArmL, UArmR), Bone::pick(s, FArmL, FArmR));
+                vec![
+                    cone(ua, (0.0, 0.0, 0.0), (0.0, -13.0, 0.0), 4.8, 4.2, Part::Over),
+                    cone(fa, (0.0, 0.0, 0.0), (0.0, -11.5, 0.0), 3.8, 3.2, Part::Over),
+                ]
+            });
+            v.push(cone(Head, (-5.8, 10.0, 0.4), (5.8, 10.0, 0.4), 1.0, 1.0, Part::Gold));
+            v.push(cone(HandL, (-2.0, -2.0, 1.0), (-2.0, -2.0, 18.0), 0.5, 0.5, Part::Leather));
+            v.push(cone(HandR, (2.0, -2.0, 1.0), (2.0, -2.0, 18.0), 0.5, 0.5, Part::Leather));
+        }
         Dress::Toga => {
             // the toga: a long skirt of folds, a wrapped torso, a sash across the chest and the left arm held in cloth
             v.push(cone(Pelvis, (0.0, 3.0, 0.0), (0.0, -23.0, 0.0), 10.6, 11.8, Part::Over));
@@ -230,9 +279,16 @@ fn pose(d: Dress) -> Pose {
         Dress::Cuirass => [arm(0.3, 0.3, 0.5), arm(2.3, 0.5, 0.4)],
         Dress::Victory => [arm(0.2, 0.5, 0.2), arm(2.5, 0.25, 0.1)],
         Dress::Himation => [arm(0.5, 0.0, 1.6), arm(0.7, 0.1, 0.5)],
+        Dress::Kouros => [arm(0.0, 0.12, 0.12), arm(0.0, 0.12, 0.12)],
+        Dress::Peplos => [arm(0.35, 0.25, 0.9), arm(0.2, 0.3, 0.2)],
+        Dress::Charioteer => [arm(1.1, 0.1, 0.5), arm(1.1, 0.1, 0.5)],
     };
+    let stride = if matches!(d, Dress::Kouros) { 0.34 } else { 0.14 };
     let p = Pose {
-        leg: [Leg { fwd: 0.14, out: 0.05, knee: 0.3, ankle: 0.0 }, Leg::default()],
+        leg: [
+            Leg { fwd: stride, out: 0.05, knee: if matches!(d, Dress::Kouros) { 0.05 } else { 0.3 }, ankle: 0.0 },
+            Leg::default(),
+        ],
         pelvis: v3(0.0, 0.0, 0.07),
         torso: v3(0.0, 0.0, -0.06),
         head: v3(0.0, 0.18, 0.0),

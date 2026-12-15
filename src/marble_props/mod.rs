@@ -8,9 +8,9 @@
 
 #![allow(clippy::too_many_arguments)]
 
-mod helpers;
+pub(crate) mod helpers;
 use helpers::*;
-mod solid;
+pub(crate) mod solid;
 use solid::*;
 mod small;
 pub use small::*;
@@ -20,11 +20,11 @@ mod civic;
 pub use civic::*;
 mod grand;
 pub use grand::*;
-mod statuary;
+pub(crate) mod statuary;
 
 use crate::canvas::{Cv, Rgb, mix, rnd, shade, vnoise};
 use crate::paint::{facing, lump, put, ramp6, tone};
 use crate::props::{Sprite, finish};
 use std::f32::consts::{PI, TAU};
 
-type Pal = [Rgb; 6];
+pub(crate) type Pal = [Rgb; 6];

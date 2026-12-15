@@ -38,57 +38,6 @@ fn masonry(cv: &mut Cv, x0: i32, y0: i32, w: i32, h: i32, pal: &[Rgb; 6], seed: 
     }
 }
 
-/// A dome of overlapping birchbark sheets over bent saplings, with a doorway hung with a hide.
-pub fn wigwam(v: u32) -> Sprite {
-    let mut cv = Cv::new(92, 70);
-    let bark = ramp6([[220, 196, 150], [206, 180, 134], [214, 188, 142]][(v % 3) as usize]);
-    let (cx, base, rx, ry) = (46.0f32, 64.0f32, 40.0f32, 52.0f32);
-    cv.ell(cx, base + 1.0, rx + 3.0, 6.0, [74, 58, 40]);
-    for y in 0..=base as i32 {
-        for x in 0..92 {
-            let (u, w) = ((x as f32 + 0.5 - cx) / rx, (base - y as f32) / ry);
-            let r2 = u * u + w * w;
-            if r2 > 1.0 {
-                continue;
-            }
-            let nz = (1.0 - r2).sqrt();
-            let l = 0.45 + (-u * 0.5 + w * 0.3 + nz * 0.45) * 0.55;
-            // sheets of bark laid in courses; each course overlaps the one below, with a dark seam and a lighter lip
-            let course = (y + 3) % 6;
-            let sheet = hash((x + (y / 6) * 11) / 14, y / 6, 7);
-            let mut l = l + (sheet % 5) as f32 * 0.025 - 0.05;
-            if course == 0 {
-                l -= 0.2;
-            } else if course == 1 {
-                l += 0.07;
-            }
-            put(&mut cv, x, y, &bark, l.clamp(0.0, 1.0));
-        }
-    }
-    // lashings of root over the courses and the sapling ribs showing at the crown
-    for k in [-26i32, -12, 0, 13, 27] {
-        for y in (8..62).step_by(1) {
-            let x = cx as i32 + k + ((y as f32 * 0.5).sin() * (1.0 + k.abs() as f32 * 0.05)) as i32;
-            let (u, w) = ((x as f32 - cx) / rx, (base - y as f32) / ry);
-            if u * u + w * w < 0.96 && y % 3 != 0 {
-                cv.set(x, y, bark[0]);
-            }
-        }
-    }
-    for dx in [-3.0f32, 0.0, 3.0] {
-        cv.thick(cx + dx * 0.6, 14.0, cx + dx * 1.4, 4.0, 1.4, 1.0, [96, 70, 44]);
-    }
-    // the doorway, hung with a hide and a flap of it rolled up
-    cv.poly(
-        &[(cx - 8.0, base), (cx - 8.0, 44.0), (cx - 4.0, 38.0), (cx + 4.0, 38.0), (cx + 8.0, 44.0), (cx + 8.0, base)],
-        [34, 24, 22],
-    );
-    cv.poly(&[(cx - 9.0, 40.0), (cx + 9.0, 40.0), (cx + 7.0, 47.0), (cx - 7.0, 47.0)], [150, 108, 70]);
-    cv.rect(cx as i32 - 7, 47, 14, 1, [104, 72, 46]);
-    cv.rect(cx as i32 - 9, 38, 18, 2, [190, 150, 100]);
-    finish(cv, 46, 64)
-}
-
 /// A wild rice rack: bundles of ripened rice hung by their heads along a pole, a mat of grain spread under it.
 pub fn rice_rack(v: u32) -> Sprite {
     let mut cv = Cv::new(84, 56);
@@ -374,55 +323,6 @@ pub fn cliff_house() -> Sprite {
     finish(cv, 115, 164)
 }
 
-/// An inuksuk of stacked stones. `v`: 0 a figure with arms, 1 a tall pillar, 2 a squat cairn with a window.
-pub fn inuksuk(v: u32) -> Sprite {
-    let mut cv = Cv::new(60, 76);
-    let g = ramp6([158, 162, 170]);
-    let snow = ramp6([240, 246, 252]);
-    cv.ell(30.0, 68.0, 22.0, 5.0, [120, 130, 150]);
-    let stone = |cv: &mut Cv, x: f32, y: f32, rx: f32, ry: f32, s: u32| lump(cv, x, y, rx, ry, &g, s, 0.1, 0.0, 0.18);
-    match v % 3 {
-        0 => {
-            // two legs, a body, an arm stone laid across, a head
-            stone(&mut cv, 22.0, 60.0, 6.0, 7.0, 1);
-            stone(&mut cv, 38.0, 60.0, 6.0, 7.0, 2);
-            stone(&mut cv, 22.0, 49.0, 5.0, 6.0, 3);
-            stone(&mut cv, 38.0, 49.0, 5.0, 6.0, 4);
-            stone(&mut cv, 30.0, 41.0, 11.0, 5.0, 5);
-            stone(&mut cv, 30.0, 31.0, 7.0, 6.0, 6);
-            stone(&mut cv, 30.0, 22.0, 4.0, 3.6, 7);
-            stone(&mut cv, 17.0, 30.0, 10.0, 3.4, 8);
-            stone(&mut cv, 43.0, 30.0, 10.0, 3.4, 9);
-            lump(&mut cv, 30.0, 19.0, 4.0, 1.6, &snow, 4, 0.12, 0.0, 0.0);
-        }
-        1 => {
-            for (i, (rx, ry)) in
-                [(9.0f32, 7.0f32), (7.0, 6.0), (6.0, 6.0), (5.0, 6.0), (4.4, 5.0), (3.6, 4.0)].iter().enumerate()
-            {
-                let y = 62.0 - i as f32 * 10.0;
-                stone(&mut cv, 30.0 + [0.0, 1.0, -1.0, 0.5, -0.5, 0.0][i], y, *rx, *ry, 10 + i as u32);
-            }
-            lump(&mut cv, 30.0, 8.0, 3.6, 1.8, &snow, 5, 0.12, 0.0, 0.0);
-        }
-        _ => {
-            // two pillars and a lintel making a window, a small stone on top
-            for x in [14.0f32, 46.0] {
-                stone(&mut cv, x, 60.0, 7.0, 7.0, 20);
-                stone(&mut cv, x + 0.5, 48.0, 6.0, 6.0, 21);
-                stone(&mut cv, x - 0.5, 37.0, 5.0, 5.0, 22);
-            }
-            stone(&mut cv, 30.0, 29.0, 20.0, 5.0, 23);
-            stone(&mut cv, 30.0, 20.0, 8.0, 5.0, 24);
-            lump(&mut cv, 30.0, 16.0, 6.0, 1.8, &snow, 6, 0.12, 0.0, 0.0);
-            cv.ell(30.0, 60.0, 8.0, 12.0, [56, 64, 86]);
-        }
-    }
-    // drifted snow in the cracks at the foot
-    lump(&mut cv, 18.0, 67.0, 8.0, 2.4, &snow, 7, 0.1, 0.0, 0.0);
-    lump(&mut cv, 44.0, 67.0, 7.0, 2.2, &snow, 8, 0.1, 0.0, 0.0);
-    finish(cv, 30, 68)
-}
-
 /// An arch of two great whale jawbones set in the ground and leaning together, with vertebrae at their feet.
 pub fn whale_arch() -> Sprite {
     let mut cv = Cv::new(112, 112);
@@ -469,49 +369,4 @@ pub fn whale_arch() -> Sprite {
         lump(&mut cv, x, 103.0, r, 3.4, &snow, x as u32, 0.1, 0.0, 0.0);
     }
     finish(cv, 56, 104)
-}
-
-#[cfg(test)]
-mod tests {
-    /// `BN_BROAD=/tmp/b.ppm cargo test --release dump_broad`: the Broad Lands props enlarged, on snow-grey grass.
-    #[test]
-    fn dump_broad() {
-        let Ok(path) = std::env::var("BN_BROAD") else { return };
-        let all = [
-            super::wigwam(0),
-            super::rice_rack(0),
-            super::burial_scaffold(0),
-            super::burial_scaffold(1),
-            super::burial_scaffold(2),
-            super::kiva(),
-            super::cliff_house(),
-            super::inuksuk(0),
-            super::inuksuk(1),
-            super::inuksuk(2),
-            super::whale_arch(),
-        ];
-        let k = 3usize;
-        let total: usize = all.iter().map(|s| s.cv.w as usize + 6).sum();
-        let h = all.iter().map(|s| s.cv.h as usize).max().unwrap_or(0);
-        let mut out = vec![[104u8, 142, 84]; total * k * h * k];
-        let mut x0 = 0usize;
-        for s in &all {
-            for y in 0..s.cv.h as usize * k {
-                for x in 0..s.cv.w as usize * k {
-                    let (sx, sy) = ((x / k) as i32, (y / k) as i32);
-                    if s.cv.opaque(sx, sy) {
-                        if let Some(c) = s.cv.get(sx, sy) {
-                            out[(y + (h - s.cv.h as usize) * k) * total * k + x0 * k + x] = c;
-                        }
-                    }
-                }
-            }
-            x0 += s.cv.w as usize + 6;
-        }
-        let mut b = format!("P6\n{} {}\n255\n", total * k, h * k).into_bytes();
-        for c in out {
-            b.extend_from_slice(&c);
-        }
-        std::fs::write(path, b).unwrap();
-    }
 }
