@@ -69,13 +69,13 @@ impl App {
 
     /// The dragon is stirring: the sage has set the trial and it is not done.
     fn trial_on(&self) -> bool {
-        self.ex.dragon_on && !self.ex.dragon_done
+        self.pr.has(Flag::DragonOn) && !self.pr.has(Flag::DragonDone)
     }
 
     /// Seconds into the current breath, and its number.
     fn breath(&self) -> (u32, f32) {
-        let period = if self.dragon_touched { 3.2 } else { QUIET + WARN + BURN + 0.8 };
-        ((self.dragon_clock / period) as u32, self.dragon_clock % period)
+        let period = if self.tasks.dragon_touched { 3.2 } else { QUIET + WARN + BURN + 0.8 };
+        ((self.tasks.dragon_clock / period) as u32, self.tasks.dragon_clock % period)
     }
 
     pub(crate) fn dragon_mood(&self) -> Mood {
@@ -95,7 +95,7 @@ impl App {
         if k < QUIET {
             return Vec::new();
         }
-        lanes(n, self.dragon_touched).into_iter().map(|i| LANES[i]).collect()
+        lanes(n, self.tasks.dragon_touched).into_iter().map(|i| LANES[i]).collect()
     }
 
     fn fire_now(&self) -> bool {
@@ -105,38 +105,30 @@ impl App {
     pub(crate) fn dragon_step(&mut self, hero: Vec2, dt: f32) {
         if !self.in_lair() {
             // leaving the lair with the dragon touched is the escape
-            if self.dragon_touched && self.trial_on() {
-                self.ex.dragon_done = true;
+            if self.tasks.dragon_touched && self.trial_on() {
+                self.pr.set(Flag::DragonDone);
                 self.say("YOU ESCAPED THE DRAGON. THE SAGE AWAITS YOU AT THE RIVER");
             }
-            self.dragon_touched = false;
-            self.dragon_clock = 0.0;
+            self.tasks.dragon_touched = false;
+            self.tasks.dragon_clock = 0.0;
             return;
         }
         if !self.trial_on() {
             return;
         }
-        if self.talk.is_none() && self.fade.is_none() {
-            self.dragon_clock += dt;
+        if self.talk.line.is_none() && self.fade.is_none() {
+            self.tasks.dragon_clock += dt;
         }
-        if !self.dragon_touched && (hero.x - AT.x).abs() < 40.0 && hero.y < AT.y + 18.0 {
-            self.dragon_touched = true;
+        if !self.tasks.dragon_touched && (hero.x - AT.x).abs() < 40.0 && hero.y < AT.y + 18.0 {
+            self.tasks.dragon_touched = true;
             self.say("YOU TOUCH THE DRAGON. NOW ESCAPE, BEFORE IT SWALLOWS YOU");
         }
-        if self.fire_now() {
-            let safe = self.invuln > 0.0 || self.hp <= 0 || self.player.roll.is_some() || self.player.z >= 14.0;
-            let hit = self.fire_lanes().iter().any(|x| (hero.x - x).abs() < HALF && hero.y > AT.y + 8.0);
-            if hit && !safe {
-                self.hp -= 1;
-                self.invuln = 1.0;
-                self.player.vel = vec2(0.0, 300.0);
-                self.player.swing = None;
-                self.regen = 0.0;
-            }
+        if self.fire_now() && self.fire_lanes().iter().any(|x| (hero.x - x).abs() < HALF && hero.y > AT.y + 8.0) {
+            self.hurt_hero(vec2(0.0, 1.0), 300.0);
         }
         // dying in the lair starts the trial again
         if self.hp <= 0 {
-            self.dragon_touched = false;
+            self.tasks.dragon_touched = false;
         }
     }
 

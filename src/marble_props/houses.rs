@@ -23,7 +23,7 @@ pub fn villa(v: u32) -> Sprite {
             for x in [-52.0, -34.0, 34.0, 52.0] {
                 s.window(x, 0.0, 24.0, 10.0, 16.0, &stone, &wd);
             }
-            porch(&mut s, &stone, &roof, &wd, 54.0, seed);
+            porch(&mut s, &stone, &roof, &wd, seed);
             s.cv.rect(-22 + 150, 160, 0, 0, [0; 3]);
         }
         1 => {
@@ -79,11 +79,10 @@ pub fn villa(v: u32) -> Sprite {
 
 /// A small columned porch on a house: two columns, an entablature and a little gable, in front of the door at the
 /// middle of the south face, over steps. `top` is the height of the eaves of the house.
-fn porch(s: &mut Sc, stone: &Pal, roof: &Pal, wd: &Pal, top: f32, seed: u32) {
+fn porch(s: &mut Sc, stone: &Pal, roof: &Pal, wd: &Pal, seed: u32) {
     s.door(0.0, 0.0, 6.0, 24.0, 42.0, stone, wd, CLOTH[0]);
     s.steps((-16.0, 16.0), 2, 3.0, 4.0, 6.0, stone, seed);
     let zt = 52.0;
-    let _ = top;
     s.column(-17.0, -10.0, 6.0, zt - 6.0, 7, stone, 0, seed);
     s.column(17.0, -10.0, 6.0, zt - 6.0, 7, stone, 0, seed + 1);
     s.block((-24.0, 24.0), (-14.0, 0.0), (zt - 6.0, zt), stone, Skin::Polished, seed);
@@ -170,13 +169,12 @@ fn awning(s: &mut Sc, x: f32, w: f32, z: f32, c: Rgb) {
     let pts = [c0, c1, b, a];
     let pal = ramp6(c);
     let cream = ramp6([232, 220, 190]);
-    let (x0i, wi) = (a.0, b.0 - a.0);
+    let x0i = a.0;
     s.cv.poly_with(&pts, |px, py| {
         let stripe = (((px as f32 - x0i) / 5.0) as i32) % 2 == 0;
         let p = if stripe { &pal } else { &cream };
         p[tone(0.56 + (py as f32 - c0.1) * 0.02, px, py, 0.2)]
     });
-    let _ = wi;
     for i in 0..((b.0 - a.0) as i32) {
         let stripe = (i / 5) % 2 == 0;
         let col = if stripe { pal[3] } else { cream[3] };
@@ -199,7 +197,7 @@ pub fn bathhouse(v: u32) -> Sprite {
             // the hall: a long brick box under a gable roof, a domed caldarium rising behind its east end, a chimney
             s.block((-80.0, 80.0), (-2.0, 66.0), (0.0, 6.0), &tuf, Skin::Ashlar(18.0, 6.0), seed);
             s.drum_c(52.0 + 6.0, -60.0 - 4.0, 30.0, 12.0, 0.0, 30.0, &br, Skin::Brick, seed, (-1.0, 1.0));
-            s.dome(52.0, 0.0, 66.0 + 4.0 + 30.0, 31.0, 28.0, 12.0, &roof, 10, seed);
+            s.dome(52.0, 0.0, 66.0 + 4.0 + 30.0, 31.0, 28.0, &roof, 10, seed);
             s.block((-76.0, 76.0), (0.0, 64.0), (6.0, 52.0), &br, Skin::Brick, seed);
             s.block((-80.0, 80.0), (-3.0, 65.0), (50.0, 54.0), &stone, Skin::Polished, seed + 1);
             s.block((-60.0, -48.0), (40.0, 52.0), (54.0, 108.0), &tuf, Skin::Ashlar(10.0, 5.0), seed + 2);
@@ -231,7 +229,7 @@ pub fn bathhouse(v: u32) -> Sprite {
             s.drum(0.0, 6.0, 58.0, 23.0, 0.0, 6.0, &stone, Skin::Slabs(14.0, 4.0), seed);
             s.drum(0.0, 6.0, 54.0, 21.5, 6.0, 62.0, &br, Skin::Brick, seed);
             s.drum(0.0, 6.0, 56.0, 22.4, 60.0, 66.0, &stone, Skin::Polished, seed);
-            s.dome(0.0, 6.0, 66.0, 56.0, 40.0, 22.4, &ramp6([156, 158, 150]), 12, seed);
+            s.dome(0.0, 6.0, 66.0, 56.0, 40.0, &ramp6([156, 158, 150]), 12, seed);
             s.block((-26.0, 26.0), (-6.0, 8.0), (0.0, 36.0), &stone, Skin::Ashlar(16.0, 6.0), seed + 1);
             s.gable_x((-26.0, 26.0), (-6.0, 8.0), 36.0, 12.0, 3.0, 3.0, &roof, &stone, seed);
             s.door(0.0, -6.0, 0.0, 24.0, 38.0, &stone, &wd, CLOTH[2]);

@@ -12,7 +12,7 @@ const GARDEN: [(Kind, f32); 3] = [(Kind::Cypress, 0.45), (Kind::MangoTree, 0.35)
 pub(super) fn high_meadows(ex: &[Vec<Exit>]) -> Room {
     // the Flag Pass: a great chorten in the middle of a high saddle, strings of prayer flags across the road, a wheel
     // house and a small temple off the road, a mani wall, a glacial tarn, yaks, and the white range behind
-    let mut b = B::new(HIGH_MEADOWS, "THE FLAG PASS", Theme::Himalaya, 707, ex);
+    let mut b = B::new(HIGH_MEADOWS, "THE FLAG PASS", Theme::Heights, 707, ex);
     b.clear_art = true;
     b.room.marks.push(Mark::Mountains);
     b.room.extra.push(R::new(0.0, -400.0, AW as f32, 96.0));
@@ -54,7 +54,7 @@ pub(super) fn high_meadows(ex: &[Vec<Exit>]) -> Room {
 pub(super) fn cliff_monastery(ex: &[Vec<Exit>]) -> Room {
     // the Cliff Gompa: a terrace of rock across the north with a stair, the great gompa and a fort tower on top of it,
     // below it the lower meadow with a chorten, a wheel house, a mani wall and the yak herd
-    let mut b = B::new(CLIFF_MONASTERY, "THE CLIFF GOMPA", Theme::Himalaya, 727, ex);
+    let mut b = B::new(CLIFF_MONASTERY, "THE CLIFF GOMPA", Theme::Heights, 727, ex);
     b.clear_art = true;
     b.room.path_w = 26.0;
     let (n, e, s) = (side_exit(&b, Side::N), side_exit(&b, Side::E), side_exit(&b, Side::S));

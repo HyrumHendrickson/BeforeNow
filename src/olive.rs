@@ -510,7 +510,7 @@ pub fn skirts(cv: &mut Cv, props: &[Prop], seed: u32) {
     for p in props {
         let (rx, ry, dx, warm, k): (f32, f32, f32, Rgb, f32) = match p.kind {
             Kind::OliveTree => (26.0, 7.0, 4.0, [168, 108, 74], 0.55),
-            Kind::GreekTemple => (96.0, 15.0, 14.0, [214, 202, 176], 0.55),
+            Kind::OliveTemple => (96.0, 15.0, 14.0, [214, 202, 176], 0.55),
             Kind::RoundTemple => (64.0, 13.0, 4.0, [214, 202, 176], 0.5),
             Kind::Stoa => (110.0, 12.0, 10.0, [206, 190, 156], 0.5),
             Kind::Propylon => (80.0, 12.0, 8.0, [214, 204, 180], 0.5),

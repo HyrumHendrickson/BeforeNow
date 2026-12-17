@@ -7,29 +7,20 @@
 //! Positions are art pixels (960x540); the pictures are painted in render pixels (twice that).
 
 use crate::canvas::rnd;
-use crate::gfx::rect;
+use crate::combat::missile::Kind;
+use crate::combat::{Foe, Missile, Vitals};
 use crate::rig::{Arm, Leg, Pose};
 use crate::world::Room;
 use macroquad::prelude::*;
 
 /// The roster place of the druid hero, whose robes the old druid wears.
 pub const DRUID: usize = 3;
-pub const MAX_HP: i32 = 15;
+const MAX_HP: i32 = 15;
 /// Seconds one play of the flute tune lasts (see `music::render_flute`).
 pub const TUNE_SECS: f32 = 8.0;
-/// Deer carcasses he asks for.
-pub const DEER_WANTED: u8 = 3;
 
 const SPEED: f32 = 58.0;
 const BALL_SPEED: f32 = 150.0;
-/// A fireball hits a hero whose body is this close (art pixels) and who is not high in a jump.
-const BALL_REACH: f32 = 9.0;
-
-pub struct Ball {
-    pub pos: Vec2,
-    vel: Vec2,
-    age: f32,
-}
 
 /// The steps of the flute lesson, as seconds into it.
 pub const SIT: f32 = 1.4;
@@ -57,7 +48,7 @@ pub enum Part {
 pub struct Druid {
     pub home: Vec2,
     pub pos: Vec2,
-    pub hp: i32,
+    pub life: Vitals,
     pub mad: bool,
     face: Vec2,
     /// Counts the walk cycle and the seconds he has stood about.
@@ -72,10 +63,9 @@ pub struct Druid {
     strafe: f32,
     strafe_for: f32,
     cornered: f32,
-    hurt: f32,
-    kb: Vec2,
     fall: f32,
-    pub balls: Vec<Ball>,
+    /// Fireballs thrown this frame, for the game to set flying.
+    shots: Vec<Missile>,
     seed: u32,
 }
 
@@ -84,7 +74,7 @@ impl Druid {
         Druid {
             home,
             pos: home,
-            hp: MAX_HP,
+            life: Vitals::new(MAX_HP),
             mad: false,
             face: vec2(0.0, 1.0),
             walk: 0.0,
@@ -97,22 +87,24 @@ impl Druid {
             strafe: 1.0,
             strafe_for: 1.5,
             cornered: 0.0,
-            hurt: 9.0,
-            kb: Vec2::ZERO,
             fall: 0.0,
-            balls: Vec::new(),
+            shots: Vec::new(),
             seed: 7,
         }
     }
 
     pub fn dead(&self) -> bool {
-        self.hp <= 0
+        self.life.dead()
     }
 
     /// Forgiven (or risen again): at his post, calm and whole.
     pub fn calm(&mut self) {
         *self = Druid::new(self.home);
-        self.hp = MAX_HP;
+    }
+
+    /// The fireballs he threw since the last call.
+    pub fn take_shots(&mut self) -> Vec<Missile> {
+        std::mem::take(&mut self.shots)
     }
 
     /// Can the hero talk to him?
@@ -120,58 +112,29 @@ impl Druid {
         !self.mad && !self.dead()
     }
 
-    /// A blow from the hero at `from`.
-    pub fn strike(&mut self, from: Vec2, dmg: i32) {
-        if self.dead() {
-            return;
-        }
-        self.mad = true;
-        self.hp -= dmg;
-        self.hurt = 0.0;
-        self.wind = 0.0;
-        self.cooldown = self.cooldown.max(0.6);
-        let d = (self.pos - from).normalize_or_zero();
-        self.kb = if d == Vec2::ZERO { vec2(0.0, 1.0) } else { d } * 170.0;
-        if self.dead() {
-            self.balls.clear();
-            self.fall = 0.0;
-            self.kb *= 1.5;
-        }
-    }
-
-    /// Advance by `dt`. `hero` is the hero's feet, `vel` their velocity (art pixels, per second) and `z` their height
-    /// off the ground (render pixels). Returns the hits taken by the hero.
-    pub fn update(&mut self, room: &Room, hero: Vec2, vel: Vec2, z: f32, dt: f32) -> i32 {
+    /// Advance by `dt`. `hero` is the hero's feet and `vel` their velocity (art pixels, per second).
+    pub fn update(&mut self, room: &Room, hero: Vec2, vel: Vec2, dt: f32) {
         self.clock += dt;
-        self.hurt += dt;
         self.since_throw += dt;
-        // knockback slides him along, never into something solid
-        let step = self.kb * dt;
-        if !room.blocked(self.pos + step) {
-            self.pos += step;
-        } else {
-            self.kb = Vec2::ZERO;
-        }
-        self.kb *= (-8.0 * dt).exp();
+        self.life.tick(room, &mut self.pos, dt);
         if self.dead() {
             self.fall += dt;
             self.moving = false;
-            return 0;
+            return;
         }
         let to = hero - self.pos;
         let dist = to.length();
         let toward = to.normalize_or_zero();
         self.moving = false;
-        let hits = self.fly(room, hero, z, dt);
         if !self.mad {
             // he turns to look at a hero who comes near, and otherwise at the way he was facing
             if dist < 150.0 && toward != Vec2::ZERO {
                 self.face = toward;
             }
-            return hits;
+            return;
         }
-        if self.hurt < 0.25 {
-            return hits; // staggered
+        if self.life.hurt < 0.25 {
+            return; // staggered
         }
         if toward != Vec2::ZERO {
             self.face = toward;
@@ -184,7 +147,7 @@ impl Druid {
             self.strafe_for = 1.2 + rnd(self.seed as i32, 5, 17) * 1.8;
         }
         // a hero who gets close is dodged by backing away (he never teleports)
-        let hurry = 1.0 + (1.0 - self.hp as f32 / MAX_HP as f32) * 0.5;
+        let hurry = 1.0 + (1.0 - self.life.hp as f32 / MAX_HP as f32) * 0.5;
         let want = if dist < 88.0 {
             -toward
         } else if dist > 190.0 {
@@ -205,29 +168,13 @@ impl Druid {
                 self.throw(hero, vel);
             }
         } else if self.cooldown <= 0.0 && dist < 280.0 && dist > 22.0 {
-            self.wind = if self.hp * 2 < MAX_HP { 0.32 } else { 0.42 };
+            self.wind = self.wind_up();
         }
-        hits
     }
 
-    /// Fireballs fly on; returns how many hit the hero.
-    fn fly(&mut self, room: &Room, hero: Vec2, z: f32, dt: f32) -> i32 {
-        let body = hero + vec2(0.0, -9.0);
-        let mut hits = 0;
-        self.balls.retain_mut(|b| {
-            b.age += dt;
-            b.pos += b.vel * dt;
-            let gone = b.age > 4.0 || b.pos.x < 20.0 || b.pos.x > 940.0 || b.pos.y < 40.0 || b.pos.y > 510.0;
-            if gone {
-                return false;
-            }
-            if z < 26.0 && (b.pos - vec2(0.0, 9.0) - body).length() < BALL_REACH {
-                hits += 1;
-                return false;
-            }
-            !room.blocked(b.pos + vec2(0.0, 9.0))
-        });
-        hits
+    /// Seconds a cast takes to wind up: quicker once he is badly hurt.
+    fn wind_up(&self) -> f32 {
+        if self.life.hp * 2 < MAX_HP { 0.32 } else { 0.42 }
     }
 
     fn throw(&mut self, hero: Vec2, vel: Vec2) {
@@ -242,10 +189,10 @@ impl Druid {
         for a in fan {
             let (s, c) = a.sin_cos();
             let d = vec2(dir.x * c - dir.y * s, dir.x * s + dir.y * c);
-            self.balls.push(Ball { pos: from + d * 6.0, vel: d * BALL_SPEED, age: 0.0 });
+            self.shots.push(Missile::new(Kind::Fireball, from + d * 6.0, d * BALL_SPEED));
         }
         self.since_throw = 0.0;
-        let hurry = 1.0 - (1.0 - self.hp as f32 / MAX_HP as f32) * 0.4;
+        let hurry = 1.0 - (1.0 - self.life.hp as f32 / MAX_HP as f32) * 0.4;
         self.seed = self.seed.wrapping_add(1);
         self.cooldown = (if fan.len() == 3 { 1.9 } else { 1.05 } + rnd(self.seed as i32, 2, 5) * 0.5) * hurry;
     }
@@ -285,17 +232,16 @@ impl Druid {
             p.arm[0].fwd += 0.5 * s;
             p.hip.y += 0.8 * (self.walk * 2.0).sin().abs();
         }
-        if self.hurt < 0.3 {
+        if self.life.hurt < 0.3 {
             // thrown back by the blow
-            let k = 1.0 - self.hurt / 0.3;
+            let k = 1.0 - self.life.hurt / 0.3;
             p.torso.x -= 0.35 * k;
             p.head.x -= 0.25 * k;
             p.arm[0] = Arm { fwd: 0.9 * k + 0.12, out: 0.8 * k + 0.16, ..p.arm[0] };
             p.arm[1] = Arm { fwd: 0.9 * k + 0.12, out: 0.8 * k + 0.16, ..p.arm[1] };
         } else if self.wind > 0.0 {
             // the right hand goes up and back, the left points the way
-            let total = if self.hp * 2 < MAX_HP { 0.32 } else { 0.42 };
-            let k = smooth(1.0 - self.wind / total);
+            let k = smooth(1.0 - self.wind / self.wind_up());
             p.arm[1] = Arm { fwd: 2.7 * k + 0.12, out: 0.35, twist: 0.0, elbow: 0.7 * k + 0.35, grip: 0.0 };
             p.arm[0] = Arm { fwd: 1.2 * k + 0.12, out: 0.25, twist: 0.0, elbow: 0.2, grip: 0.0 };
             p.torso.x -= 0.18 * k;
@@ -318,40 +264,38 @@ impl Druid {
         } else {
             0.0
         };
-        let tint = if self.hurt < 0.12 {
-            Color::new(1.0, 0.3, 0.3, 1.0)
-        } else if self.hurt < 0.35 {
-            Color::new(1.0, 0.65, 0.6, 1.0)
-        } else {
-            WHITE
-        };
-        let pose = self.pose();
-        heroes.draw_npc(DRUID, &pose, facing, at, tilt, tint);
-        hit_sparks(at + vec2(0.0, -40.0), self.hurt);
-        if self.mad && !self.dead() {
-            // his hurt shows in a small bar above him
-            let k = self.hp as f32 / MAX_HP as f32;
-            let (x, y) = (at.x - 22.0, at.y - 92.0);
-            rect(x - 1.0, y - 1.0, 46.0, 7.0, Color::new(0.0, 0.0, 0.0, 0.7));
-            rect(x, y, 44.0 * k, 5.0, Color::new(0.9, 0.25 + 0.5 * k, 0.2, 1.0));
-        }
+        heroes.draw_npc(DRUID, &self.pose(), facing, at, tilt, self.life.tint());
+        self.life.draw(at + vec2(0.0, -40.0), at + vec2(0.0, -92.0), 44.0, self.mad);
     }
 }
 
-/// One fireball: a glowing core in a flicker of flame, with a short tail.
-pub fn draw_ball(b: &Ball, t: f32) {
-    let p = b.pos * 2.0;
-    let dir = b.vel.normalize_or_zero();
-    for i in (1..6).rev() {
-        let q = p - dir * (i as f32 * 7.0);
-        let k = 1.0 - i as f32 / 6.0;
-        draw_circle(q.x, q.y, 3.0 + 8.0 * k, Color::new(1.0, 0.35 + 0.2 * k, 0.1, 0.28 * k + 0.05));
+impl Foe for Druid {
+    fn at(&self) -> Vec2 {
+        self.pos
     }
-    let f = (t * 30.0 + b.age * 17.0).sin() * 1.5;
-    draw_circle(p.x, p.y, 15.0 + f, Color::new(1.0, 0.3, 0.05, 0.35));
-    draw_circle(p.x, p.y, 10.0 + f * 0.5, Color::new(1.0, 0.55, 0.1, 0.95));
-    draw_circle(p.x, p.y, 6.0, Color::new(1.0, 0.85, 0.35, 1.0));
-    draw_circle(p.x - 1.0, p.y - 1.0, 3.0, Color::new(1.0, 1.0, 0.85, 1.0));
+
+    fn open(&self) -> bool {
+        !self.dead()
+    }
+
+    fn girth(&self) -> f32 {
+        4.0
+    }
+
+    /// A blow from the hero at `from`: he turns on them for good.
+    fn strike(&mut self, _: &Room, from: Vec2, dmg: i32) {
+        self.mad = true;
+        self.wind = 0.0;
+        self.cooldown = self.cooldown.max(0.6);
+        let d = (self.pos - from).normalize_or_zero();
+        let d = if d == Vec2::ZERO { vec2(0.0, 1.0) } else { d };
+        let push = if self.life.hp <= dmg { 255.0 } else { 170.0 };
+        self.life.take(dmg, d * push);
+        if self.dead() {
+            self.shots.clear();
+            self.fall = 0.0;
+        }
+    }
 }
 
 /// A flute held between two hands (render pixels): a slim wooden tube with finger holes.
@@ -380,22 +324,6 @@ pub fn draw_notes(from: Vec2, t: f32) {
         draw_line(x + 3.5, y, x + 3.5, y - 12.0, 2.0, c);
         draw_line(x + 3.5, y - 12.0, x + 9.0, y - 8.0, 2.0, c);
     }
-}
-
-/// A burst of sparks and a ring where a blow landed, `age` seconds ago (render pixels); gone after a third of a second.
-pub fn hit_sparks(at: Vec2, age: f32) {
-    if age > 0.33 {
-        return;
-    }
-    let k = age / 0.33;
-    for i in 0..8 {
-        let a = i as f32 * 0.785 + 0.3;
-        let d = vec2(a.cos(), a.sin());
-        let (r0, r1) = (6.0 + 26.0 * k, 14.0 + 40.0 * k);
-        let c = Color::new(1.0, 0.95 - 0.4 * k, 0.5 - 0.3 * k, 1.0 - k);
-        draw_line(at.x + d.x * r0, at.y + d.y * r0, at.x + d.x * r1, at.y + d.y * r1, 3.0 * (1.0 - k) + 1.0, c);
-    }
-    draw_circle_lines(at.x, at.y, 8.0 + 30.0 * k, 3.0, Color::new(1.0, 1.0, 1.0, 0.8 * (1.0 - k)));
 }
 
 pub fn ease(t: f32) -> f32 {
@@ -492,57 +420,4 @@ pub fn teacher_pose(mut p: Pose, t: f32, clock: f32) -> Pose {
         _ => {}
     }
     p
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn grove() -> (Vec<Room>, Vec2) {
-        let rooms = crate::rooms::build();
-        let n = rooms[crate::rooms::MISTLETOE_GROVE].npcs[0];
-        (rooms, vec2(n.0, n.1))
-    }
-
-    #[test]
-    fn a_calm_druid_stays_and_a_struck_one_fights() {
-        let (rooms, home) = grove();
-        let room = &rooms[crate::rooms::MISTLETOE_GROVE];
-        let mut d = Druid::new(home);
-        let hero = home + vec2(0.0, 60.0);
-        for _ in 0..100 {
-            d.update(room, hero, Vec2::ZERO, 0.0, 0.05);
-        }
-        assert!(d.balls.is_empty() && d.pos == home && d.can_talk());
-        d.strike(hero, 1);
-        assert!(d.mad && !d.can_talk() && d.hp == MAX_HP - 1);
-        let mut thrown = false;
-        for _ in 0..200 {
-            d.update(room, hero, Vec2::ZERO, 0.0, 0.05);
-            thrown |= !d.balls.is_empty();
-        }
-        assert!(thrown, "he never threw a fireball");
-        d.calm();
-        assert!(!d.mad && d.hp == MAX_HP && d.pos == home);
-    }
-
-    #[test]
-    fn he_backs_away_from_a_close_hero_and_takes_fifteen_blows() {
-        let (rooms, home) = grove();
-        let room = &rooms[crate::rooms::MISTLETOE_GROVE];
-        let mut d = Druid::new(home);
-        d.strike(home + vec2(0.0, 20.0), 1);
-        let hero = home + vec2(0.0, 30.0);
-        let before = (d.pos - hero).length();
-        for _ in 0..30 {
-            d.update(room, hero, Vec2::ZERO, 0.0, 0.05);
-        }
-        assert!((d.pos - hero).length() > before + 10.0, "he held his ground");
-        let mut blows = 1;
-        while !d.dead() {
-            d.strike(hero, 1);
-            blows += 1;
-        }
-        assert_eq!(blows, 15);
-    }
 }

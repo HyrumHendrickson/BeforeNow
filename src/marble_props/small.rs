@@ -229,9 +229,6 @@ pub fn forum_fountain(v: u32) -> Sprite {
             }
             s.block((-62.0, 62.0), (-6.0, 14.0), (0.0, 9.0), &mar, Skin::Ashlar(16.0, 4.5), seed + 2);
             s.top(-58.0, 58.0, -2.0, 10.0, 9.0, &mar, Skin::Polished, seed);
-            let (a, b) = (s.p(-58.0, -2.0, 9.0), s.p(58.0, 10.0, 9.0));
-            let pts = [a, (b.0, a.1), b, (a.0, b.1)];
-            let _ = pts;
             for k in 0..3 {
                 let (x, d) = (-40.0 + k as f32 * 40.0, 8.0);
                 let (sx, sy) = s.p(x, d, 9.0);

@@ -7,8 +7,8 @@ mod more;
 pub use more::*;
 
 use crate::canvas::{Cv, Rgb, mix, rnd, shade, vnoise};
-use crate::hollows::blades;
 use crate::paint::{facing, lump, ramp6, specks, tone};
+use crate::props::blades;
 use crate::props::{Sprite, finish};
 
 fn disc(cv: &mut Cv, cx: f32, cy: f32, r: f32, pal: &[Rgb; 6], lift: f32) {

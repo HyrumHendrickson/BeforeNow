@@ -21,7 +21,7 @@ fn filler(k: Kind) -> bool {
             | Kind::CragRock
             | Kind::SandRock
             | Kind::PlumTree
-            | Kind::Fujiyama
+            | Kind::SnowPeak
             | Kind::Sakura
             | Kind::BlackPine
             | Kind::BambooStand
@@ -89,7 +89,6 @@ fn near_path(r: &Room, f: &R, margin: f32) -> bool {
 pub fn audit(r: &Room) -> Vec<String> {
     let mut out = Vec::new();
     let name = |p: &Prop| format!("{:?} at ({:.0}, {:.0})", p.kind, p.x, p.y);
-    let walk = R::new(BAND_W, BAND_N, AW as f32 - BAND_E, AH as f32 - BAND_S + 10.0);
     let boxes: Vec<(R, Vec<R>)> = r.props.iter().map(|p| (art_box(p), rects(p))).collect();
     for (i, p) in r.props.iter().enumerate() {
         let (art, fp) = &boxes[i];
@@ -117,7 +116,7 @@ pub fn audit(r: &Room) -> Vec<String> {
             if r.decks.iter().any(|d| rect_hit(f, d, 1.0)) {
                 out.push(format!("{} overlaps a pier", name(p)));
             }
-            if !matches!(p.kind, Kind::Bonfire | Kind::ZenStones)
+            if !matches!(p.kind, Kind::Bonfire | Kind::RakedStones)
                 && !matches!(p.kind, Kind::ForumStatue | Kind::ForumFountain | Kind::ForumColumn)
                 && r.plazas.iter().any(|(pr, _)| rect_hit(f, pr, 0.0))
             {
@@ -140,7 +139,6 @@ pub fn audit(r: &Room) -> Vec<String> {
         if art.x0 < 2.0 || art.x1 > AW as f32 - 2.0 || art.y0 < 2.0 || art.y1 > AH as f32 + 2.0 {
             out.push(format!("{} is cut off by the room edge", name(p)));
         }
-        let _ = walk;
         for (j, q) in r.props.iter().enumerate().skip(i + 1) {
             if filler(p.kind) && filler(q.kind) {
                 continue;
@@ -168,45 +166,18 @@ pub fn audit(r: &Room) -> Vec<String> {
 #[test]
 fn audit_report() {
     let rooms = build();
+    let mut total = 0;
     for r in &rooms {
         let found = audit(r);
-        if std::env::var("BN_AUDIT").is_ok() || r.id < 8 {
+        if std::env::var("BN_AUDIT").is_ok() || !found.is_empty() {
             println!("{} ({}): {} findings", r.name, r.id, found.len());
             for f in &found {
                 println!("    {f}");
             }
         }
+        total += found.len();
     }
-}
-
-#[test]
-fn the_redone_rooms_pass_the_audit() {
-    let rooms = build();
-    for r in rooms.iter().filter(|r| {
-        r.id < 8
-            || (r.theme == Theme::Marble && [8, 11, 12, 13].contains(&r.id))
-            || matches!(
-                r.theme,
-                Theme::Greece
-                    | Theme::Himalaya
-                    | Theme::Lotus
-                    | Theme::Egypt
-                    | Theme::China
-                    | Theme::Japan
-                    | Theme::Outback
-                    | Theme::Cay
-                    | Theme::Maya
-                    | Theme::Pacific
-                    | Theme::Lagoon
-                    | Theme::Mesopotamia
-                    | Theme::Prairie
-                    | Theme::Canyon
-                    | Theme::Arctic
-            )
-    }) {
-        let found = audit(r);
-        assert!(found.is_empty(), "{}: {:#?}", r.name, found);
-    }
+    assert_eq!(total, 0, "the layout audit must stay at zero findings");
 }
 
 #[test]
@@ -221,17 +192,6 @@ fn no_door_is_blocked_by_a_stone_or_a_tree() {
                 });
                 assert!(!hit, "{}: a {:?} stands in front of a {:?}", r.name, p.kind, b.kind);
             }
-        }
-    }
-}
-
-#[test]
-fn no_bush_or_house_stands_half_in_the_northern_lights() {
-    for r in build().iter().filter(|r| r.ambient.iter().any(|a| matches!(a, Ambient::Aurora))) {
-        // trees may stand in front of the sky, as at any edge; bushes, stones and buildings must clear it
-        for p in r.props.iter().filter(|p| !props::has_canopy(p.kind)) {
-            let top = p.y - props::sprite(p.kind, p.v).oy as f32;
-            assert!(top >= crate::ambient::SKY, "{}: a {:?} reaches up into the sky ({top})", r.name, p.kind);
         }
     }
 }

@@ -69,9 +69,9 @@ pub enum Theme {
     /// Prairie grass and cold lakes.
     Prairie,
     Lotus,
-    China,
+    Celestial,
     /// Red earth, gum trees and a turquoise sea.
-    Outback,
+    Southern,
     /// Red rock and desert scrub.
     Canyon,
     /// A pale coral sand cay.
@@ -79,15 +79,15 @@ pub enum Theme {
     /// A coral lagoon: painted like the Long Cloud Isles.
     Lagoon,
     /// Lush fern country with dark volcanic sand.
-    Pacific,
-    Viking,
-    Egypt,
-    Mesopotamia,
+    LongCloud,
+    Rime,
+    Golden,
+    TwinRivers,
     Marble,
-    Greece,
-    Japan,
-    Himalaya,
-    Maya,
+    Olive,
+    Sunrise,
+    Heights,
+    Vine,
     /// Snow and ice under a pale sky.
     Arctic,
 }
@@ -261,13 +261,18 @@ fn shore(edge: f32, t: f32, seed: u32) -> f32 {
 }
 
 impl Room {
+    /// The deepest water at (`x`, `y`) in art pixels; negative on land (how far from the edge).
+    pub fn depth(&self, x: f32, y: f32) -> f32 {
+        self.water.iter().map(|w| w.depth(x, y, self.seed)).fold(f32::MIN, f32::max)
+    }
+
     pub fn in_water(&self, x: f32, y: f32) -> bool {
         self.water.iter().any(|w| w.depth(x, y, self.seed) > 0.0)
     }
 
     /// Rebuild `solids` from the border, props, water and decks.
     pub fn finish(&mut self) {
-        self.props.sort_by(|a, b| a.y.partial_cmp(&b.y).unwrap());
+        self.props.sort_by(|a, b| a.y.total_cmp(&b.y));
         let mut s = Vec::new();
         // the border, with a gap wherever there is an exit
         for side in [Side::N, Side::E, Side::S, Side::W] {
@@ -279,7 +284,7 @@ impl Room {
             };
             let mut gaps: Vec<(f32, f32)> =
                 self.exits.iter().filter(|e| e.side == side).map(|e| (e.lo, e.hi)).collect();
-            gaps.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+            gaps.sort_by(|a, b| a.0.total_cmp(&b.0));
             let mut at = 0.0;
             gaps.push((len, len));
             for (lo, hi) in gaps {
@@ -548,112 +553,5 @@ fn sway_of(kind: Kind) -> f32 {
         Reed => 0.03,
         Bush | Fern | Spinifex => 0.012,
         _ => 0.0,
-    }
-}
-
-#[cfg(test)]
-mod timing {
-    use super::*;
-
-    /// `BN_TIME=1 cargo test --release where_the_time_goes -- --nocapture` shows where loading time goes.
-    #[test]
-    fn where_the_time_goes() {
-        if std::env::var_os("BN_TIME").is_none() {
-            return;
-        }
-        let rooms = crate::rooms::build();
-        let (mut tb, mut tr, mut tg) = (Duration::ZERO, Duration::ZERO, Duration::ZERO);
-        for r in &rooms {
-            let t = Instant::now();
-            let base = paint_base(r);
-            tb += t.elapsed();
-            let t = Instant::now();
-            let cv = paint_rest(r, base, 0);
-            tr += t.elapsed();
-            let t = Instant::now();
-            let _ = cv.graded().rgba_bytes();
-            tg += t.elapsed();
-        }
-        eprintln!("base {tb:?} rest {tr:?} grade {tg:?}");
-    }
-}
-
-#[cfg(test)]
-mod strobe_probe {
-    use super::*;
-
-    /// Prints how much each water frame differs from the next (a steady sea changes a little every frame).
-    #[test]
-    fn probe_water_frames() {
-        let Ok(r) = std::env::var("BN_PROBE") else { return };
-        if r == "list" {
-            for (i, rm) in crate::rooms::build().iter().enumerate() {
-                if !rm.water.is_empty() {
-                    eprintln!("water room {i} {:?}", rm.theme);
-                }
-            }
-            return;
-        }
-        let rooms = crate::rooms::build();
-        let room = &rooms[r.parse::<usize>().unwrap()];
-        let n = frames_for(room) as u32;
-        let frames: Vec<Cv> = (0..n).map(|p| paint_ground(room, p)).collect();
-        for i in 0..n as usize {
-            let (a, b) = (&frames[i], &frames[(i + 1) % n as usize]);
-            let (mut diff, mut lum, mut cnt) = (0.0f64, 0.0f64, 0.0f64);
-            for y in 0..AH {
-                for x in 0..AW {
-                    if let (Some(p), Some(q)) = (a.get(x, y), b.get(x, y)) {
-                        let l = |c: Rgb| c[0] as f64 * 0.3 + c[1] as f64 * 0.59 + c[2] as f64 * 0.11;
-                        diff += (l(p) - l(q)).abs();
-                        lum += l(p);
-                        cnt += 1.0;
-                    }
-                }
-            }
-            let mut reg = 0.0f64;
-            for y in 150..250 {
-                for x in 10..150 {
-                    if let Some(c) = a.get(x, y) {
-                        reg += c[0] as f64 * 0.3 + c[1] as f64 * 0.59 + c[2] as f64 * 0.11;
-                    }
-                }
-            }
-            eprintln!("frame {i}: left-sea luminance {:.2}", reg / 14000.0);
-            eprintln!("frame {i}: mean luminance {:.2}, mean change to next {:.2}", lum / cnt, diff / cnt);
-        }
-    }
-}
-
-#[cfg(test)]
-mod hero_tests {
-    use super::*;
-
-    #[test]
-    fn a_crown_fades_only_while_it_hides_the_hero() {
-        let crown = (100.0, 40.0, 140.0, 100.0);
-        let hidden = canopy_alpha(vec2(120.0, 90.0), crown);
-        let beside = canopy_alpha(vec2(60.0, 90.0), crown);
-        let far = canopy_alpha(vec2(120.0, 260.0), crown);
-        assert!((0.49..0.6).contains(&hidden), "{hidden}");
-        assert_eq!(beside, 1.0);
-        assert_eq!(far, 1.0);
-        let edge = canopy_alpha(vec2(139.0, 90.0), crown);
-        assert!(edge > hidden && edge < 1.0, "the fade is gradual: {edge}");
-    }
-
-    #[test]
-    fn a_high_jump_clears_a_low_obstacle_but_never_a_tree() {
-        let rooms = crate::rooms::build();
-        let room = rooms.iter().find(|r| r.props.iter().any(|p| p.kind == Kind::Rock)).expect("some room has a rock");
-        let rock = room.props.iter().find(|p| p.kind == Kind::Rock).unwrap();
-        let spot = vec2(rock.x, rock.y - 2.0);
-        assert!(room.blocked(spot), "the rock blocks a hero on foot");
-        assert!(room.blocked_at(spot, 10.0), "a hop that is lower than the rock does not clear it");
-        assert!(!room.blocked_at(spot, 60.0), "a full jump clears a small rock");
-        let tree = room.props.iter().find(|p| p.kind == Kind::ForestTree);
-        if let Some(t) = tree {
-            assert!(room.blocked_at(vec2(t.x, t.y - 2.0), 75.0), "no jump clears a tree");
-        }
     }
 }

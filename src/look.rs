@@ -7,7 +7,7 @@
 
 use crate::canvas::{Cv, Rgb};
 use crate::world::{Prop, Theme};
-use crate::{himalaya, lotus, marble, olive, regions, rimelands};
+use crate::{heights, lotus, marble, olive, regions, rimelands};
 
 pub type Ok<'a> = &'a dyn Fn(i32, i32) -> bool;
 
@@ -48,7 +48,7 @@ fn olive_front(cv: &mut Cv, r: (f32, f32, f32, f32), seed: u32) {
     olive::plaza_front(cv, r.0, r.2, r.3, seed)
 }
 
-static VIKING: Look = Look {
+static RIME: Look = Look {
     terrain: rimelands::terrain,
     path: rimelands::path_pixel,
     plaza: rimelands::plaza_pixel,
@@ -76,7 +76,7 @@ static MARBLE: Look = Look {
     range: None,
 };
 
-static GREECE: Look = Look {
+static OLIVE: Look = Look {
     terrain: olive::terrain,
     path: olive::path_pixel,
     plaza: olive::plaza_pixel,
@@ -110,30 +110,30 @@ macro_rules! shared {
     };
 }
 
-shared!(EGYPT, nile);
-shared!(CHINA, china);
-shared!(JAPAN, japan);
-shared!(OUTBACK, outback);
+shared!(GOLDEN, golden);
+shared!(CELESTIAL, celestial);
+shared!(SUNRISE, sunrise);
+shared!(SOUTHERN, southern);
 shared!(CAY, cay);
-shared!(MAYA, maya);
-shared!(PACIFIC, pacific);
-shared!(MESOPOTAMIA, mesopotamia);
+shared!(VINE, vine);
+shared!(LONG_CLOUD, long_cloud);
+shared!(TWIN_RIVERS, twin_rivers);
 shared!(PRAIRIE, prairie);
 shared!(CANYON, canyon);
 shared!(TUNDRA, tundra);
 
-static HIMALAYA: Look = Look {
-    terrain: himalaya::terrain,
-    path: himalaya::path_pixel,
-    plaza: himalaya::plaza_pixel,
-    plaza_front: Some(himalaya::plaza_front),
-    water: himalaya::water,
-    beach: himalaya::beach,
-    deck: himalaya::deck,
-    decorate: himalaya::decorate,
-    skirts: himalaya::skirts,
-    cliff: himalaya::cliff,
-    range: Some(himalaya::range),
+static HEIGHTS: Look = Look {
+    terrain: heights::terrain,
+    path: heights::path_pixel,
+    plaza: heights::plaza_pixel,
+    plaza_front: Some(heights::plaza_front),
+    water: heights::water,
+    beach: heights::beach,
+    deck: heights::deck,
+    decorate: heights::decorate,
+    skirts: heights::skirts,
+    cliff: heights::cliff,
+    range: Some(heights::range),
 };
 
 static LOTUS: Look = Look {
@@ -153,22 +153,22 @@ static LOTUS: Look = Look {
 /// The painters of a redone cluster; `None` for the Green Hollows, which `hollows.rs` paints.
 pub fn of(theme: Theme) -> Option<&'static Look> {
     match theme {
-        Theme::Viking => Some(&VIKING),
+        Theme::Rime => Some(&RIME),
         Theme::Marble => Some(&MARBLE),
-        Theme::Greece => Some(&GREECE),
-        Theme::Himalaya => Some(&HIMALAYA),
+        Theme::Olive => Some(&OLIVE),
+        Theme::Heights => Some(&HEIGHTS),
         Theme::Lotus => Some(&LOTUS),
-        Theme::Egypt => Some(&EGYPT),
-        Theme::China => Some(&CHINA),
-        Theme::Japan => Some(&JAPAN),
-        Theme::Outback => Some(&OUTBACK),
+        Theme::Golden => Some(&GOLDEN),
+        Theme::Celestial => Some(&CELESTIAL),
+        Theme::Sunrise => Some(&SUNRISE),
+        Theme::Southern => Some(&SOUTHERN),
         Theme::Cay => Some(&CAY),
-        Theme::Maya => Some(&MAYA),
+        Theme::Vine => Some(&VINE),
         Theme::Prairie => Some(&PRAIRIE),
         Theme::Canyon => Some(&CANYON),
         Theme::Arctic => Some(&TUNDRA),
-        Theme::Mesopotamia => Some(&MESOPOTAMIA),
-        Theme::Pacific | Theme::Lagoon => Some(&PACIFIC),
+        Theme::TwinRivers => Some(&TWIN_RIVERS),
+        Theme::LongCloud | Theme::Lagoon => Some(&LONG_CLOUD),
         _ => None,
     }
 }

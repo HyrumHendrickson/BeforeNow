@@ -15,7 +15,7 @@ const BARK: [Color; 3] =
     [Color::new(0.30, 0.20, 0.12, 1.0), Color::new(0.46, 0.32, 0.20, 1.0), Color::new(0.64, 0.48, 0.30, 1.0)];
 
 /// A line of 3x3 blocks (render pixels) from `a` to `b`.
-fn bar(a: Vec2, b: Vec2, tones: [Color; 3]) {
+pub fn bar(a: Vec2, b: Vec2, tones: [Color; 3]) {
     let n = ((b - a).length() / 2.0).ceil().max(1.0) as i32;
     for i in 0..=n {
         let p = a + (b - a) * (i as f32 / n as f32);
@@ -90,28 +90,6 @@ pub fn draw_stone_sword(t: f32) {
         rect(x - 12.0, y - 9.0, 8.0, 0.0f32.max(1.0), c);
         rect(x - 8.0, y - 14.0, 1.0, 9.0, c);
     }
-}
-
-/// An arrow in flight at `p` (art pixels, on the ground), a little above the ground, flying along `d`.
-pub fn draw_arrow(p: Vec2, d: Vec2) {
-    let c = vec2(p.x * 2.0, (p.y - 14.0) * 2.0);
-    let t = d.normalize_or_zero() * 22.0;
-    rect(c.x - 6.0, p.y * 2.0 + 2.0, 12.0, 3.0, Color::new(0.0, 0.0, 0.0, 0.2));
-    bar(
-        c - t,
-        c,
-        [Color::from_rgba(70, 50, 30, 255), Color::from_rgba(130, 96, 60, 255), Color::from_rgba(196, 156, 104, 255)],
-    );
-    bar(
-        c - t,
-        c - t * 0.8,
-        [
-            Color::from_rgba(150, 40, 36, 255),
-            Color::from_rgba(236, 232, 220, 255),
-            Color::from_rgba(255, 255, 250, 255),
-        ],
-    );
-    rect(c.x - 2.0, c.y - 2.0, 6.0, 4.0, Color::from_rgba(176, 182, 192, 255));
 }
 
 /// Reaching up with the right hand, then wrenching the branch down: `k` runs 0..1.

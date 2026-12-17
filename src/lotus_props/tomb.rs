@@ -17,7 +17,7 @@ fn minaret(s: &mut Sc, x: f32, d: f32, z0: f32, h: f32, pal: &Pal, seed: u32) {
 /// kiosk on its roof and four short turrets. The door is in the middle of the south face.
 pub fn mausoleum(v: u32) -> Sprite {
     let seed = v * 29 + 4;
-    let (w, r, b, t, gd) = (marble(), red(), buff(), teak(), gold());
+    let (w, r, b, t) = (marble(), red(), buff(), teak());
     let mat = [176, 60, 56];
     let mut s = Sc::new(340, 280, 160, 262);
     match v % 3 {
@@ -59,7 +59,7 @@ pub fn mausoleum(v: u32) -> Sprite {
             s.door(0.0, 14.0, 16.0, 16.0, 28.0, &w, &t, mat);
             s.block((-60.0, 60.0), (12.0, 52.0), (62.0, 65.0), &w, Skin::Polished, seed + 5);
             s.drum(0.0, 32.0, 24.0, 9.6, 65.0, 74.0, &w, Skin::Polished, seed + 6);
-            s.dome(0.0, 32.0, 74.0, 26.0, 34.0, 10.4, &w, 0, seed + 7);
+            s.dome(0.0, 32.0, 74.0, 26.0, 34.0, &w, 0, seed + 7);
             let (cx, cy) = s.p(0.0, 32.0, 108.0);
             finial(&mut s.cv, cx as i32, cy as i32 + 4);
             for (x, d) in [(-50.0, 20.0), (50.0, 20.0), (-50.0, 44.0), (50.0, 44.0)] {
@@ -86,7 +86,6 @@ pub fn mausoleum(v: u32) -> Sprite {
                 s.drum(x, 6.0, 6.0, 2.4, 8.0, 60.0, &w, Skin::Polished, seed + 9);
                 kiosk(&mut s, x, 6.0, 60.0, 4.5, 8.0, &w, &w, seed + 10);
             }
-            let _ = gd;
         }
     }
     s.finish()
@@ -136,7 +135,7 @@ pub fn darwaza(v: u32) -> Sprite {
             }
             s.block((-90.0, 90.0), (-2.0, 16.0), (48.0, 51.0), &w, Skin::Polished, seed + 2);
             for (i, x) in [-72.0, -36.0, 0.0, 36.0, 72.0].into_iter().enumerate() {
-                s.dome(x, 7.0, 51.0, 9.0, 12.0, 3.6, &w, 0, seed + 3 + i as u32);
+                s.dome(x, 7.0, 51.0, 9.0, 12.0, &w, 0, seed + 3 + i as u32);
                 let (cx, cy) = s.p(x, 7.0, 63.0);
                 finial(&mut s.cv, cx as i32, cy as i32);
             }

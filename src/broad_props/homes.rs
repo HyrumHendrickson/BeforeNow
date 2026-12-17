@@ -71,7 +71,7 @@ pub fn wigwam(v: u32) -> Sprite {
     let rx = if v % 3 == 1 { 32.0f32 } else { 26.0 };
     s.drum(0.0, 16.0, rx, 14.0, 2.0, 14.0, &bark, Skin::Planks, seed + 1);
     s.door(0.0, 2.0, 2.0, 11.0, 12.0, &tm, &gl, [196, 90, 70]);
-    s.dome(0.0, 16.0, 14.0, rx + 4.0, 26.0, 16.0, &bark, 6, seed + 2);
+    s.dome(0.0, 16.0, 14.0, rx + 4.0, 26.0, &bark, 6, seed + 2);
     if v % 3 == 2 {
         for x in [-52.0f32, -40.0] {
             let (px, py) = s.p(x, 8.0, 0.0);
@@ -201,10 +201,10 @@ pub fn igloo(v: u32) -> Sprite {
     let (sn, gl) = (snow(), gloom());
     let mut s = Sc::new(150, 110, 75, 98);
     s.drum(0.0, 20.0, 34.0, 18.0, 0.0, 4.0, &sn, Skin::Ashlar(12.0, 6.0), seed);
-    s.dome(0.0, 20.0, 4.0, 34.0, 32.0, 18.0, &sn, 0, seed + 1);
+    s.dome(0.0, 20.0, 4.0, 34.0, 32.0, &sn, 0, seed + 1);
     if v % 3 == 1 {
         s.drum(40.0, 24.0, 18.0, 10.0, 0.0, 3.0, &sn, Skin::Ashlar(10.0, 5.0), seed + 2);
-        s.dome(40.0, 24.0, 3.0, 18.0, 17.0, 10.0, &sn, 0, seed + 3);
+        s.dome(40.0, 24.0, 3.0, 18.0, 17.0, &sn, 0, seed + 3);
     }
     // the tunnel
     s.block((-9.0, 9.0), (-6.0, 8.0), (0.0, 14.0), &sn, Skin::Ashlar(9.0, 5.0), seed + 4);

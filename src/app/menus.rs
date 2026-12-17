@@ -244,19 +244,8 @@ impl App {
                 facing: std::f32::consts::FRAC_PI_2,
                 play_secs: 0.0,
                 room: rooms::FOREST,
-                flute: false,
-                deer: 0,
-                met: 0,
-                knife: false,
-                meat: 0,
-                pelts: 0,
-                fire: false,
-                sail: false,
-                arms: 0,
-                extra: Default::default(),
-                seen: 0,
-                paths: Vec::new(),
                 map: self.new_map,
+                progress: Default::default(),
             };
             match save::store(self.slot, &data) {
                 Ok(()) => {

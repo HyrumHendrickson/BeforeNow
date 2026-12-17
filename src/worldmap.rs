@@ -8,91 +8,21 @@ use crate::world::{Room, WorldGfx};
 use macroquad::prelude::*;
 use std::collections::BTreeSet;
 
-/// Grid position (column, row) of each room, indexed by room id. Columns grow eastward and rows southward,
-/// so a link that leaves a room by its east side reaches the room to its east, and so on.
-pub const POS: [(i32, i32); ROOM_COUNT] = [
-    (0, 2),   // Deep Wood
-    (1, 2),   // Mistletoe Grove
-    (1, 3),   // Hillfort
-    (-1, 2),  // Ring of Giants
-    (0, 0),   // Gale Harbor
-    (1, 0),   // Mead Hall
-    (1, 1),   // Rune Ridge
-    (0, 1),   // Ember Forge
-    (1, 4),   // Grand Forum
-    (2, 4),   // High Citadel
-    (4, 4),   // High Meadows
-    (1, 5),   // Triumphal Way
-    (1, 6),   // Cypress Road
-    (1, 7),   // Lantern Harbor
-    (2, 5),   // Stone Theatre
-    (3, 5),   // Oracle Cliff
-    (2, 6),   // Whitewash Harbor
-    (2, 7),   // Reed Landing
-    (3, 7),   // Great Peaks
-    (2, 8),   // Hall of Pillars
-    (3, 8),   // Valley of Sleepers
-    (4, 5),   // Cliff Monastery
-    (5, 4),   // Pearl Tomb
-    (5, 5),   // Stair Ghats
-    (6, 4),   // Long Wall
-    (6, 5),   // Vermilion Palace
-    (7, 4),   // Clay Army
-    (7, 5),   // Mist River
-    (8, 5),   // Floating Gate Cove
-    (9, 5),   // Sacred Peak
-    (8, 6),   // White Heron
-    (9, 6),   // Quiet Garden
-    (7, 6),   // Red Plains
-    (6, 6),   // Great Monolith
-    (7, 7),   // Shell Beach
-    (8, 7),   // Coral Reef
-    (-2, 0),  // Jungle Shore
-    (-3, 0),  // Plaza of Steps
-    (-2, 1),  // Sacred Sinkhole
-    (-3, 1),  // Star Tower
-    (7, 8),   // Tide Landing
-    (8, 8),   // Great Fern Wood
-    (8, 9),   // Steaming Vale
-    (7, 9),   // Stone Gate Isle
-    (9, 8),   // Watchers Isle
-    (0, 8),   // Dolphin Isle
-    (1, 8),   // Shrine Isle
-    (4, 7),   // Great River
-    (5, 6),   // Glazed Gate
-    (4, 6),   // Brick Mountain
-    (5, 7),   // Bull Palace
-    (6, 7),   // Canal Gardens
-    (-2, -1), // Great Lakes
-    (-3, -1), // Great Plains
-    (-3, -2), // Grand Canyon
-    (-2, -2), // Frozen Shore
-    (-1, -2), // Wild Rice Shallows
-    (-4, -1), // Spirit Field
-    (-4, -2), // Cliff Palace
-    (-3, -3), // Inuksuk Coast
-    (3, 6),   // Running Field
-    (6, 3),   // Dragon's Lair
-    (5, 8),   // Keep Gate
-    (5, 9),   // Barracks Hall
-    (5, 10),  // Throne Hall
-];
-
 /// What the hero has found out: the rooms they have been in and the ways they have taken between rooms. A world with the
 /// full map knows everything.
 pub struct Known<'a> {
     pub full: bool,
-    pub seen: u128,
-    pub paths: &'a [(u8, u8)],
+    pub seen: &'a crate::bits::Bits,
+    pub paths: &'a [(u16, u16)],
 }
 
 impl Known<'_> {
     fn room(&self, id: usize) -> bool {
-        self.full || self.seen >> id & 1 == 1
+        self.full || self.seen.has(id)
     }
 
     fn path(&self, a: usize, b: usize) -> bool {
-        self.full || self.paths.contains(&(a.min(b) as u8, a.max(b) as u8))
+        self.full || self.paths.contains(&(a.min(b) as u16, a.max(b) as u16))
     }
 
     fn cluster(&self, ids: &[usize]) -> bool {
@@ -108,59 +38,18 @@ pub enum View {
     Cluster(usize),
 }
 
-/// The clusters in the order they first appear, each with the rooms it holds.
+/// The clusters in table order, each with the rooms it holds.
 pub fn clusters() -> Vec<(&'static str, Vec<usize>)> {
-    let mut out: Vec<(&'static str, Vec<usize>)> = Vec::new();
-    for id in 0..ROOM_COUNT {
-        let name = rooms::cluster(id);
-        match out.iter_mut().find(|c| c.0 == name) {
-            Some(c) => c.1.push(id),
-            None => out.push((name, vec![id])),
-        }
-    }
-    out
+    rooms::CLUSTERS
+        .iter()
+        .enumerate()
+        .map(|(c, cl)| (cl.name, (0..ROOM_COUNT).filter(|&id| rooms::ROOMS[id].cluster == c).collect()))
+        .collect()
 }
-
-const PALETTE: [(u8, u8, u8); 13] = [
-    (96, 190, 96),   // Green Hollows
-    (130, 170, 230), // Rimelands
-    (214, 120, 100), // Marble Dominion
-    (236, 236, 244), // Olive Coast
-    (210, 110, 190), // Lotus Heights
-    (232, 196, 90),  // Golden River
-    (230, 84, 70),   // Celestial Court
-    (248, 160, 190), // Sunrise Isles
-    (240, 148, 60),  // Southern Reach
-    (176, 232, 56),  // Vine Kingdoms
-    (96, 214, 226),  // Long Cloud Isles
-    (70, 120, 226),  // Twin Rivers
-    (176, 124, 78),  // Broad Lands
-];
 
 fn colour_of(cluster_index: usize) -> Color {
-    let (r, g, b) = PALETTE[cluster_index % PALETTE.len()];
+    let (r, g, b) = rooms::CLUSTERS[cluster_index % rooms::CLUSTERS.len()].colour;
     rgb(r, g, b)
-}
-
-/// Where each cluster's tile sits on the overview (column, row): west is the Broad Lands and the Vine Kingdoms,
-/// the old forest hub is in the middle, and the east is the far side of the world.
-fn overview_pos(name: &str) -> (i32, i32) {
-    match name {
-        "THE BROAD LANDS" => (0, 0),
-        "THE VINE KINGDOMS" => (0, 1),
-        "THE GREEN HOLLOWS" => (1, 1),
-        "THE MARBLE DOMINION" => (1, 2),
-        "THE RIMELANDS" => (2, 0),
-        "THE OLIVE COAST" => (2, 2),
-        "THE GOLDEN RIVER" => (2, 3),
-        "THE LOTUS HEIGHTS" => (3, 2),
-        "THE TWIN RIVERS" => (3, 3),
-        "THE CELESTIAL COURT" => (4, 2),
-        "THE SOUTHERN REACH" => (4, 3),
-        "THE SUNRISE ISLES" => (5, 2),
-        "THE LONG CLOUD ISLES" => (5, 3),
-        _ => (5, 0),
-    }
 }
 
 const OV_ORIGIN: (f32, f32) = (30.0, 62.0);
@@ -168,7 +57,7 @@ const OV_CELL: (f32, f32) = (150.0, 104.0);
 const TILE: (f32, f32) = (144.0, 78.0);
 
 fn tile_rect(name: &str) -> (f32, f32, f32, f32) {
-    let (c, r) = overview_pos(name);
+    let (c, r) = rooms::CLUSTERS.iter().find(|c| c.name == name).map_or((5, 0), |c| c.tile);
     (
         OV_ORIGIN.0 + c as f32 * OV_CELL.0 + (OV_CELL.0 - TILE.0) / 2.0,
         OV_ORIGIN.1 + r as f32 * OV_CELL.1 + (OV_CELL.1 - TILE.1) / 2.0,
@@ -333,8 +222,14 @@ fn detail(
     legend();
 
     // the cluster's own grid, filled into the space below the title
-    let (c0, c1) = (ids.iter().map(|&i| POS[i].0).min().unwrap_or(0), ids.iter().map(|&i| POS[i].0).max().unwrap_or(0));
-    let (r0, r1) = (ids.iter().map(|&i| POS[i].1).min().unwrap_or(0), ids.iter().map(|&i| POS[i].1).max().unwrap_or(0));
+    let (c0, c1) = (
+        ids.iter().map(|&i| rooms::ROOMS[i].grid.0).min().unwrap_or(0),
+        ids.iter().map(|&i| rooms::ROOMS[i].grid.0).max().unwrap_or(0),
+    );
+    let (r0, r1) = (
+        ids.iter().map(|&i| rooms::ROOMS[i].grid.1).min().unwrap_or(0),
+        ids.iter().map(|&i| rooms::ROOMS[i].grid.1).max().unwrap_or(0),
+    );
     let (cols, rows) = ((c1 - c0 + 1) as f32, (r1 - r0 + 1) as f32);
     let cell = ((VW - 80.0) / cols).min(300.0).min((VH - 150.0) / rows / (9.0 / 16.0 * 1.15));
     let cell = vec2(cell, cell * 9.0 / 16.0 * 1.15);
@@ -342,7 +237,7 @@ fn detail(
     let bh = bw * 9.0 / 16.0;
     let (ox, oy) = ((VW - cols * cell.x) / 2.0, 66.0 + (VH - 150.0 - rows * cell.y) / 2.0);
     let centre = |id: usize| {
-        let (c, r) = POS[id];
+        let (c, r) = rooms::ROOMS[id].grid;
         vec2(ox + (c - c0) as f32 * cell.x + cell.x / 2.0, oy + (r - r0) as f32 * cell.y + cell.y / 2.0 - 6.0)
     };
 
@@ -380,13 +275,13 @@ fn detail(
         let mut outs: Vec<(String, bool)> = Vec::new();
         for e in &rooms[id].exits {
             if !ids.contains(&e.to) && known.path(id, e.to) {
-                outs.push((rooms::cluster(e.to).trim_start_matches("THE ").to_string(), true));
+                outs.push((rooms::cluster(e.to).name.trim_start_matches("THE ").to_string(), true));
             }
         }
         for d in &rooms[id].docks {
             for &(to, _) in &d.to {
                 if !ids.contains(&to) && known.path(id, to) {
-                    let n = rooms::cluster(to).trim_start_matches("THE ").to_string();
+                    let n = rooms::cluster(to).name.trim_start_matches("THE ").to_string();
                     if !outs.iter().any(|o| o.0 == n && !o.1) {
                         outs.push((n, false));
                     }
@@ -411,31 +306,4 @@ fn detail(
     let shown = if ids.contains(&shown) { shown } else { ids[0] };
     text_center(rooms[shown].name, 40.0, 2.0, if hovered.is_some() { WHITE } else { rgb(244, 212, 72) });
     hovered
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_room_has_its_own_square_in_its_cluster_grid() {
-        for (i, a) in POS.iter().enumerate() {
-            for (j, b) in POS.iter().enumerate().skip(i + 1) {
-                assert_ne!(a, b, "rooms {i} and {j} share a square");
-            }
-        }
-    }
-
-    #[test]
-    fn every_cluster_has_a_colour_a_tile_and_four_to_six_rooms() {
-        let groups = clusters();
-        assert!(groups.len() <= PALETTE.len(), "more clusters than colours");
-        let mut seen = BTreeSet::new();
-        for (name, ids) in &groups {
-            assert!((4..=8).contains(&ids.len()), "{name} should hold four to eight rooms");
-            assert!(seen.insert(overview_pos(name)), "{name} shares an overview square or has none");
-            let (x, y, w, h) = tile_rect(name);
-            assert!(x >= 0.0 && y >= 40.0 && x + w <= VW && y + h <= 500.0, "{name} is off the screen");
-        }
-    }
 }

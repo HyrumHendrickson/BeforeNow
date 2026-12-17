@@ -24,7 +24,10 @@ pub(super) fn wild_rice_shallows(ex: &[Vec<Exit>]) -> Room {
     b.put(Kind::Canoe, 560.0, 410.0);
     b.critter(Species::Deer, 160.0, 160.0, 60.0);
     b.critter(Species::Hare, 470.0, 260.0, 40.0);
-    b.room.ambient.push(Ambient::Birds { cx: 700.0, cy: 250.0, rx: 150.0, ry: 52.0, n: 5 });
+    b.flock(Wild::Galah, (700.0, 250.0), (187.5, 57.2), 5);
+    for k in 0..3 {
+        b.critter(Species::Wild(Wild::Egret), 587.5 + k as f32 * 112.5, 294.2, 6.0);
+    }
     b.border(&[Side::N, Side::W, Side::E], &[(Kind::Pine, 0.7), (Kind::Birch, 0.2), (Kind::Bush, 0.1)], 26.0);
     let land = R::new(44.0, 90.0, 900.0, 380.0);
     b.scatter(&[(Kind::Birch, 0.6), (Kind::Pine, 0.4)], 9, land, 14.0);
@@ -63,7 +66,7 @@ pub(super) fn spirit_field(ex: &[Vec<Exit>]) -> Room {
 
 pub(super) fn cliff_palace(ex: &[Vec<Exit>]) -> Room {
     // Ancestral Puebloan stonework in an alcove of the canyon wall, with round kivas on the terrace below
-    let mut b = B::new(CLIFF_PALACE, "THE CLIFF PALACE", Theme::Outback, 1026, ex);
+    let mut b = B::new(CLIFF_PALACE, "THE CLIFF PALACE", Theme::Southern, 1026, ex);
     b.clear_art = true;
     b.room.water.push(Water::Pond { cx: 180.0, cy: 440.0, rx: 150.0, ry: 30.0 });
     b.room.path_w = 28.0;
@@ -79,16 +82,19 @@ pub(super) fn cliff_palace(ex: &[Vec<Exit>]) -> Room {
     b.put(Kind::Mesa, 800.0, 200.0);
     b.put(Kind::Outcrop, 780.0, 430.0);
     b.critter(Species::Goat, 800.0, 300.0, 50.0);
-    b.room.ambient.push(Ambient::Birds { cx: 480.0, cy: 90.0, rx: 160.0, ry: 40.0, n: 3 });
+    b.flock(Wild::Galah, (480.0, 90.0), (200.0, 44.0), 3);
+    for k in 0..3 {
+        b.critter(Species::Wild(Wild::Egret), 360.0 + k as f32 * 120.0, 124.0, 6.0);
+    }
     b.border(&[Side::N, Side::S, Side::W, Side::E], &[(Kind::Outcrop, 0.6), (Kind::Spinifex, 0.4)], 30.0);
     b.scatter(&[(Kind::Spinifex, 1.0)], 10, WALK, 8.0);
     b.scatter(&[(Kind::Outcrop, 0.5), (Kind::Rock, 0.5)], 4, WALK, 8.0);
     b.done()
 }
 
-pub(super) fn inuksuk_coast(ex: &[Vec<Exit>]) -> Room {
+pub(super) fn cairn_coast(ex: &[Vec<Exit>]) -> Room {
     // stone figures along a snowy shore, an arch of whale bone, igloos and a skin boat drawn up on the ice
-    let mut b = B::new(INUKSUK_COAST, "THE INUKSUK COAST", Theme::Arctic, 1036, ex);
+    let mut b = B::new(CAIRN_COAST, "THE CAIRN COAST", Theme::Arctic, 1036, ex);
     b.clear_art = true;
     b.room.water.push(Water::NorthSea { edge: 130.0 });
     b.room.ambient.push(Ambient::Aurora);

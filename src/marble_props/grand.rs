@@ -212,7 +212,6 @@ pub fn galley(v: u32) -> Sprite {
     cv.rect(mx as i32 - 3, 5, 7, 6, bz[3]);
     cv.rect(mx as i32 - 3, 5, 7, 1, bz[5]);
     // a bronze lantern on the stern
-    let _ = v;
     finish(cv, 100, 96)
 }
 

@@ -28,6 +28,33 @@ pub enum Part {
     Outline,
 }
 
+impl Part {
+    /// Every part, in order: a part's number indexes a figure's palette.
+    pub const ALL: [Part; 21] = [
+        Part::Skin,
+        Part::Hair,
+        Part::Top,
+        Part::Over,
+        Part::Bottom,
+        Part::Boot,
+        Part::Accent,
+        Part::Eye,
+        Part::White,
+        Part::Lip,
+        Part::Metal,
+        Part::Gold,
+        Part::Wood,
+        Part::Cape,
+        Part::Fur,
+        Part::Leather,
+        Part::Bone,
+        Part::Leaf,
+        Part::Blue,
+        Part::Red,
+        Part::Outline,
+    ];
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Px {
     pub part: Part,

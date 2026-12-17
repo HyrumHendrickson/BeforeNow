@@ -38,7 +38,7 @@ fn spec(s: Species) -> Spec {
             head: (4.6, 2.8),
             legs: 10.0,
         },
-        Species::Hare => Spec {
+        Species::Hare | Species::Shark | Species::Wild(_) => Spec {
             body: (6.4, 3.6),
             fur: ramp([156, 120, 84]),
             belly: [226, 212, 190],

@@ -69,7 +69,8 @@ fn rest_eye(s: Species) -> (i32, i32) {
     match s {
         Species::Sheep => (40, 29),
         Species::Deer => (41, 26),
-        Species::Hare => (38, 31),
+        // the wild life and sharks leave no carcass; they share the hare's (unused) one
+        Species::Hare | Species::Shark | Species::Wild(_) => (38, 31),
         Species::Bison => (48, 34),
         Species::Horse => (45, 23),
         Species::Goat => (40, 28),
@@ -151,7 +152,7 @@ pub fn held(s: Species) -> Cv {
     let pivot = match s {
         Species::Sheep => (34.0f32, 30.0f32),
         Species::Deer => (35.0, 32.0),
-        Species::Hare => (33.0, 33.0),
+        Species::Hare | Species::Shark | Species::Wild(_) => (33.0, 33.0),
         Species::Bison => (41.0, 33.0),
         Species::Horse => (36.0, 31.0),
         Species::Goat => (34.0, 31.0),

@@ -10,10 +10,12 @@ Thanks for your interest in Before Now.
    cargo clippy --all-targets -- -D warnings
    cargo test
    ```
-4. Add or update tests and the `CHANGELOG.md` entry for user-visible changes.
+4. Keep the code simple and shared: extend the existing systems rather than adding a second version of one, leave no
+   dead code, and add a test only when it guards something that would silently break (saves, room links, the layout
+   audit). Update `CHANGELOG.md` for user-visible changes.
 5. For visual changes, include a screenshot in the pull request.
 
-See [AGENTS.md](AGENTS.md) for architecture notes. By contributing you agree that your work is licensed under the
+See [AGENTS.md](AGENTS.md) for the vision, principles and code map, and [STYLE.md](STYLE.md) for the art rules. By contributing you agree that your work is licensed under the
 [MIT License](LICENSE). Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Releasing

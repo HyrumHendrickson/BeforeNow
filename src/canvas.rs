@@ -202,7 +202,7 @@ impl Cv {
                     xs.push(a.0 + (yc - a.1) / (b.1 - a.1) * (b.0 - a.0));
                 }
             }
-            xs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            xs.sort_by(f32::total_cmp);
             for pair in xs.chunks(2) {
                 if pair.len() == 2 {
                     for x in (pair[0] - 0.5).round() as i32..(pair[1] - 0.5).round() as i32 + 1 {

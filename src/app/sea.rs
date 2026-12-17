@@ -1,45 +1,19 @@
 //! Bennelong's trial: the sharks in the shallows of Shell Beach, and wading into the water to meet them.
 
+use super::encounter::{Entry, Foe, Goal, Plan, Task};
 use crate::characters::ELDER;
-use crate::sharks::Shark;
+use crate::creatures::Species;
 use crate::*;
 
 /// Sharks to kill.
-const NEED: u8 = 4;
+pub(crate) const NEED: u16 = 4;
 /// How the hero's speed falls while wading.
 pub const WADE_SLOW: f32 = 0.62;
 
 impl App {
-    pub(crate) fn elder_talk(&mut self, i: usize) {
-        let ch = ELDER;
-        if self.sail_known {
-            self.say_as(ch, "THE SEA REMEMBERS YOU. GO WELL, SAILOR.");
-        } else if self.ex.sharks >= NEED {
-            self.sail_known = true;
-            self.say_all(
-                ch,
-                &[
-                    "THE SHALLOWS ARE SAFE AGAIN, AND THE CHILDREN MAY GATHER SHELLS. YOU HAVE EARNED THE SEA.",
-                    "WATCH THE WATER, NOT THE SHORE. THE SEA ALWAYS TELLS YOU WHERE IT WANTS TO GO.",
-                    "STAND AT THE END OF A PIER BESIDE A BOAT AND PRESS E. CHOOSE YOUR SHORE, AND THE WIND WILL DO THE REST.",
-                    "YOU ARE A SAILOR NOW. GO WELL.",
-                ],
-            );
-        } else if self.ex.shark_on {
-            let left = NEED - self.ex.sharks;
-            self.say_as(ch, &format!("THE SHARKS STILL HUNT THE SHALLOWS. {left} MORE. WADE IN, BUT WATCH YOUR LEGS."));
-        } else {
-            self.say_as(
-                ch,
-                "I READ THE WIND AND THE TIDE FOR MY PEOPLE, BUT SHARKS HAVE COME INTO THE SHALLOWS AND NO CHILD CAN GATHER SHELLS. WILL YOU DRIVE THEM OUT?",
-            );
-            self.ask = Some((i, 0));
-        }
-    }
-
     pub(crate) fn elder_yes(&mut self) {
-        self.ex.shark_on = true;
-        self.sharks_due = true;
+        self.pr.set(Flag::SharkOn);
+        self.here.encounter_due = true;
         self.say_all(
             ELDER,
             &[
@@ -49,59 +23,40 @@ impl App {
         );
     }
 
-    /// The deepest water under the hero's feet (art pixels; negative on land).
-    fn depth_under(room: &Room, hero: Vec2) -> f32 {
-        room.water.iter().map(|w| w.depth(hero.x, hero.y, room.seed)).fold(f32::MIN, f32::max)
+    /// The hero wades where the water is over his feet (the sharks hunt him there, in `creatures`).
+    pub(crate) fn wade_step(&mut self, room: &Room, hero: Vec2) {
+        self.player.wading = room.depth(hero.x, hero.y) > 1.0;
     }
 
-    pub(crate) fn sea_step(&mut self, room: &Room, hero: Vec2, dt: f32) {
-        self.player.wading = Self::depth_under(room, hero) > 1.0;
-        if self.room != rooms::SHELL_BEACH {
-            self.sharks.clear();
-            return;
+    /// The sharks still to kill, out in the deep water of Shell Beach.
+    pub(crate) fn shark_plan(&self, room: &Room) -> Option<Plan> {
+        if self.room != rooms::SHELL_BEACH || !self.pr.has(Flag::SharkOn) || self.pr.get(Count::Sharks) >= NEED {
+            return None;
         }
-        if std::mem::take(&mut self.sharks_due) && self.ex.shark_on && self.ex.sharks < NEED {
-            self.sharks.clear();
-            for k in 0..(NEED - self.ex.sharks) {
-                for tries in 0..40 {
-                    let r = |s: u32| canvas::rnd(k as i32 * 41 + tries, s as i32, 57);
+        let spots = (0..(NEED - self.pr.get(Count::Sharks)) as i32)
+            .filter_map(|k| {
+                (0..40).find_map(|tries| {
+                    let r = |s: i32| canvas::rnd(k * 41 + tries, s, 57);
                     let p = vec2(790.0 + r(1) * 140.0, 120.0 + r(2) * 320.0);
-                    if room.in_water(p.x, p.y) && Self::depth_under(room, p) > 8.0 {
-                        self.sharks.push(Shark::new(p, k as i32 * 7 + 3));
-                        break;
-                    }
-                }
-            }
+                    (room.depth(p.x, p.y) > 8.0).then_some(p)
+                })
+            })
+            .collect();
+        Some(Plan {
+            task: Task::Sharks,
+            foe: Foe::Animal(Species::Shark),
+            entry: Entry::At(spots),
+            leader: None,
+            goal: Goal::Beat,
+        })
+    }
+
+    pub(crate) fn sharks_fell(&mut self, n: usize) {
+        self.pr.put(Count::Sharks, self.pr.get(Count::Sharks) + n as u16);
+        if self.pr.get(Count::Sharks) >= NEED {
+            self.say("THE SHALLOWS ARE CLEAR. TELL BENNELONG");
+        } else {
+            self.say(&format!("SHARK SLAIN: {} OF {NEED}", self.pr.get(Count::Sharks)));
         }
-        // the hero is in reach of a shark when standing in the water or at its edge
-        let reach = self.player.wading || Self::depth_under(room, hero) > -10.0;
-        let safe = self.invuln > 0.0 || self.hp <= 0 || self.player.roll.is_some() || self.player.z >= 14.0;
-        let mut bitten: Option<Vec2> = None;
-        for s in self.sharks.iter_mut() {
-            if s.update(room, hero, reach, dt) && !safe {
-                bitten = Some(s.pos);
-            }
-        }
-        if let Some(from) = bitten {
-            self.hp -= 1;
-            self.invuln = 1.0;
-            self.player.vel = (hero - from).normalize_or_zero() * 360.0;
-            self.player.swing = None;
-            self.regen = 0.0;
-        }
-        let mut fell = false;
-        for s in self.sharks.iter_mut().filter(|s| s.dead() && !s.counted) {
-            s.counted = true;
-            fell |= self.ex.shark_on;
-        }
-        if fell {
-            self.ex.sharks = (self.ex.sharks + 1).min(NEED);
-            if self.ex.sharks >= NEED {
-                self.say("THE SHALLOWS ARE CLEAR. TELL BENNELONG");
-            } else {
-                self.say(&format!("SHARK SLAIN: {} OF {NEED}", self.ex.sharks));
-            }
-        }
-        self.sharks.retain(|s| !s.gone());
     }
 }

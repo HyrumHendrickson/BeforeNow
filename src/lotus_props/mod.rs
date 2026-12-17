@@ -138,29 +138,3 @@ pub(super) fn kiosk(s: &mut Sc, x: f32, d: f32, z: f32, hw: f32, h: f32, dome: &
     onion(&mut s.cv, cx, cy, hw * 1.2, hw * 1.6, dome, seed + 2);
     finial(&mut s.cv, cx as i32, (cy - hw * 1.6) as i32);
 }
-
-#[cfg(test)]
-mod tests {
-    use crate::props::{Kind, sprite};
-
-    /// `BN_REACH=1 cargo test --release lotus_reach -- --nocapture` prints how far each kind's picture reaches from its
-    /// anchor, the largest over its variants.
-    #[test]
-    fn lotus_reach() {
-        if std::env::var_os("BN_REACH").is_none() {
-            return;
-        }
-        use Kind::*;
-        for k in [Mausoleum, Darwaza, Chhatri, Gopura, Vimana, Ghat, LampPillar, Banyan, MangoTree] {
-            let (mut l, mut r, mut u, mut d) = (0, 0, 0, 0);
-            for v in 0..5 {
-                let s = sprite(k, v);
-                l = l.max(s.ox);
-                r = r.max(s.cv.w - s.ox);
-                u = u.max(s.oy);
-                d = d.max(s.cv.h - s.oy);
-            }
-            println!("{k:?}: left {l} right {r} up {u} down {d}");
-        }
-    }
-}

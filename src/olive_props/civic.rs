@@ -162,7 +162,7 @@ pub fn propylon(v: u32) -> Sprite {
 /// shallow pilasters and an upper gallery; 2 a low wooden-looking stage with painted panels on a stone base.
 pub fn skene(v: u32) -> Sprite {
     let seed = v * 7 + 3;
-    let (lim, por, rf, wd) = (marble(), poros(), tiles(), wood());
+    let (lim, por, rf) = (marble(), poros(), tiles());
     let (b, r) = (blue(), red());
     match v % 3 {
         0 => {
@@ -189,7 +189,6 @@ pub fn skene(v: u32) -> Sprite {
             }
             s.block((-100.0, 100.0), (0.0, 28.0), (44.0, 50.0), &lim, Skin::Polished, seed + 3);
             s.slope((-102.0, 102.0), (-102.0, 102.0), (-3.0, 50.0), (26.0, 70.0), &rf, Skin::Tile, 0.60, seed);
-            let _ = wd;
             s.finish()
         }
         1 => {
@@ -299,7 +298,6 @@ pub fn krene(v: u32) -> Sprite {
             let (ax, ay) = s.p(14.0, -6.0, 12.0);
             lump(&mut s.cv, ax, ay - 6.0, 4.0, 6.0, &ramp6([188, 96, 58]), seed, 0.04, 0.0, 0.0);
             s.cv.rect(ax as i32 - 1, ay as i32 - 13, 3, 3, [150, 74, 46]);
-            let _ = rf;
             s.finish()
         }
     }

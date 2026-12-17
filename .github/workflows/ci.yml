@@ -32,6 +32,17 @@ jobs:
       - run: cargo test --locked
       - run: cargo build --release --locked
 
+  msrv:
+    name: Builds on Rust 1.85
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.85
+      - uses: Swatinem/rust-cache@v2
+      - name: Install system libraries
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libx11-dev libxi-dev
+      - run: cargo check --all-targets --locked
+
   build:
     name: Release build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

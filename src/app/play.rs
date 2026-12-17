@@ -1,6 +1,6 @@
 use crate::*;
 
-// Playing, doors and interiors, the map, voyages and the pause menu.
+// Playing a room: the hero, the people and animals, the HUD, and the pause menu.
 /// The opening of a new world, in seconds: two lines come out of the dark, the screen clears, and Arthur sits up.
 const INTRO_BLACK_UNTIL: f32 = 11.0;
 const INTRO_RISE_AT: f32 = 12.0;
@@ -39,35 +39,9 @@ impl App {
         line("REMEMBER WHO YOU WERE BORN TO BE", 6.0);
     }
 
-    /// Blows land halfway through a swing; the grab key lifts the nearest dead animal or puts the carried one down.
+    /// The swing, and the grab key: it lifts the nearest dead animal or puts the carried one down.
     fn fight_and_carry(&mut self, room: &Room, hero: Vec2, dt: f32) {
-        let p = &mut self.player;
-        if let Some(t) = p.swing {
-            let w = CHARS[p.character].weapon;
-            if !p.hit_done && t / w.duration() >= 0.33 {
-                p.hit_done = true;
-                let fwd = dir_vec(p.facing);
-                // a wide fan out to the weapon's tip and a little beyond
-                let reach = 26.0 + w.length() * 0.4;
-                let dmg = 1 + self.ex.fight as i32 + (self.arms == 2) as i32;
-                for c in self.critters.iter_mut().filter(|c| !c.dead()) {
-                    if super::quest::hits_cone(c.pos - hero, reach, fwd) {
-                        c.strike(room, hero, dmg);
-                    }
-                }
-                for s in self.sharks.iter_mut().filter(|s| !s.dead()) {
-                    if super::quest::hits_cone(s.pos - hero, reach + 8.0, fwd) {
-                        s.strike(hero, dmg);
-                    }
-                }
-                self.strike_druid(room, hero, reach, fwd, dmg);
-                for f in self.folk.iter_mut() {
-                    if super::quest::hits_cone(f.pos - hero, reach, fwd) {
-                        f.strike(hero, dmg);
-                    }
-                }
-            }
-        }
+        self.swing_step(room, hero);
         let busy = self.lift_anim.is_some();
         if self.grab_key(hero, dt) && !busy {
             if self.flower_tap(room, hero) {
@@ -80,13 +54,14 @@ impl App {
                 return;
             }
             let stick_at = self
-                .ground_sticks
+                .here
+                .sticks
                 .iter()
                 .position(|s| (*s - hero).length() < sticks::REACH && self.carried.is_none() && !self.stick);
             if self.stick {
                 self.drop_stick(room, hero);
             } else if let (Some(j), None) = (stick_at, &self.carried) {
-                self.ground_sticks.remove(j);
+                self.here.sticks.remove(j);
                 self.stick = true;
             } else if let Some(c) = self.carried.take() {
                 let mut c = c;
@@ -95,6 +70,7 @@ impl App {
                 self.lift_anim = Some(LiftAnim { from: c.pos, c, t: 0.0, up: false });
             } else {
                 let near = self
+                    .here
                     .critters
                     .iter()
                     .enumerate()
@@ -102,7 +78,7 @@ impl App {
                     .min_by(|a, b| (a.1.pos - hero).length().total_cmp(&(b.1.pos - hero).length()))
                     .map(|(i, _)| i);
                 if let Some(i) = near {
-                    let c = self.critters.remove(i);
+                    let c = self.here.critters.remove(i);
                     self.lift_anim = Some(LiftAnim { from: c.pos, c, t: 0.0, up: true });
                 } else if self.tree_near(room, hero) {
                     // no carcass to lift: reach up and pull a branch off the tree
@@ -132,8 +108,8 @@ impl App {
                 self.carried = Some(l.c);
             } else {
                 l.c.down_for = 9.0;
-                l.c.hurt = 9.0;
-                self.critters.push(l.c);
+                l.c.life.hurt = 9.0;
+                self.here.critters.push(l.c);
             }
         }
     }
@@ -176,7 +152,7 @@ impl App {
 
     pub(crate) fn playing(&mut self, a: &Assets, mouse: Vec2, click: bool, dt: f32) {
         self.play_secs += dt;
-        self.seen |= 1u128 << self.room;
+        self.pr.seen.set(self.room);
         self.want_flute = false;
         self.banner = (self.banner - dt).max(0.0);
         if self.door.is_some() {
@@ -189,23 +165,16 @@ impl App {
         }
         let room = &a.rooms[self.room];
         // the room's animals wander while it is on screen
-        if self.critters_room != Some(self.room) {
-            self.critters = creatures::spawn_room(room);
-            self.folk = folk::spawn_room(room);
-            self.sharks_due = true;
-            if self.ex.wolf_on && self.ex.wolves < 3 && self.folk.iter().any(|f| f.ch == 0) {
-                self.wolves_due = true;
-            }
-            self.critters_room = Some(self.room);
-            (self.ask, self.give) = (None, None);
-            (self.ground_sticks, self.fires, self.arrows) = (Vec::new(), Vec::new(), Vec::new());
-            (self.pull, self.lighting, self.raid) = (None, None, None);
+        if self.here.room != Some(self.room) {
+            self.here = app::here::Here::enter(self.room, room);
+            (self.talk.ask, self.talk.give) = (None, None);
+            (self.pull, self.lighting) = (None, None);
         }
         let hero = self.player.pos / 2.0;
-        for c in &mut self.critters {
+        for c in &mut self.here.critters {
             c.update(room, hero, dt);
         }
-        for f in &mut self.folk {
+        for f in &mut self.here.folk {
             f.update(room, hero, dt);
             // they are solid: Arthur cannot walk through them
             let away = hero - f.pos;
@@ -217,7 +186,7 @@ impl App {
             }
         }
         self.talk_cancel_step();
-        self.bear_blows(hero);
+        self.blows_step(hero);
         self.quest_step(room, hero, dt);
         self.trials_step(room, hero, dt);
         self.ask_step(mouse, click);
@@ -238,125 +207,20 @@ impl App {
             || self.planting.is_some();
         self.butcher_step(hero, dt);
         self.fight_and_carry(room, hero, dt);
-        self.folk_step(room, hero, dt);
-        self.camp_step(room, hero, dt);
-        let mut near_dock = None;
-        let mut near_house = None;
-        if self.voyage.is_some() {
+        self.folk_step(hero, dt);
+        self.missile_step(room, hero, dt);
+        self.camp_step(hero, dt);
+        let (near_dock, near_house) = if self.voyage.is_some() {
             self.voyage_step(a, dt);
-        } else if self.choice.is_none() {
-            match &mut self.fade {
-                None => {
-                    let locked = self.folk.iter().any(|f| f.lesson.is_some());
-                    if let Some(l) = &self.lift_anim {
-                        // bend to the carcass, then straighten up with it
-                        let p = &mut self.player;
-                        p.vel = Vec2::ZERO;
-                        p.move_local = Vec2::ZERO;
-                        p.crouching = l.t < LIFT_SECS * 0.7;
-                        p.animate(dt);
-                    } else if self.talk.is_some() || self.give.is_some() || self.crowning.is_some() {
-                        // standing still while someone speaks; taking the knife when it is held out
-                        let p = &mut self.player;
-                        p.vel = Vec2::ZERO;
-                        p.move_local = Vec2::ZERO;
-                        p.swing = None;
-                        p.crouching = false;
-                        p.animate(dt);
-                        if let Some(t) = self.give {
-                            if let Some(f) = self.folk.iter().find(|f| f.ch == 0) {
-                                let to = f.pos - hero;
-                                p.facing = to.y.atan2(to.x);
-                            }
-                            let k = ((t - 0.7) / 0.9).clamp(0.0, 1.0);
-                            let k = k * k * (3.0 - 2.0 * k) * (1.0 - ((t - 2.4) / 0.6).clamp(0.0, 1.0));
-                            let mut pose = druid::base();
-                            pose.arm[1].fwd = 0.2 + 1.1 * k;
-                            pose.arm[1].elbow = 1.2 - 0.8 * k;
-                            pose.bare = true;
-                            p.forced = Some(anim::ground(pose));
-                        }
-                    } else if self.butcher.is_some() || self.pull.is_some() || self.lighting.is_some() {
-                        // kneeling over the carcass (the pose is set by `butcher_step`)
-                    } else if self.rise > 0.0 {
-                        // getting up: lying, propped on the hands, a squat, standing
-                        // (in the opening of a new world he stays lying until the screen has begun to clear)
-                        if self.intro.is_none_or(|t| t >= INTRO_RISE_AT) {
-                            self.rise = (self.rise - dt).max(0.0);
-                        }
-                        let p = &mut self.player;
-                        p.vel = Vec2::ZERO;
-                        p.move_local = Vec2::ZERO;
-                        p.animate(dt);
-                        if self.rise > 0.0 {
-                            p.forced = Some(fall::rise_pose(1.0 - self.rise / RISE_SECS));
-                        }
-                    } else if !locked {
-                        self.player.update(dt, &self.controls, room);
-                    }
-                    // dust puffs while walking on ground (not on planks, and not in the air)
-                    self.dust_clock += dt;
-                    let moved = (self.player.pos - self.last_pos).length();
-                    if moved > 0.5 && moved < 40.0 && !self.player.airborne && self.dust_clock > 0.13 {
-                        let p = self.player.pos / 2.0;
-                        if !room.decks.iter().any(|d| p.x >= d.x0 && p.x <= d.x1 && p.y >= d.y0 && p.y <= d.y1) {
-                            self.dust.push((self.player.pos + vec2(0.0, -2.0), 0.0));
-                        }
-                        self.dust_clock = 0.0;
-                    }
-                    self.last_pos = self.player.pos;
-                    // walking out through a gap in the border leads to the next room
-                    if !self.player.airborne {
-                        if let Some(i) = room.exit_at(self.player.pos) {
-                            let e = &room.exits[i];
-                            let (p, angle) = a.rooms[e.to].arrival(e.to_exit);
-                            let (from, to) = (self.room, e.to);
-                            self.found_path(from, to);
-                            self.fade =
-                                Some(Fade { t: 0.0, to: e.to, pos: p * 2.0, angle, swapped: false, died: false });
-                        }
-                        near_dock = room
-                            .docks
-                            .iter()
-                            .position(|d| (self.player.pos - vec2(d.stand.0, d.stand.1) * 2.0).length() < DOCK_REACH)
-                            .filter(|_| !self.player.mounted);
-                        near_house = house_at(room, self.player.pos).filter(|_| !self.player.mounted);
-                    }
-                }
-                Some(f) => {
-                    f.t += dt;
-                    if f.t >= FADE && !f.swapped {
-                        f.swapped = true;
-                        self.room = f.to;
-                        self.banner = BANNER_SECS;
-                        self.player = self.player.moved_to(f.pos, f.angle);
-                        if f.died {
-                            self.player.facing = 0.0;
-                            self.hp = HERO_HP;
-                            self.regen = 0.0;
-                            self.invuln = 0.0;
-                            self.carried = None;
-                            self.lift_anim = None;
-                            self.talk = None;
-                            if let Some(d) = self.druid.as_mut() {
-                                d.calm();
-                            }
-                        } else if f.to == self.druid_room {
-                            if let Some(d) = self.druid.as_mut().filter(|d| d.dead()) {
-                                d.calm();
-                            }
-                        }
-                    }
-                    if f.died {
-                        // the hero stays lying on the ground through the fade, never standing for a moment
-                        self.player.forced = Some(fall::rise_pose(0.0));
-                    }
-                    if f.t >= 2.0 * FADE {
-                        self.fade = None;
-                    }
-                }
-            }
-        }
+            (None, None)
+        } else if self.choice.is_some() {
+            (None, None)
+        } else if self.fade.is_some() {
+            self.fade_step(dt);
+            (None, None)
+        } else {
+            self.walk_step(a, room, hero, dt)
+        };
         for d in &mut self.dust {
             d.1 += dt;
         }
@@ -365,6 +229,142 @@ impl App {
         self.quest_hud(mouse);
         self.trials_hud();
 
+        let (hover, map_hover) = self.hud(a, mouse);
+        if self.offers(a, mouse, click, near_dock, near_house) {
+            return;
+        }
+
+        if self.voyage.is_none() && self.fade.is_none() && ((map_hover && click) || self.controls.pressed(Action::Map))
+        {
+            self.scene = Scene::Map;
+            self.map_view = worldmap::View::Overview;
+            return;
+        }
+        if (hover && click) || is_key_pressed(KeyCode::Escape) || self.controls.pressed(Action::Pause) {
+            self.scene = Scene::Paused;
+            self.sel = 0;
+        }
+    }
+
+    /// The hero moves (or stands while someone speaks, kneels at work, or gets up), kicks up dust, and may walk out
+    /// of the room. Returns the dock and the house door he stands at, if any.
+    fn walk_step(&mut self, a: &Assets, room: &Room, hero: Vec2, dt: f32) -> (Option<usize>, Option<usize>) {
+        let locked = self.here.folk.iter().any(|f| f.lesson.is_some());
+        if let Some(l) = &self.lift_anim {
+            // bend to the carcass, then straighten up with it
+            let p = &mut self.player;
+            p.vel = Vec2::ZERO;
+            p.move_local = Vec2::ZERO;
+            p.crouching = l.t < LIFT_SECS * 0.7;
+            p.animate(dt);
+        } else if self.talk.line.is_some() || self.talk.give.is_some() || self.tasks.crowning.is_some() {
+            // standing still while someone speaks; taking the knife when it is held out
+            let p = &mut self.player;
+            p.vel = Vec2::ZERO;
+            p.move_local = Vec2::ZERO;
+            p.swing = None;
+            p.crouching = false;
+            p.animate(dt);
+            if let Some(t) = self.talk.give {
+                if let Some(f) = self.here.folk.iter().find(|f| f.ch == characters::LEIF) {
+                    let to = f.pos - hero;
+                    p.facing = to.y.atan2(to.x);
+                }
+                let k = ((t - 0.7) / 0.9).clamp(0.0, 1.0);
+                let k = k * k * (3.0 - 2.0 * k) * (1.0 - ((t - 2.4) / 0.6).clamp(0.0, 1.0));
+                let mut pose = druid::base();
+                pose.arm[1].fwd = 0.2 + 1.1 * k;
+                pose.arm[1].elbow = 1.2 - 0.8 * k;
+                pose.bare = true;
+                p.forced = Some(anim::ground(pose));
+            }
+        } else if self.butcher.is_some() || self.pull.is_some() || self.lighting.is_some() {
+            // kneeling over the carcass (the pose is set by `butcher_step`)
+        } else if self.rise > 0.0 {
+            // getting up: lying, propped on the hands, a squat, standing
+            // (in the opening of a new world he stays lying until the screen has begun to clear)
+            if self.intro.is_none_or(|t| t >= INTRO_RISE_AT) {
+                self.rise = (self.rise - dt).max(0.0);
+            }
+            let p = &mut self.player;
+            p.vel = Vec2::ZERO;
+            p.move_local = Vec2::ZERO;
+            p.animate(dt);
+            if self.rise > 0.0 {
+                p.forced = Some(fall::rise_pose(1.0 - self.rise / RISE_SECS));
+            }
+        } else if !locked {
+            self.player.update(dt, &self.controls, room);
+        }
+        // dust puffs while walking on ground (not on planks, and not in the air)
+        self.dust_clock += dt;
+        let moved = (self.player.pos - self.last_pos).length();
+        if moved > 0.5 && moved < 40.0 && !self.player.airborne && self.dust_clock > 0.13 {
+            let p = self.player.pos / 2.0;
+            if !room.decks.iter().any(|d| p.x >= d.x0 && p.x <= d.x1 && p.y >= d.y0 && p.y <= d.y1) {
+                self.dust.push((self.player.pos + vec2(0.0, -2.0), 0.0));
+            }
+            self.dust_clock = 0.0;
+        }
+        self.last_pos = self.player.pos;
+        // walking out through a gap in the border leads to the next room
+        if !self.player.airborne {
+            if let Some(i) = room.exit_at(self.player.pos) {
+                let e = &room.exits[i];
+                let (p, angle) = a.rooms[e.to].arrival(e.to_exit);
+                let (from, to) = (self.room, e.to);
+                self.found_path(from, to);
+                self.fade = Some(Fade { t: 0.0, to: e.to, pos: p * 2.0, angle, swapped: false, died: false });
+            }
+            let near_dock = room
+                .docks
+                .iter()
+                .position(|d| (self.player.pos - vec2(d.stand.0, d.stand.1) * 2.0).length() < DOCK_REACH)
+                .filter(|_| !self.player.mounted);
+            let near_house = house_at(room, self.player.pos).filter(|_| !self.player.mounted);
+            return (near_dock, near_house);
+        }
+        (None, None)
+    }
+
+    /// The fade between rooms: the scene swaps at its darkest.
+    fn fade_step(&mut self, dt: f32) {
+        let Some(f) = self.fade.as_mut() else { return };
+        f.t += dt;
+        if f.t >= FADE && !f.swapped {
+            f.swapped = true;
+            self.room = f.to;
+            self.banner = BANNER_SECS;
+            self.player = self.player.moved_to(f.pos, f.angle);
+            if f.died {
+                self.player.facing = 0.0;
+                self.hp = HERO_HP;
+                self.regen = 0.0;
+                self.invuln = 0.0;
+                self.carried = None;
+                self.lift_anim = None;
+                self.talk.line = None;
+                if let Some(d) = self.druid.as_mut() {
+                    d.calm();
+                }
+            } else if f.to == self.druid_room {
+                if let Some(d) = self.druid.as_mut().filter(|d| d.dead()) {
+                    d.calm();
+                }
+            }
+        }
+        if f.died {
+            // the hero stays lying on the ground through the fade, never standing for a moment
+            self.player.forced = Some(fall::rise_pose(0.0));
+        }
+        if f.t >= 2.0 * FADE {
+            self.fade = None;
+        }
+    }
+
+    /// The bars, the room's name as it is entered, the fades, the slot line, the key hints and the PAUSE and MAP
+    /// buttons. Returns whether the mouse is over PAUSE and over MAP.
+    fn hud(&mut self, a: &Assets, mouse: Vec2) -> (bool, bool) {
         // the hero's status sits on translucent bars over the trees at the top and bottom
         rect(0.0, 0.0, VW, 28.0, Color::from_rgba(0, 0, 0, 120));
         rect(0.0, VH - 26.0, VW, 26.0, Color::from_rgba(0, 0, 0, 120));
@@ -376,7 +376,7 @@ impl App {
             rect(x, 40.0, w, 48.0, Color::from_rgba(10, 10, 24, (170.0 * k) as u8));
             let c = Color::new(GOLD.r, GOLD.g, GOLD.b, k);
             text_center(name, 48.0, 3.0, c);
-            text_center(rooms::cluster(self.room), 72.0, 2.0, Color::new(0.8, 0.84, 0.95, k));
+            text_center(rooms::cluster(self.room).name, 72.0, 2.0, Color::new(0.8, 0.84, 0.95, k));
         }
         if let Some(v) = &self.voyage {
             let k = v.darkness();
@@ -411,7 +411,7 @@ impl App {
                 k.hint(Action::Attack),
                 k.hint(Action::Grab),
                 k.hint(Action::Pause),
-                if self.flute { format!("  {} FLUTE", k.hint(Action::Flute)) } else { String::new() },
+                if self.pr.has(Flag::Flute) { format!("  {} FLUTE", k.hint(Action::Flute)) } else { String::new() },
             );
             let hsc = if text_w(&hint, 2.0) > VW - 40.0 { 1.0 } else { 2.0 };
             text_shadow(
@@ -426,17 +426,25 @@ impl App {
         let (bx, by, bw, bh) = (VW - 136.0, 4.0, 124.0, 24.0);
         let hover = in_rect(mouse, bx, by, bw, bh);
         draw_button("PAUSE", bx, by, bw, bh, 2.0, hover);
-        // the map is only offered when it has been switched on in the settings
         let map_rect = (VW - 272.0, 4.0, 124.0, 24.0);
         let map_hover = in_rect(mouse, map_rect.0, map_rect.1, map_rect.2, map_rect.3);
-        {
-            draw_button("MAP", map_rect.0, map_rect.1, map_rect.2, map_rect.3, 2.0, map_hover);
-        }
+        draw_button("MAP", map_rect.0, map_rect.1, map_rect.2, map_rect.3, 2.0, map_hover);
+        (hover, map_hover)
+    }
 
+    /// The offer to board a boat or go in at a door, and the menu of shores. True if it took the frame.
+    fn offers(
+        &mut self,
+        a: &Assets,
+        mouse: Vec2,
+        click: bool,
+        near_dock: Option<usize>,
+        near_house: Option<usize>,
+    ) -> bool {
         // the offer to board, and the menu of destinations
         let mut taken = false;
         if let Some(i) = near_dock {
-            let label = if self.sail_known {
+            let label = if self.pr.has(Flag::Sail) {
                 format!("{} BOARD BOAT", self.controls.hint(Action::Use))
             } else {
                 format!("{} A BOAT", self.controls.hint(Action::Use))
@@ -447,7 +455,7 @@ impl App {
             if (over && click) || self.controls.pressed(Action::Use) {
                 taken = true;
                 let d = &a.rooms[self.room].docks[i];
-                if !self.sail_known {
+                if !self.pr.has(Flag::Sail) {
                     self.say("YOU CANNOT SAIL YET. SOMEONE ON A SOUTHERN SHORE CAN TEACH YOU");
                 } else if d.to.len() == 1 {
                     self.start_voyage(a, i, d.to[0]);
@@ -464,7 +472,7 @@ impl App {
             draw_button(&label, px, py, pw, ph, 2.0, over);
             if (over && click) || self.controls.pressed(Action::Use) {
                 self.door = Some(DoorWalk { enter: true, pi, back: self.player.pos, t: 0.0, swapped: false });
-                return;
+                return true;
             }
         }
         if let Some((i, mut sel)) = self.choice {
@@ -483,238 +491,12 @@ impl App {
             } else if is_key_pressed(KeyCode::Escape) {
                 self.choice = None;
             }
-            return;
+            return true;
         }
-        if taken {
-            return;
-        }
-
-        if self.voyage.is_none() && self.fade.is_none() && ((map_hover && click) || self.controls.pressed(Action::Map))
-        {
-            self.scene = Scene::Map;
-            self.map_view = worldmap::View::Overview;
-            return;
-        }
-        if (hover && click) || is_key_pressed(KeyCode::Escape) || self.controls.pressed(Action::Pause) {
-            self.scene = Scene::Paused;
-            self.sel = 0;
-        }
+        taken
     }
 
-    /// Put the hero inside the building `pi` of the room, in its doorway.
-    pub(crate) fn go_in(&mut self, a: &Assets, pi: usize, back: Vec2) {
-        let room = &a.rooms[self.room];
-        let p = &room.props[pi];
-        let ins = interior::build(p.kind, p.v, room.theme, room.seed);
-        let c = &ins.art;
-        let tex = Texture2D::from_rgba8(c.w as u16, c.h as u16, &c.rgba_bytes());
-        tex.set_filter(FilterMode::Nearest);
-        self.player = self.player.moved_to(interior::doorway(), world::Side::S.inward_angle());
-        self.inside = Some(Indoors { ins, tex, back, name: interior::label(p.kind), pi });
-    }
-
-    /// Where the hero is while he is stepping through the door of building `pi` (behind its front wall).
-    pub(crate) fn door_spot(a: &Assets, room: usize, pi: usize, x: f32) -> Vec2 {
-        vec2(x, (a.rooms[room].props[pi].y - 14.0) * 2.0)
-    }
-
-    /// One frame of a walk through a door: walk to it, fade out, swap the scene, fade in and walk on.
-    pub(crate) fn door_step(&mut self, a: &Assets, dt: f32) {
-        let Some(mut w) = self.door.take() else { return };
-        w.t += dt;
-        let mut done = false;
-        match (w.enter, w.swapped) {
-            (true, false) => {
-                self.player.autowalk(dt, Self::door_spot(a, self.room, w.pi, w.back.x));
-                if w.t >= DOOR_WALK + DOOR_FADE {
-                    self.go_in(a, w.pi, w.back);
-                    w.swapped = true;
-                    w.t = 0.0;
-                }
-            }
-            (true, true) => {
-                let arrived = self.player.autowalk(dt, interior::start());
-                done = arrived && w.t >= DOOR_FADE;
-            }
-            (false, false) => {
-                self.player.autowalk(dt, interior::doorway());
-                if w.t >= DOOR_WALK + DOOR_FADE {
-                    self.inside = None;
-                    let at = Self::door_spot(a, self.room, w.pi, w.back.x);
-                    self.player = self.player.moved_to(at, world::Side::N.inward_angle());
-                    w.swapped = true;
-                    w.t = 0.0;
-                }
-            }
-            (false, true) => {
-                let arrived = self.player.autowalk(dt, w.back);
-                self.last_pos = self.player.pos;
-                done = arrived && w.t >= DOOR_FADE;
-            }
-        }
-        self.scene(a);
-        rect(0.0, 0.0, VW, 28.0, Color::from_rgba(0, 0, 0, 120));
-        rect(0.0, VH - 26.0, VW, 26.0, Color::from_rgba(0, 0, 0, 120));
-        let dark = if w.swapped { 1.0 - w.t / DOOR_FADE } else { (w.t - DOOR_WALK) / DOOR_FADE };
-        rect(0.0, 0.0, VW, VH, Color::new(0.0, 0.0, 0.0, dark.clamp(0.0, 1.0)));
-        if !done {
-            self.door = Some(w);
-        }
-    }
-
-    /// One frame inside a building: walk about, look at the furnishings, and leave by the door.
-    pub(crate) fn indoors(&mut self, a: &Assets, mouse: Vec2, click: bool, dt: f32) {
-        let Some(h) = &self.inside else { return };
-        self.player.update(dt, &self.controls, &h.ins.room);
-        let art = self.player.pos / 2.0;
-        let at_door =
-            art.x >= h.ins.door.x0 && art.x <= h.ins.door.x1 && art.y >= h.ins.door.y0 && art.y <= h.ins.door.y1;
-        self.scene(a);
-        rect(0.0, 0.0, VW, 28.0, Color::from_rgba(0, 0, 0, 120));
-        rect(0.0, VH - 26.0, VW, 26.0, Color::from_rgba(0, 0, 0, 120));
-        let who = format!(
-            "SLOT {}  {}  {}",
-            self.slot + 1,
-            CHARS[self.player.character].name,
-            save::fmt_time(self.play_secs)
-        );
-        text_shadow(&who, 16.0, 9.0, 2.0, rgb(240, 240, 240));
-        let name = h.name;
-        let mut leave = false;
-        if at_door {
-            let label = format!("{} LEAVE", self.controls.hint(Action::Use));
-            let (px, py, pw, ph) = (VW / 2.0 - 130.0, VH - 92.0, 260.0, 32.0);
-            let over = in_rect(mouse, px, py, pw, ph);
-            draw_button(&label, px, py, pw, ph, 2.0, over);
-            leave = (over && click) || self.controls.pressed(Action::Use);
-        }
-        text_center(name, 40.0, 3.0, GOLD);
-        let (bx, by, bw, bh) = (VW - 136.0, 4.0, 124.0, 24.0);
-        let hover = in_rect(mouse, bx, by, bw, bh);
-        draw_button("PAUSE", bx, by, bw, bh, 2.0, hover);
-        if leave {
-            self.door = Some(DoorWalk { enter: false, pi: h.pi, back: h.back, t: 0.0, swapped: false });
-        } else if (hover && click) || is_key_pressed(KeyCode::Escape) || self.controls.pressed(Action::Pause) {
-            self.scene = Scene::Paused;
-            self.sel = 0;
-        }
-    }
-
-    /// The world map, over the frozen game. It is closed by the map key, Escape or a click on CLOSE.
-    pub(crate) fn map_screen(&mut self, a: &Assets, mouse: Vec2, click: bool) {
-        self.scene(a);
-        let hovered = worldmap::draw(
-            &a.rooms,
-            &a.world,
-            self.room,
-            self.map_view,
-            self.t,
-            mouse,
-            &worldmap::Known { full: self.map_on, seen: self.seen, paths: &self.paths },
-        );
-        let (x, y, w, h) = (VW - 136.0, 4.0, 124.0, 24.0);
-        let hover = in_rect(mouse, x, y, w, h);
-        draw_button("CLOSE", x, y, w, h, 2.0, hover);
-        let inside = matches!(self.map_view, worldmap::View::Cluster(_));
-        let back = (VW - 272.0, 4.0, 124.0, 24.0);
-        let back_hover = inside && in_rect(mouse, back.0, back.1, back.2, back.3);
-        if inside {
-            draw_button("BACK", back.0, back.1, back.2, back.3, 2.0, back_hover);
-        }
-        let key = self.controls.hint(Action::Map);
-        let hint = if inside && self.map_on {
-            "ESC GOES BACK, CLICK A ROOM TO TRAVEL"
-        } else if inside {
-            "ESC GOES BACK"
-        } else {
-            "ESC CLOSES THE MAP"
-        };
-        text_center(&format!("{key} OR {hint}"), 516.0, 2.0, rgb(150, 156, 196));
-        if hover && click {
-            self.scene = Scene::Playing;
-        } else if let (worldmap::View::Overview, Some(i), true) = (self.map_view, hovered, click) {
-            self.map_view = worldmap::View::Cluster(i);
-        } else if let (worldmap::View::Cluster(_), Some(i), true) = (self.map_view, hovered, click) {
-            // travelling by the map is only for worlds that have the full map
-            // a click on a room of the open cluster travels there: the screen fades and the hero stands at the room's middle
-            if self.map_on {
-                if i != self.room {
-                    let pos = a.rooms[i].free_spot(vec2(480.0, 270.0) * 2.0);
-                    self.fade = Some(Fade {
-                        t: 0.0,
-                        to: i,
-                        pos,
-                        angle: std::f32::consts::FRAC_PI_2,
-                        swapped: false,
-                        died: false,
-                    });
-                    self.voyage = None;
-                }
-                self.scene = Scene::Playing;
-            }
-        } else if (back_hover && click) || (inside && is_key_pressed(KeyCode::Escape)) {
-            self.map_view = worldmap::View::Overview;
-        } else if is_key_pressed(KeyCode::Escape) || self.controls.pressed(Action::Map) {
-            self.scene = Scene::Playing;
-        }
-    }
-
-    /// Begin a journey from dock `i` of the current room to `to`.
-    pub(crate) fn start_voyage(&mut self, a: &Assets, i: usize, to: (usize, usize)) {
-        let from = &a.rooms[self.room].docks[i];
-        self.player.stand_still();
-        // until the boat has sailed, a save puts the hero back on the pier they left
-        let back = vec2(from.stand.0, from.stand.1) * 2.0;
-        self.voyage = Some(Voyage::new(i, to, (self.room, back)));
-    }
-
-    /// One frame of a boat journey.
-    pub(crate) fn voyage_step(&mut self, a: &Assets, dt: f32) {
-        let Some(mut v) = self.voyage.take() else { return };
-        v.t += dt;
-        let room = &a.rooms[self.room];
-        let d = &room.docks[v.dock];
-        let out = vec2(d.out.0, d.out.1);
-        let board = vec2(d.board.0, d.board.1);
-        match v.stage {
-            Stage::Embark => {
-                if self.player.autowalk(dt, board * 2.0) {
-                    v.stage = Stage::Sail;
-                    v.t = 0.0;
-                }
-            }
-            Stage::Sail | Stage::Arrive => {
-                self.player.stand_still();
-                self.player.facing =
-                    out.y.atan2(out.x) + std::f32::consts::PI * (v.stage == Stage::Arrive) as i32 as f32;
-                let at = board + out * v.offset() + vec2(0.0, voyage::bob(self.t + v.dock as f32 * 1.7));
-                self.player.pos = at * 2.0;
-                self.player.animate(dt);
-                if v.stage == Stage::Sail && v.t >= voyage::SAIL_SECS {
-                    // out of sight: the room changes and the boat comes in
-                    let (room_to, dock_to) = v.to;
-                    let dest = &a.rooms[room_to].docks[dock_to];
-                    self.found_path(self.room, room_to);
-                    self.room = room_to;
-                    self.banner = BANNER_SECS;
-                    v.dock = dock_to;
-                    v.stage = Stage::Arrive;
-                    v.t = 0.0;
-                    v.save_at = (room_to, vec2(dest.stand.0, dest.stand.1) * 2.0);
-                } else if v.stage == Stage::Arrive && v.t >= voyage::ARRIVE_SECS {
-                    v.stage = Stage::Disembark;
-                    v.t = 0.0;
-                }
-            }
-            Stage::Disembark => {
-                if self.player.autowalk(dt, vec2(d.stand.0, d.stand.1) * 2.0) {
-                    return; // the journey is over: the hero is on the pier and in control again
-                }
-            }
-        }
-        self.voyage = Some(v);
-    }
-
+    /// The pause menu.
     pub(crate) fn paused(&mut self, a: &Assets, mouse: Vec2, click: bool) -> bool {
         self.scene(a);
         rect(0.0, 0.0, VW, VH, Color::from_rgba(0, 0, 0, 150));

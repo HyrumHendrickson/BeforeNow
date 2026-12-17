@@ -1,16 +1,17 @@
 # Before Now
 
-A 2D pixel-art game written in Rust with [macroquad](https://macroquad.rs), about walking and sailing through a
-world built from humanity's old places, art and culture. The aim is simple: let the player experience the beauty of
-the world, one screen at a time. Stone circles, longhouses, forums, pyramids, monasteries, palaces, shrines, reefs,
-jungle temples and island statues each get a room of their own, joined by paths, gaps in the tree walls and boats.
+A top-down pixel-art adventure written in Rust with [macroquad](https://macroquad.rs). Arthur wakes with nothing in a
+world built from humanity's old places, art and culture: stone circles, longhouses, forums, pyramids, monasteries,
+palaces, shrines, reefs, jungle temples and island statues. He learns from the wise people of each land, fights when he
+must, works out what each place hides, and is crowned only when he has become worthy.
 
-It plays like the classic top-down adventure games (one screen per room, a hero with a weapon, exits at the edges)
-but is rendered at a high pixel resolution (1920x1080 render target). Every name in the game is invented, and all art
-is generated procedurally at startup; the repository contains no image assets.
+The game is built on four things: beautiful art and music, moral lessons, fun combat and many puzzles. It plays like the
+classic top-down adventures (one screen per room, exits at the edges) at a high pixel resolution. Every place is based on
+a real region, every name is invented, and all art and music are generated in code: the repository holds no image or
+sound assets.
 
-**Status:** an exploration game. The world is large (56 rooms in 13 clusters) and alive with small animations, but
-there are no enemies, items or goals yet; see the [roadmap](#roadmap).
+**Status:** playable from waking to the crowning, across more than sixty rooms in 13 lands. The art is being raised to full quality
+room by room, and most rooms are gaining a puzzle and a fight.
 
 [![CI](https://github.com/HyrumHendrickson/BeforeNow/actions/workflows/ci.yml/badge.svg)](https://github.com/HyrumHendrickson/BeforeNow/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
@@ -20,25 +21,22 @@ there are no enemies, items or goals yet; see the [roadmap](#roadmap).
 
 ## Features
 
-- Five playable heroes from five fictional realms, built as a posed 3D skeleton that is rendered into
-  pixel art at any angle, with a walk cycle, crouch, jump and weapon swings, and each with a weapon of their own: Leif (horned raider, axe), Gaius
-  (legionary, short sword), Thutmose (sun priest, curved sword), Vercingetorix (forest druid, staff) and
-  Alexander (hoplite, spear).
-- A world of 56 one-screen rooms grouped in 13 clusters (Celtic, Viking, Roman, Greek, Egyptian, Tibetan and Indian, Chinese, Japanese, Australian, Mesopotamian, North American, Maya and Pacific-inspired), joined by gaps in the tree walls and by boats. Some lands can only be reached by sea, and every boat leaves from the shore that faces its destination (a compass rule, so the oceans are consistent).
-- Small living details everywhere: smoke and fire, wind, falling blossom and snow, a dawn over a stone circle, northern lights, dolphins, koi, reef fish, kangaroos, macaws, snow monkeys in a hot spring, fluttering prayer flags and a haka.
-- Three save slots with character selection, play time and delete confirmation.
-- An optional two-level world map (off by default; switch it on under **Settings**): an overview of the lands with their on-foot and boat links, and a detailed view of each cluster's rooms.
-- Fully rebindable controls (two keys per action), persisted between sessions.
-- Facing-relative movement with smooth turning, crouching, a jumping leap and a weapon attack.
-- Title, pause, settings and slot screens, all usable with keyboard or mouse.
-- Resolution independent: the game renders to a 1920x1080 target and scales to any window size
-  (F11 toggles fullscreen).
-
-![Heroes](docs/images/heroes.png)
+- One hero, Arthur, built as a posed 3D skeleton rendered into pixel art at any angle: walk, crouch, jump, roll, swing,
+  carry, kneel, fall and rise.
+- A world of one-screen rooms in 13 lands (Celtic, Viking, Roman, Greek, Tibetan and Indian, Egyptian, Chinese,
+  Japanese, Australian, Maya, Pacific, Mesopotamian and North American), joined by paths and by boats that follow a
+  compass rule.
+- Teachers in every land, each with a task before the lesson: the club and the sword in the stone, hunting and
+  butchering, fire, the flute, sailing, riding, a haka, law, philosophy, fighting, destiny and religion.
+- Combat with animals, raiders, guards, a tyrant king, sharks and a dragon. Every person fights back when struck, and
+  a fallen foe can be spared.
+- Living rooms: wandering animals, smoke and fire, wind, blossom and snow, water in twelve frames, northern lights.
+- One tune per land, three save slots, a world map that fills in as you travel, fully rebindable controls, and a
+  resolution-independent 1920x1080 render target (F11 toggles fullscreen).
 
 ![The rooms so far](docs/images/world.png)
 
-The world map (switch it on under Settings, then press M):
+The world map (M):
 
 ![World map](docs/images/map.png)
 
@@ -76,11 +74,14 @@ Defaults; every gameplay action can be changed under **Settings**.
 | Turn left      | Left    | Hold to turn smoothly                        |
 | Turn right     | Right   |                                              |
 | Crouch         | Down    | Hold; slows movement                         |
-| Jump           | Up      | Leaps forward                                |
+| Jump           | Up      | Straight up; with W a leap, with A or D a roll |
 | Attack         | Space   | Swings the hero's weapon                     |
-| Use / Board    | E       | Boards a boat when standing on a pier        |
+| Use / Board    | E       | Talk, board a boat, mount a horse            |
+| Grab / Drop    | R       | Lift a body or branch; hold to butcher or light a fire |
+| Play flute     | F       | Once learned                                 |
+| Dance          | G       | Once learned                                 |
 | Pause          | P       | Escape always pauses                         |
-| World map      | M       | Only works if switched on under Settings     |
+| World map      | M       | Shows the places you have been               |
 
 Reserved keys that cannot be rebound: Escape, Enter, Backspace, Delete, F11. Menus are navigated with the
 arrow keys (or W/S), Enter or Space, and the mouse.
@@ -100,37 +101,10 @@ Saves (`slot1.sav` to `slot3.sav`), `controls.cfg` and `options.cfg` are plain t
 Set `BEFORE_NOW_SAVE_DIR` to override the location. The game was first called Pixel Quest; on first run, saves and
 settings found in the old `pixel_quest` folder are copied into the new one (the old folder is left untouched).
 
-## Project layout
+## Development
 
-| Path                | Purpose                                              |
-| ------------------- | ---------------------------------------------------- |
-| `src/main.rs`       | Scenes, player, HUD, menus                           |
-| `src/characters.rs` | Hero roster, palettes and the textures heroes draw to |
-| `src/rig.rs`        | Skeleton, solid parts and the pixel-art renderer     |
-| `src/heroes.rs`     | Parts of each hero and weapon                        |
-| `src/anim.rs`       | Walk, jump, landing and swing animation              |
-| `src/art.rs`        | Pixel canvas and colour tones                        |
-| `src/combat.rs`     | Weapon kinds and their sizes                         |
-| `src/controls.rs`   | Rebindable key map and persistence                   |
-| `src/options.rs`    | Non-key options (the world map switch)               |
-| `src/worldmap.rs`   | The two-level world map screen                           |
-| `src/gfx.rs`        | Virtual screen, bitmap font, buttons and menus       |
-| `src/save.rs`       | Save slot encoding and storage                       |
-| `src/world.rs`      | Rooms, collision, exits and ground painting          |
-| `src/rooms.rs`      | The room layouts, clusters and links                 |
-| `src/voyage.rs`     | Boat journey timings and state                       |
-| `src/ambient.rs`    | Smoke, fire, wind, birds, animals, dawn, aurora      |
-| `src/props.rs`      | Sprites for trees, rocks and buildings               |
-| `src/canvas.rs`     | Small pixel painter used for sprites and ground      |
-
-See [AGENTS.md](AGENTS.md) for development conventions and [CONTRIBUTING.md](CONTRIBUTING.md) to get involved.
-
-## Roadmap
-
-- More regions (for example the Andes, West Africa, the steppe and Khmer temples).
-- Day and night, weather and sound.
-- Something to do: enemies and damage, items and artifacts to find, people to meet and quests, always in service of
-  the exploration rather than replacing it.
+See [AGENTS.md](AGENTS.md) for the vision, principles and code map, [STYLE.md](STYLE.md) for the art rules, and
+[TODO.md](TODO.md) for what comes next. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to get involved.
 
 ## License
 

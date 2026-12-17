@@ -186,13 +186,13 @@ pub(super) fn paint_rest(room: &Room, mut cv: Cv, phase: u32) -> Cv {
     // the forest and the like fall into shadow towards the border
     let dark = match room.theme {
         Theme::Forest => 0.5,
-        Theme::Maya => 0.38,
-        Theme::Himalaya | Theme::Arctic => 0.2,
+        Theme::Vine => 0.38,
+        Theme::Heights | Theme::Arctic => 0.2,
         Theme::Downs | Theme::Prairie => 0.25,
         Theme::Lotus => 0.22,
-        Theme::China => 0.3,
-        Theme::Outback | Theme::Canyon | Theme::Cay | Theme::Lagoon | Theme::Pacific => 0.28,
-        Theme::Egypt | Theme::Mesopotamia | Theme::Greece => 0.18,
+        Theme::Celestial => 0.3,
+        Theme::Southern | Theme::Canyon | Theme::Cay | Theme::Lagoon | Theme::LongCloud => 0.28,
+        Theme::Golden | Theme::TwinRivers | Theme::Olive => 0.18,
         _ => 0.3,
     };
     for y in 0..AH {
@@ -309,7 +309,7 @@ pub(super) fn paint_marks(room: &Room, cv: &mut Cv) {
                 for y in 0..AH {
                     for x in 0..AW {
                         let (fx, fy) = (x as f32, y as f32);
-                        let d = room.water.iter().map(|w| w.depth(fx, fy, room.seed)).fold(f32::MIN, f32::max);
+                        let d = room.depth(fx, fy);
                         if !(6.0..150.0).contains(&d)
                             || room
                                 .decks

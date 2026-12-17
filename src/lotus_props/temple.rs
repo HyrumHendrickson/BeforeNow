@@ -131,7 +131,7 @@ pub fn vimana(v: u32) -> Sprite {
                     seed + 9 + k as u32,
                 );
             }
-            s.dome(0.0, 24.0, 92.0, 12.0, 12.0, 4.8, &b, 0, seed + 20);
+            s.dome(0.0, 24.0, 92.0, 12.0, 12.0, &b, 0, seed + 20);
             let (cx, cy) = s.p(0.0, 24.0, 104.0);
             lump(&mut s.cv, cx, cy - 3.0, 3.0, 4.0, &gd, seed, 0.03, 0.1, 0.0);
             s.cv.rect(cx as i32, cy as i32 - 11, 1, 5, gd[5]);
@@ -218,7 +218,7 @@ pub fn ghat(v: u32) -> Sprite {
 
 /// A pillar of lamps. `v % 3`: 0 a granite pillar with three rings of small lamp niches, 1 a brass tower of five rings, 2
 /// a tall gilded flagstaff on a stone base. The lamps are lit: a small warm point in every niche (the flames themselves
-/// are drawn by `ambient.rs`).
+/// are drawn by `ambient`).
 pub fn lamp_pillar(v: u32) -> Sprite {
     let seed = v * 15 + 1;
     let (gr, gd) = (granite(), gold());
@@ -235,7 +235,7 @@ pub fn lamp_pillar(v: u32) -> Sprite {
                     s.cv.set(px as i32, py as i32 - 3, [255, 236, 150]);
                 }
             }
-            s.dome(0.0, 2.0, 90.0, 6.0, 7.0, 2.4, &gr, 0, seed + 3);
+            s.dome(0.0, 2.0, 90.0, 6.0, 7.0, &gr, 0, seed + 3);
         }
         1 => {
             s.drum(0.0, 2.0, 3.6, 1.4, 7.0, 100.0, &gd, Skin::Polished, seed + 1);
@@ -249,7 +249,7 @@ pub fn lamp_pillar(v: u32) -> Sprite {
                     s.cv.set(px as i32, py as i32 - 3, [255, 236, 150]);
                 }
             }
-            s.dome(0.0, 2.0, 100.0, 5.0, 6.0, 2.0, &gd, 0, seed + 9);
+            s.dome(0.0, 2.0, 100.0, 5.0, 6.0, &gd, 0, seed + 9);
         }
         _ => {
             s.drum(0.0, 2.0, 3.0, 1.2, 7.0, 118.0, &gd, Skin::Polished, seed + 1);

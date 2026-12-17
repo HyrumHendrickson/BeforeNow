@@ -5,7 +5,63 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Rooms 56 to 64 (the far Broad Lands, the Running Field, the dragon's lair and the warlord's keep) had no music:
+  the tune now comes from each room's cluster.
+- Talking to someone in the same frame another person walked out of the room could crash or pick the wrong person.
+- Room growth limits: visited rooms and heard names are now a growable set (`bits::Bits`, saved as `x<hex words>`;
+  older saves still load), map paths allow room ids past 255, and any number of people can be drawn in one frame (the
+  texture pool used to wrap at 8 and redraw over earlier figures). A test checks that rooms are built in id order.
+
 ### Changed
+- Every name in the code is the invented one: cluster modules, folders, themes, props and outfits (`golden_props`
+  not `nile_props`, `Theme::Sunrise` not `Theme::Japan`, `Kind::StoneHead` not `Kind::Moai`, `Kit::Legionary` not
+  `Kit::Roman`), and the rooms and lines that named real places (the Red Gorge, the Cairn Coast).
+- Sharks are creatures: `Species::Shark` hunts with the bears' and wolves' code in deep water, bites through the
+  same blow, and comes to the Shell Beach trial as an animal foe; `sharks.rs` and its own update, list and drawing
+  are gone. `Room::depth` is the one water-depth lookup.
+- Koi are painted fish (a tapered, bending body, fins, eyes and the old breeds' colours) instead of a chain of dots,
+  and fish are drawn under bridges and boats.
+- Every animal is a creature: kangaroos, koi, reef fish, dolphins, galahs, egrets, macaws, gulls, hawks, butterflies
+  and fireflies were drawn by `ambient` as functions of the time; they are now `creatures::Wild` critters on the same
+  update as the beasts (land, water or air habitat), placed with `B::critter`/`B::flock` or by `add_theme_life`, with
+  no hitbox. Their pictures are unchanged.
+- One table per room and per cluster (`rooms/table.rs`): each cluster's name, tune, map tile and map colour, and each
+  room's cluster and map square, replace `rooms::cluster`'s match, `worldmap::POS`, `overview_pos`, `PALETTE` and
+  `music::track_for`. The audit test of only the redone rooms is gone (the full audit already fails on any finding).
+- `App` split: the hero's movement is `player.rs`, drawing a room `app/scene.rs`, the save slots `app/slots.rs`, and
+  the fields are grouped: what is being said (`Talk`), the life of the room (`Here`, made fresh on entering), the
+  unsaved task state (`Tasks`), and the animal, shark and dragon pictures moved into `Assets`. `scene` and
+  `Player::step` are broken into named parts, and the outfits in `heroes.rs` are split into `heroes/`. `main.rs` is
+  500 lines.
+- Short files: `characters`, `interior`, `music`, `creatures`, `ambient`, `rig` and `marble_props/solid` are split
+  into folders, `props`, `rooms` and `rimelands_props` into more files, and the shared tree, bush, fern and rock
+  painters move from `hollows.rs` to `props/wild.rs`. `interior::build` is one function per style, and
+  `play::playing` is split into walking, fading, the HUD and the dock and door offers. Only `main.rs`, `heroes.rs`
+  and three ground painters are still over 600 lines.
+- Code audit: sorts no longer panic on a NaN, 24 unused parameters and values that were silenced with `let _ =` are
+  gone (with `dome`'s unused depth argument), the layout audit test now fails on any finding, and CI also checks the
+  build on Rust 1.85. The larger findings are in `TODO.md`.
+- Progress in one place: `progress.rs` holds every lesson and task as a named `Flag` or `Count` (each one save key,
+  with its limit and the value an old save gets), plus the horse, names heard and ways seen. The save file keeps its
+  keys, so old saves load; Merlin checks one lesson list. The unused deer and pelt counts are gone.
+- One teacher and talk flow: every teacher (the druid, Leif, the senator, the philosopher, the monk, the priest, the
+  sage, the sensei, Bennelong, the young Maya, the haka elder, Nabushar, Black Elk and Merlin) is one entry in
+  `app/teachers.rs`; talking picks the words from how far the hero has come. Lines carry their events (a question, the
+  club, the knife, the fire) instead of being recognised by their text, and a question remembers who asked it rather
+  than a place in a list.
+- One encounter system (`app/encounter.rs`): the wolf hunt, the sharks, the tombs and the robbers' trails, the keep,
+  the graveyard raid and the Maya revolt are now each a short `Plan` (who comes, placed or in waves from the edges, a
+  leader, beat them all or hold out) run by the same code, which counts the fallen and reports the win. The warlord now
+  comes out once his guards are beaten, and the raid's second raider joins after five instead of after twenty seconds.
+- One combat system: animals, sharks, the druid and every person now share one health model (`combat::Vitals`: the red
+  flash, the shove of a blow, sparks and a health bar) and one `Foe` trait the hero's swing strikes; arrows and
+  fireballs are one `Missile`; every blow on the hero goes through one `hurt_hero`. So any blow can now be dodged by a
+  roll or a jump (bears and wolves too), and people and sharks show a health bar when struck like animals do.
+- The docs are rewritten around the game's direction: beautiful art and music, moral lessons, fun combat and many
+  puzzles, raised to professional quality room by room, with simple shared code. `TODO.md` now lists future work only.
+- The test suite is cut from 110 tests to the 33 that guard saves, settings, room links, the layout audit and sprite
+  builds, plus the render tools; the twelve per-cluster `*_reach` tools are one `reach` tool.
 - Arthur has no crown until Merlin crowns him (two new crowned figures are appended to the roster).
 - Every teacher now sets a task. The druid asks for a promise to seek wisdom; Leif wants the three wolves that eat the sheep killed (new grey wolf, hunts the hero) before giving the knife; the Roman senator wants 5 pieces of meat for the hungry; the philosopher wants 60 seconds of running, leaping and rolling in the Running Field (the footrace is gone); the monk teaches meditation (hold the crouch key) and wants 60 seconds of stillness at the Lamp Temple. Butchering gives meat only, no pelts. Progress is saved; Merlin also needs the promise. The sensei now asks for a heron flower from the castle patch to be planted in the Ring of Giants; any blow while carrying it kills it (grab key to pick and plant). The priest asks the hero to cleanse the Great Peaks and the Valley of the Sleepers of raiders, then to beat three robber bands (the delta, the Great River, the Pillars) and carry each stolen treasure back to the Valley. The sage Liang now sends the hero to a new room north of the Long Wall, the Dragon's Lair: the ancient dragon (new art) breathes fire down warned lanes; touch it and leave alive to earn the flute lesson. Nabushar asks the hero to break the warlord Shamash-Dan's keep south of the Bull Palace (three new rooms: the gate, the barracks hall, the throne hall, with palace guards) before teaching riding. Bennelong asks the hero to drive four sharks out of the shallows of Shell Beach (the hero can now wade there, slowly) before teaching sailing.
 - Save slots no longer show Arthur's picture. The new-world switch is FULL MAP ON/OFF (the old per-world `map=` flag now means this).

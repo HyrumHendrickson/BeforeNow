@@ -1,6 +1,6 @@
 use super::*;
 use crate::marble_props::solid::FLAT;
-use crate::marble_props::statuary::{Dress, marble_figure, she_wolf};
+use crate::marble_props::statuary::{Dress, marble_figure};
 
 /// A bright roof of thatch or stone in a cone: lit on the left, shaded on the right, with the courses showing.
 fn cone_roof(cv: &mut Cv, cx: i32, base_y: i32, hw: i32, h: i32, pal: &Pal, seed: u32) {
@@ -87,7 +87,7 @@ pub fn cube_house(v: u32) -> Sprite {
             s.window(-16.0, 0.0, 20.0, 6.0, 12.0, &w, &bl);
             s.window(16.0, 0.0, 14.0, 5.0, 10.0, &w, &bl);
             // the dome: a drum a little narrower than the nave, a blue half-sphere, a lantern and a cross
-            s.dome(0.0, 15.0, 40.0, 17.0, 17.0, 6.8, &bl, 10, seed);
+            s.dome(0.0, 15.0, 40.0, 17.0, 17.0, &bl, 10, seed);
             let (cx, cy) = s.p(0.0, 15.0, 57.0);
             s.cv.rect(cx as i32, cy as i32 - 9, 1, 9, w[5]);
             s.cv.rect(cx as i32 - 2, cy as i32 - 6, 5, 1, w[5]);
@@ -161,7 +161,7 @@ pub fn windmill(v: u32) -> Sprite {
 /// forward, in white marble; 1 Athena in a peplos with a crested helmet, an aegis on her breast and a spear, in marble;
 /// 2 a bronze charioteer in a long belted chiton, holding the reins; 3 a bearded philosopher in a himation, in marble; 4
 /// a bronze she-wolf's cousin... a bronze victor's tripod is not a figure, so the fifth is a winged Nike in marble.
-pub fn greek_statue(v: u32) -> Sprite {
+pub fn olive_statue(v: u32) -> Sprite {
     let m = v % 5;
     let seed = v * 5 + 3;
     let pal = if m == 2 { bronze() } else { marble() };
@@ -181,6 +181,5 @@ pub fn greek_statue(v: u32) -> Sprite {
         3 => marble_figure(&mut s.cv, cx, fy, Dress::Himation, 0.25, &pal),
         _ => marble_figure(&mut s.cv, cx, fy, Dress::Victory, 0.0, &pal),
     }
-    let _ = she_wolf;
     s.finish()
 }

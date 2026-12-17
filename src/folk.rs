@@ -1,9 +1,11 @@
-//! The folk of the map: the four figures who are not Arthur (a Viking, a Roman, an Egyptian and a Greek). They stand where
-//! their people would, breathe, and turn to watch Arthur when he is near; they do not talk or move yet.
-//! Only one stands in a room, because they share one texture (see `Heroes::draw_npc`).
+//! The folk: every person in the world who is not Arthur or the druid (teachers, raiders, guards, kings). They stand
+//! where their people would, breathe, turn to watch Arthur, are sent on walks by the story, and fight back when struck:
+//! melee fighters close in and swing, archers keep their distance and shoot (`combat::Foe`).
 
 use crate::anim::{AnimInput, Animator};
 use crate::characters::CHARS;
+use crate::combat::missile::Kind;
+use crate::combat::{Foe, Missile, Vitals};
 use crate::druid;
 use crate::rig::Pose;
 use crate::world::Room;
@@ -15,13 +17,15 @@ pub const WATCH: f32 = 260.0;
 const TURN: f32 = 4.0;
 
 /// Blows a duellist takes before he yields.
-pub const DUEL_HP: i32 = 6;
+const DUEL_HP: i32 = 6;
 /// Walking speed of a duellist, art pixels a second.
 const DUEL_SPEED: f32 = 62.0;
 /// Walking speed when sent somewhere.
 const WALK: f32 = 58.0;
 /// How near a duellist must be to swing, and how far his axe reaches (art pixels).
 const SWING_AT: f32 = 26.0;
+/// Speed of an arrow, art pixels a second.
+const ARROW_SPEED: f32 = 230.0;
 pub const REACH: f32 = 32.0;
 
 pub struct Folk {
@@ -33,15 +37,13 @@ pub struct Folk {
     clock: f32,
     /// A duel is on: he walks up to the hero and swings at them.
     pub fight: bool,
-    pub hp: i32,
+    pub life: Vitals,
     /// He has been beaten in a duel and stands down.
     pub beaten: bool,
-    /// Seconds since he was struck, and seconds until he may swing again.
-    pub hurt: f32,
+    /// Seconds until he may swing again.
     cool: f32,
     swing: Option<f32>,
     landed: bool,
-    kb: Vec2,
     moving: bool,
     anim: Option<Animator>,
     fpose: Option<Pose>,
@@ -53,11 +55,13 @@ pub struct Folk {
     pub goto: Option<Vec2>,
     pub leaving: bool,
     pub arrived: bool,
+    /// Sent by a fight (`app::encounter`), and counted by it.
+    pub band: bool,
     /// Once the hero knows mercy, a fallen enemy waits to be spared or killed: 0 undecided, 1 killed, 2 spared.
     pub fate: u8,
     pub mercy: bool,
-    /// An arrow loosed this frame: its start and direction (reported once).
-    shot: Option<(Vec2, Vec2)>,
+    /// An arrow loosed this frame (reported once).
+    shot: Option<Missile>,
 }
 
 /// The nearest standing place to `want` that is not solid.
@@ -86,13 +90,11 @@ impl Folk {
             face: std::f32::consts::FRAC_PI_2,
             clock: 0.0,
             fight: false,
-            hp: DUEL_HP,
+            life: Vitals::new(DUEL_HP),
             beaten: false,
-            hurt: 9.0,
             cool: 0.0,
             swing: None,
             landed: false,
-            kb: Vec2::ZERO,
             moving: false,
             anim: None,
             fpose: None,
@@ -101,6 +103,7 @@ impl Folk {
             goto: None,
             leaving: false,
             arrived: false,
+            band: false,
             fate: 0,
             mercy: false,
             shot: None,
@@ -110,13 +113,8 @@ impl Folk {
     /// `hero` is Arthur's feet in art pixels.
     pub fn update(&mut self, room: &Room, hero: Vec2, dt: f32) {
         self.clock += dt;
-        self.hurt += dt;
+        self.life.tick(room, &mut self.pos, dt);
         let to = hero - self.pos;
-        let step = self.kb * dt;
-        if step != Vec2::ZERO && !room.blocked(self.pos + step) {
-            self.pos += step;
-        }
-        self.kb *= (-8.0 * dt).exp();
         self.moving = false;
         if let Some(target) = self.goto {
             let d = target - self.pos;
@@ -186,7 +184,7 @@ impl Folk {
             let was = t / weapon.duration();
             let t = t + dt;
             if was < 0.78 && t / weapon.duration() >= 0.78 {
-                self.shot = Some((self.pos, dir));
+                self.shot = Some(Missile::new(Kind::Arrow, self.pos, dir * ARROW_SPEED));
             }
             self.swing = if t >= weapon.duration() { None } else { Some(t) };
         }
@@ -212,8 +210,8 @@ impl Folk {
         self.animate(dt, self.swing.map(|t| t / weapon.duration()));
     }
 
-    /// The arrow he loosed this frame, if any: where it starts and the way it flies.
-    pub fn take_shot(&mut self) -> Option<(Vec2, Vec2)> {
+    /// The arrow he loosed this frame, if any.
+    pub fn take_shot(&mut self) -> Option<Missile> {
         self.shot.take()
     }
 
@@ -243,7 +241,7 @@ impl Folk {
 
     /// Gone from the world: a body that has lain a moment.
     pub fn gone(&self) -> bool {
-        self.down() && self.hurt > 1.6
+        self.down() && self.life.hurt > 1.6
     }
 
     /// The hero spares them: they get up and leave.
@@ -266,7 +264,7 @@ impl Folk {
     /// Start a duel; he gives the hero a moment to get ready.
     pub fn challenge(&mut self) {
         self.fight = true;
-        self.hp = self.max_hp();
+        self.life = Vitals::new(self.max_hp());
         self.cool = 2.2;
         self.swing = None;
     }
@@ -276,48 +274,18 @@ impl Folk {
         std::mem::take(&mut self.landed)
     }
 
-    /// The hero's blow: he staggers back, and after enough of them he yields.
-    pub fn strike(&mut self, hero: Vec2, dmg: i32) {
-        if self.mortal() && self.beaten {
-            // one who was left standing at the hero's mercy is killed by another blow
-            if self.fate == 0 {
-                self.fate = 1;
-                self.hurt = 0.0;
-            }
-            return;
-        }
-        if !self.fight {
-            // everyone fights back: a figure who was standing quietly (or had yielded) takes up their weapon
-            self.fight = true;
-            self.beaten = false;
-            self.hp = self.max_hp();
-            self.cool = 0.5;
-            self.goto = None;
-            self.leaving = false;
-        }
-        self.hp -= dmg;
-        self.hurt = 0.0;
-        self.swing = None;
-        self.cool = self.cool.max(0.7);
-        self.kb = (self.pos - hero).normalize_or_zero() * 150.0;
-        if self.hp <= 0 {
-            self.fight = false;
-            self.beaten = true;
-        }
-    }
-
     /// The tint he is drawn with: red for a moment after a blow.
     pub fn tint(&self) -> Color {
         if self.down() {
             // a beaten raider lies down and fades
-            return Color::new(1.0, 0.7, 0.7, (1.0 - (self.hurt - 0.9) / 0.7).clamp(0.0, 1.0));
+            return Color::new(1.0, 0.7, 0.7, (1.0 - (self.life.hurt - 0.9) / 0.7).clamp(0.0, 1.0));
         }
-        if self.hurt < 0.15 { Color::new(1.0, 0.35, 0.35, 1.0) } else { WHITE }
+        self.life.tint()
     }
 
     /// How far a beaten raider has toppled over (radians).
     pub fn tilt(&self) -> f32 {
-        if self.down() { (self.hurt * 4.0).min(1.45) } else { 0.0 }
+        if self.down() { (self.life.hurt * 4.0).min(1.45) } else { 0.0 }
     }
 
     /// Standing easy, breathing slowly, hands loose.
@@ -355,26 +323,41 @@ impl Folk {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+impl Foe for Folk {
+    fn at(&self) -> Vec2 {
+        self.pos
+    }
 
-    #[test]
-    fn folk_stand_on_free_ground_one_to_a_room_and_turn_to_watch() {
-        let rooms = crate::rooms::build();
-        let mut seen = 0;
-        for room in rooms.iter() {
-            assert!(room.folk.len() <= 1 && (room.folk.is_empty() || room.npcs.is_empty()));
-            for mut f in spawn_room(room) {
-                seen += 1;
-                assert!(!room.blocked(f.pos), "{} stands inside something", room.name);
-                f.face = 0.0;
-                for _ in 0..60 {
-                    f.update(room, f.pos + vec2(0.0, 50.0), 0.05);
-                }
-                assert!((f.face - std::f32::consts::FRAC_PI_2).abs() < 0.05, "they did not turn to look");
+    /// Anyone standing can be struck, and so can a fallen enemy waiting at the hero's mercy.
+    fn open(&self) -> bool {
+        !self.down()
+    }
+
+    /// The hero's blow: he staggers back, and after enough of them he yields.
+    fn strike(&mut self, _: &Room, hero: Vec2, dmg: i32) {
+        if self.mortal() && self.beaten {
+            // one who was left standing at the hero's mercy is killed by another blow
+            if self.fate == 0 {
+                self.fate = 1;
+                self.life.hurt = 0.0;
             }
+            return;
         }
-        assert_eq!(seen, 15);
+        if !self.fight {
+            // everyone fights back: a figure who was standing quietly (or had yielded) takes up their weapon
+            self.fight = true;
+            self.beaten = false;
+            self.life = Vitals::new(self.max_hp());
+            self.cool = 0.5;
+            self.goto = None;
+            self.leaving = false;
+        }
+        self.life.take(dmg, (self.pos - hero).normalize_or_zero() * 150.0);
+        self.swing = None;
+        self.cool = self.cool.max(0.7);
+        if self.life.dead() {
+            self.fight = false;
+            self.beaten = true;
+        }
     }
 }

@@ -11,9 +11,16 @@ mod misc;
 use misc::*;
 mod plants;
 use plants::*;
+mod wild;
+pub use wild::*;
 
 use crate::canvas::*;
-use crate::hollows;
+
+mod shape;
+pub use shape::*;
+
+mod dispatch;
+pub use dispatch::*;
 
 pub struct Sprite {
     pub cv: Cv,
@@ -53,8 +60,8 @@ pub enum Kind {
     StoneGate,
     Waka,
     Yak,
-    Moai,
-    MoaiRow,
+    StoneHead,
+    StoneHeadRow,
     Shaduf,
     Ziggurat,
     GlazedGate,
@@ -128,7 +135,7 @@ pub enum Kind {
     WaysideTomb,
     // the Olive Coast
     OliveTree,
-    GreekTemple,
+    OliveTemple,
     RoundTemple,
     Stoa,
     Propylon,
@@ -138,7 +145,7 @@ pub enum Kind {
     Altar,
     CubeHouse,
     Windmill,
-    GreekStatue,
+    OliveStatue,
     Ruin,
     Penteconter,
     Caique,
@@ -168,7 +175,7 @@ pub enum Kind {
     Needle,
     LotusColumn,
     RockTomb,
-    NileHouse,
+    GoldenHouse,
     WaterLift,
     DatePalm,
     PapyrusStand,
@@ -196,9 +203,9 @@ pub enum Kind {
     StoneLantern,
     Sakura,
     BlackPine,
-    ZenStones,
+    RakedStones,
     CastleWall,
-    Fujiyama,
+    SnowPeak,
     // Southern Reach, redone
     RedMonolith,
     RockShelter,
@@ -210,12 +217,12 @@ pub enum Kind {
     // Vine Kingdoms, redone
     StepPyramid,
     TempleHall,
-    Caracol,
-    MayaHouse,
+    StarTower,
+    VineHouse,
     Ceiba,
     CohunePalm,
     VineRuin,
-    MayaCanoe,
+    VineCanoe,
     // Long Cloud Isles, redone
     Fale,
     Pohutukawa,
@@ -239,232 +246,6 @@ pub enum Kind {
     Kayak,
 }
 
-/// Trees whose crowns hang over the hero when he walks behind them; the crown fades while he is hidden by it.
-pub fn has_canopy(k: Kind) -> bool {
-    use Kind::*;
-    matches!(
-        k,
-        ForestTree
-            | Pine
-            | SnowPine
-            | Spruce
-            | Birch
-            | Cypress
-            | Jungle
-            | Kauri
-            | StonePine
-            | OliveTree
-            | AlpinePine
-            | Banyan
-            | MangoTree
-            | DatePalm
-            | PlumTree
-            | Sakura
-            | BlackPine
-            | Boab
-            | Pandanus
-            | Ceiba
-            | CohunePalm
-            | Pohutukawa
-            | Coconut
-            | Pomegranate
-    )
-}
-
-/// How high a low obstacle is, in the hero's render pixels (the unit of his jump height). A jump that is higher than
-/// this carries him over the obstacle; anything not listed is too big to jump over. A full jump reaches about 75.
-pub fn low_height(k: Kind) -> Option<f32> {
-    use Kind::*;
-    match k {
-        Rock | SnowRock | CragRock => Some(26.0),
-        Bush | Rhododendron => Some(42.0),
-        Barrel | Amphora => Some(40.0),
-        _ => None,
-    }
-}
-
-/// Blocking rectangles of a kind, relative to its anchor: (left, top, right, bottom).
-pub fn footprint(k: Kind) -> &'static [(f32, f32, f32, f32)] {
-    use Kind::*;
-    match k {
-        ForestTree | Jungle => &[(-5.0, -7.0, 5.0, 1.0)],
-        Pine | SnowPine | Spruce | Birch | Cypress => &[(-4.0, -6.0, 4.0, 1.0)],
-        Bush => &[(-9.0, -7.0, 9.0, 1.0)],
-        Fern => &[],
-        Rock | SnowRock => &[(-9.0, -8.0, 9.0, 1.0)],
-        Boulder | SandRock => &[(-17.0, -14.0, 17.0, 1.0)],
-        Longhouse => &[(-70.0, -50.0, 70.0, 1.0)],
-        Longboat => &[(-62.0, -16.0, 62.0, 1.0)],
-        Runestone | Stela => &[(-7.0, -7.0, 7.0, 1.0)],
-        Barrel | Amphora => &[(-6.0, -6.0, 6.0, 1.0)],
-        MudHut => &[(-34.0, -20.0, 34.0, 1.0)],
-        Villa => &[(-76.0, -26.0, 102.0, 1.0)],
-        BallCourt => &[(-140.0, -82.0, 140.0, -66.0), (-140.0, -82.0, -124.0, 0.0), (124.0, -82.0, 140.0, 0.0)],
-        Wharenui => &[(-80.0, -34.0, 80.0, 1.0)],
-        Pataka => &[(-32.0, -18.0, 32.0, 1.0)],
-        CarvedPole => &[(-4.0, -4.0, 4.0, 1.0)],
-        Palisade => &[(-82.0, -8.0, 82.0, 1.0)],
-        TreeFern => &[(-4.0, -5.0, 4.0, 1.0)],
-        Kauri => &[(-10.0, -7.0, 10.0, 1.0)],
-        StoneGate => &[(-72.0, -10.0, -48.0, 1.0), (48.0, -10.0, 72.0, 1.0)],
-        Waka => &[],
-        Yak => &[(-28.0, -10.0, 28.0, 1.0)],
-        Moai => &[(-11.0, -8.0, 11.0, 1.0)],
-        MoaiRow => &[(-160.0, -40.0, 160.0, 1.0)],
-        Shaduf => &[(-10.0, -8.0, 10.0, 1.0)],
-        Ziggurat => &[(-100.0, -60.0, 100.0, 1.0)],
-        GlazedGate => &[(-100.0, -26.0, -28.0, 1.0), (28.0, -26.0, 100.0, 1.0)],
-        WingedBull => &[(-22.0, -10.0, 22.0, 1.0)],
-        Tipi => &[(-20.0, -12.0, 20.0, 1.0)],
-        RiceRack => &[(-38.0, -6.0, 38.0, 1.0)],
-        BurialScaffold => &[(-18.0, -6.0, 18.0, 1.0)],
-        Kiva => &[(-38.0, -14.0, 38.0, 1.0)],
-        CliffHouse => &[(-100.0, -30.0, 100.0, 1.0)],
-        WhaleArch => &[(-46.0, -8.0, -34.0, 1.0), (34.0, -8.0, 46.0, 1.0)],
-        Mesa => &[(-66.0, -62.0, 66.0, 1.0)],
-        Igloo => &[(-36.0, -18.0, 36.0, 1.0)],
-        Canoe => &[(-40.0, -8.0, 40.0, 1.0)],
-        ShipMound => &[(-52.0, -18.0, 52.0, 1.0)],
-        Bathhouse => &[(-80.0, -33.0, 106.0, 1.0)],
-        ReedBoat => &[],
-        Junk => &[],
-        SnowMonkey => &[],
-        MaraeGround => &[],
-        Gum => &[(-4.0, -6.0, 4.0, 1.0)],
-        Termite => &[(-8.0, -6.0, 8.0, 1.0)],
-        Outcrop => &[(-24.0, -12.0, 24.0, 1.0)],
-        Spinifex | Outrigger => &[],
-        Raft => &[],
-        Reed => &[],
-        Felucca => &[],
-        Elephant => &[(-32.0, -12.0, 32.0, 1.0)],
-        Galley => &[],
-        StandingStone => &[(-8.0, -6.0, 8.0, 1.0)],
-        Trilithon => &[(-34.0, -8.0, -14.0, 1.0), (14.0, -8.0, 34.0, 1.0)],
-        Barrow => &[(-54.0, -16.0, 54.0, 1.0)],
-        Roundhouse => &[(-31.0, -24.0, 31.0, 1.0)],
-        Bonfire => &[(-12.0, -8.0, 12.0, 1.0)],
-        Currach => &[],
-        OliveTree => &[(-5.0, -7.0, 5.0, 1.0)],
-        GreekTemple => &[(-52.0, -44.0, 92.0, 1.0)],
-        RoundTemple => &[(-46.0, -20.0, 46.0, 1.0)],
-        Stoa => &[(-112.0, -18.0, 146.0, 1.0)],
-        Propylon => &[(-72.0, -22.0, -8.0, 1.0), (24.0, -22.0, 92.0, 1.0)],
-        Treasury => &[(-30.0, -29.0, 84.0, 1.0)],
-        Skene => &[(-100.0, -15.0, 128.0, 1.0)],
-        Krene => &[(-48.0, -12.0, 70.0, 1.0)],
-        Altar => &[(-26.0, -9.0, 36.0, 1.0)],
-        CubeHouse => &[(-34.0, -18.0, 68.0, 1.0)],
-        Windmill => &[(-22.0, -9.0, 32.0, 1.0)],
-        GreekStatue => &[(-7.0, -7.0, 7.0, 1.0)],
-        Ruin => &[(-44.0, -12.0, 66.0, 1.0)],
-        Penteconter => &[],
-        Caique => &[(-26.0, -9.0, 26.0, 1.0)],
-        Chorten => &[(-46.0, -22.0, 50.0, 1.0)],
-        Gompa => &[(-102.0, -24.0, 120.0, 1.0)],
-        WheelHouse => &[(-36.0, -16.0, 52.0, 1.0)],
-        ManiRow => &[(-68.0, -8.0, 68.0, 1.0)],
-        AlpinePine => &[(-5.0, -6.0, 5.0, 1.0)],
-        Rhododendron => &[(-16.0, -8.0, 16.0, 1.0)],
-        CragRock => &[(-24.0, -10.0, 24.0, 1.0)],
-        Mausoleum => &[(-90.0, -40.0, 120.0, 1.0)],
-        Darwaza => &[(-78.0, -18.0, -21.0, 1.0), (21.0, -18.0, 106.0, 1.0)],
-        Chhatri => &[(-18.0, -10.0, 34.0, 1.0)],
-        Gopura => &[(-60.0, -24.0, 80.0, 1.0)],
-        Vimana => &[(-44.0, -20.0, 64.0, 1.0)],
-        LampPillar => &[(-5.0, -5.0, 5.0, 1.0)],
-        Banyan => &[(-10.0, -10.0, 10.0, 1.0)],
-        MangoTree => &[(-6.0, -7.0, 6.0, 1.0)],
-        GreatPyramid => &[(-118.0, -42.0, 118.0, 1.0)],
-        Androsphinx => &[(-26.0, -50.0, 60.0, 1.0)],
-        PylonGate => &[(-100.0, -8.0, -28.0, 1.0), (28.0, -8.0, 100.0, 1.0)],
-        Hypostyle => &[(-94.0, -26.0, 120.0, 1.0)],
-        Needle => &[(-9.0, -6.0, 9.0, 1.0)],
-        LotusColumn => &[(-9.0, -5.0, 9.0, 1.0)],
-        RockTomb => &[(-70.0, -20.0, 90.0, 1.0)],
-        NileHouse => &[(-34.0, -14.0, 50.0, 1.0)],
-        WaterLift => &[(-8.0, -6.0, 8.0, 1.0)],
-        DatePalm => &[(-5.0, -6.0, 5.0, 1.0)],
-        Colossus => &[(-22.0, -17.0, 30.0, 1.0)],
-        PapyrusStand | Barque => &[],
-        ImperialHall => &[(-136.0, -12.0, 136.0, 1.0)],
-        TierPagoda => &[(-42.0, -30.0, 42.0, 1.0)],
-        TeaPavilion => &[(-44.0, -30.0, 44.0, 1.0)],
-        Gazebo => &[(-30.0, -24.0, 30.0, 1.0)],
-        Paifang => {
-            &[(-90.0, -8.0, -78.0, 1.0), (-34.0, -8.0, -22.0, 1.0), (22.0, -8.0, 34.0, 1.0), (78.0, -8.0, 90.0, 1.0)]
-        }
-        Rampart => &[(-110.0, -16.0, 110.0, 1.0)],
-        StoneLion => &[(-14.0, -10.0, 14.0, 1.0)],
-        ClayWarrior => &[(-10.0, -8.0, 10.0, 1.0)],
-        KarstPeak => &[(-34.0, -14.0, 34.0, 1.0)],
-        BambooStand => &[(-8.0, -6.0, 8.0, 1.0)],
-        PlumTree => &[(-5.0, -6.0, 5.0, 1.0)],
-        PalaceLantern => &[(-5.0, -5.0, 5.0, 1.0)],
-        ShrineHall => &[(-70.0, -14.0, 70.0, 1.0)],
-        ToriiGate => &[(-36.0, -7.0, -20.0, 1.0), (20.0, -7.0, 36.0, 1.0)],
-        Tenshu => &[(-80.0, -30.0, 80.0, 1.0)],
-        Minka => &[(-50.0, -12.0, 50.0, 1.0)],
-        FivePagoda => &[(-40.0, -30.0, 40.0, 1.0)],
-        StoneLantern => &[(-8.0, -6.0, 8.0, 1.0)],
-        Sakura => &[(-5.0, -6.0, 5.0, 1.0)],
-        BlackPine => &[(-5.0, -6.0, 5.0, 1.0)],
-        ZenStones => &[(-30.0, -10.0, 30.0, 1.0)],
-        CastleWall => &[(-100.0, -12.0, 100.0, 1.0)],
-        Fujiyama => &[(-190.0, -34.0, 190.0, 1.0)],
-        RedMonolith => &[(-250.0, -40.0, 250.0, 1.0)],
-        RockShelter => &[(-72.0, -24.0, 72.0, 1.0)],
-        BarkHut => &[(-40.0, -14.0, 40.0, 1.0)],
-        Boab => &[(-14.0, -10.0, 14.0, 1.0)],
-        Pandanus => &[(-8.0, -6.0, 8.0, 1.0)],
-        ShellMidden => &[(-30.0, -8.0, 30.0, 1.0)],
-        BarkCanoe => &[],
-        StepPyramid => &[(-110.0, -30.0, 110.0, 1.0), (-80.0, -80.0, 80.0, -30.0), (-48.0, -140.0, 48.0, -80.0)],
-        TempleHall => &[(-116.0, -20.0, 116.0, 1.0)],
-        Caracol => &[(-50.0, -30.0, 50.0, 1.0)],
-        MayaHouse => &[(-40.0, -14.0, 40.0, 1.0)],
-        Ceiba => &[(-9.0, -8.0, 9.0, 1.0)],
-        CohunePalm => &[(-4.0, -5.0, 4.0, 1.0)],
-        VineRuin => &[(-40.0, -12.0, 40.0, 1.0)],
-        MayaCanoe => &[],
-        Fale => &[(-52.0, -22.0, 52.0, 1.0)],
-        Pohutukawa => &[(-10.0, -8.0, 10.0, 1.0)],
-        Coconut => &[(-5.0, -5.0, 5.0, 1.0)],
-        Apadana => &[(-110.0, -40.0, 110.0, 1.0)],
-        Badgir => &[(-40.0, -22.0, 40.0, 1.0)],
-        BrickWall => &[(-82.0, -8.0, 82.0, 1.0)],
-        Pavilion => &[(-34.0, -20.0, 34.0, 1.0)],
-        Pomegranate => &[(-8.0, -6.0, 8.0, 1.0)],
-        Totem => &[(-7.0, -6.0, 7.0, 1.0)],
-        Wigwam => &[(-34.0, -20.0, 34.0, 1.0)],
-        BarkLonghouse => &[(-80.0, -22.0, 80.0, 1.0)],
-        Pueblo => &[(-46.0, -22.0, 46.0, 1.0)],
-        CliffDwelling => &[(-76.0, -26.0, 76.0, 1.0)],
-        Hoodoo => &[(-18.0, -8.0, 18.0, 1.0)],
-        Saguaro => &[(-8.0, -5.0, 8.0, 1.0)],
-        Inukshuk => &[(-16.0, -8.0, 16.0, 1.0)],
-        Sage => &[(-10.0, -5.0, 10.0, 1.0)],
-        Kayak => &[(-40.0, -8.0, 40.0, 1.0)],
-        PrayerFlags | Ghat => &[],
-        FeastTable => &[(-44.0, -10.0, 44.0, 1.0)],
-        Smithy => &[(-58.0, -46.0, 70.0, 1.0)],
-        HullOnSlip => &[(-68.0, -16.0, 68.0, 1.0)],
-        Naust => &[(-38.0, -26.0, 56.0, 1.0)],
-        FishRack => &[(-44.0, -8.0, 44.0, 1.0)],
-        Charcoal => &[(-24.0, -14.0, 24.0, 1.0)],
-        StonePine => &[(-4.0, -6.0, 4.0, 1.0)],
-        ForumColumn => &[(-12.0, -6.0, 20.0, 1.0)],
-        ForumStatue => &[(-26.0, -9.0, 34.0, 1.0)],
-        Milestone => &[(-9.0, -6.0, 16.0, 1.0)],
-        ForumTemple => &[(-48.0, -37.0, 70.0, 1.0)],
-        Basilica => &[(-92.0, -33.0, 110.0, 1.0)],
-        ForumFountain => &[(-52.0, -16.0, 52.0, 1.0)],
-        Pharos => &[(-32.0, -22.0, 56.0, 1.0)],
-        Taberna => &[(-44.0, -18.0, 60.0, 1.0)],
-        WaysideTomb => &[(-46.0, -31.0, 64.0, 1.0)],
-    }
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------------------------------------------
@@ -474,201 +255,6 @@ pub(crate) fn finish(mut cv: Cv, ox: i32, oy: i32) -> Sprite {
     // keep one transparent pixel around the outline: the outline grew outside, so pad and shift the anchor
     let cv = cv.padded(1);
     Sprite { cv, ox: ox + 1, oy: oy + 1 }
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// rome and greece
-// ---------------------------------------------------------------------------------------------------------------
-
-pub fn sprite(k: Kind, v: u32) -> Sprite {
-    use Kind::*;
-    match k {
-        ForestTree => hollows::leafy(v, [46, 118, 52], [96, 68, 46], 0.85 + (v % 4) as f32 * 0.09),
-        Pine => crate::rimelands_props::scots_pine(v),
-        Spruce => crate::rimelands_props::spruce(v),
-        Birch => crate::rimelands_props::birch(v),
-        SnowPine => pine(v, true, [40, 96, 84]),
-        Cypress => cypress(v),
-        Jungle => crate::maya_props::jungle(v),
-        Bush => hollows::bush(v, [48, 128, 56], if v % 3 == 0 { Some([240, 120, 150]) } else { None }),
-        Fern => hollows::fern(v),
-        Rock => hollows::rock(v, false, [138, 138, 150], false),
-        Boulder => hollows::rock(v, true, [132, 130, 142], false),
-        SandRock => hollows::rock(v, true, [196, 156, 100], false),
-        SnowRock => hollows::rock(v, v % 2 == 0, [128, 124, 130], true),
-        Longhouse => crate::rimelands_props::longhouse(v),
-        Longboat => crate::rimelands_props::longship(v),
-        Runestone => crate::rimelands_props::runestone(v),
-        Barrel => crate::hollows_props::barrel(v),
-        MudHut => crate::mesopotamia_props::mud_hut(v),
-        Villa => crate::marble_props::villa(v),
-        Amphora => amphora([186, 92, 56]),
-        Stela => crate::maya_props::stela(v),
-        Wharenui => crate::pacific_props::wharenui(v),
-        Pataka => crate::pacific_props::pataka(v),
-        CarvedPole => crate::pacific_props::carved_pole(v),
-        Palisade => crate::pacific_props::palisade(v),
-        TreeFern => crate::pacific_props::tree_fern(v),
-        Kauri => crate::pacific_props::kauri(v),
-        StoneGate => crate::pacific_props::stone_gate(v),
-        Waka => crate::pacific_props::waka(v),
-        Yak => yak(),
-        Moai => crate::pacific_props::moai(v),
-        MoaiRow => crate::pacific_props::moai_row(v),
-        Shaduf => crate::mesopotamia_props::shaduf(v),
-        Ziggurat => crate::mesopotamia_props::ziggurat(v),
-        GlazedGate => crate::mesopotamia_props::glazed_gate(v),
-        WingedBull => crate::mesopotamia_props::winged_bull(v),
-        Tipi => crate::broad_props::tipi(v),
-        RiceRack => crate::broad_props::mvp::rice_rack(v),
-        BurialScaffold => crate::broad_props::mvp::burial_scaffold(v),
-        Kiva => crate::broad_props::mvp::kiva(),
-        CliffHouse => crate::broad_props::mvp::cliff_house(),
-        WhaleArch => crate::broad_props::mvp::whale_arch(),
-        Mesa => crate::broad_props::mesa(v),
-        Igloo => crate::broad_props::igloo(v),
-        Canoe => crate::broad_props::lake_canoe(v),
-        ShipMound => crate::rimelands_props::ship_mound(v),
-        Bathhouse => crate::marble_props::bathhouse(v),
-        ReedBoat => crate::mesopotamia_props::reed_boat(v),
-        Junk => crate::china_props::junk(v),
-        SnowMonkey => snow_monkey(),
-        MaraeGround => marae_ground(),
-        Gum => crate::outback_props::ghost_gum(v),
-        Termite => crate::outback_props::termite(v),
-        Outcrop => crate::outback_props::outcrop(v),
-        Spinifex => crate::outback_props::spinifex(v),
-        Outrigger => crate::pacific_props::outrigger(v),
-        Raft => crate::japan_props::fune(v),
-        Reed => reeds(v),
-        Felucca => crate::nile_props::barque(v),
-        Elephant => elephant(),
-        Galley => crate::marble_props::galley(v),
-        StandingStone => crate::hollows_props::standing_stone(v),
-        Trilithon => crate::hollows_props::trilithon(v),
-        Barrow => crate::hollows_props::barrow(),
-        Roundhouse => crate::hollows_props::roundhouse(v),
-        Currach => crate::hollows_props::currach(v),
-        FeastTable => crate::rimelands_props::feast_table(v),
-        Smithy => crate::rimelands_props::smithy(v),
-        HullOnSlip => crate::rimelands_props::hull_on_slip(v),
-        Naust => crate::rimelands_props::naust(v),
-        FishRack => crate::rimelands_props::fish_rack(v),
-        Charcoal => crate::rimelands_props::charcoal(v),
-        StonePine => crate::marble_props::stone_pine(v),
-        ForumColumn => crate::marble_props::forum_column(v),
-        ForumStatue => crate::marble_props::forum_statue(v),
-        Milestone => crate::marble_props::milestone(v),
-        ForumTemple => crate::marble_props::forum_temple(v),
-        Basilica => crate::marble_props::basilica(v),
-        ForumFountain => crate::marble_props::forum_fountain(v),
-        Pharos => crate::marble_props::pharos(v),
-        Taberna => crate::marble_props::taberna(v),
-        WaysideTomb => crate::marble_props::wayside_tomb(v),
-        Bonfire => crate::hollows_props::bonfire(),
-        OliveTree => crate::olive_props::olive_tree(v),
-        GreekTemple => crate::olive_props::greek_temple(v),
-        RoundTemple => crate::olive_props::round_temple(v),
-        Stoa => crate::olive_props::stoa(v),
-        Propylon => crate::olive_props::propylon(v),
-        Treasury => crate::olive_props::treasury(v),
-        Skene => crate::olive_props::skene(v),
-        Krene => crate::olive_props::krene(v),
-        Altar => crate::olive_props::altar(v),
-        CubeHouse => crate::olive_props::cube_house(v),
-        Windmill => crate::olive_props::windmill(v),
-        GreekStatue => crate::olive_props::greek_statue(v),
-        Ruin => crate::olive_props::ruin(v),
-        Penteconter => crate::olive_props::penteconter(v),
-        Caique => crate::olive_props::caique(v),
-        Chorten => crate::himalaya_props::chorten(v),
-        Gompa => crate::himalaya_props::gompa(v),
-        WheelHouse => crate::himalaya_props::wheel_house(v),
-        PrayerFlags => crate::himalaya_props::prayer_flags(v),
-        ManiRow => crate::himalaya_props::mani_row(v),
-        AlpinePine => crate::himalaya_props::alpine_pine(v),
-        Rhododendron => crate::himalaya_props::rhododendron(v),
-        CragRock => crate::himalaya_props::crag_rock(v),
-        Mausoleum => crate::lotus_props::mausoleum(v),
-        Darwaza => crate::lotus_props::darwaza(v),
-        Chhatri => crate::lotus_props::chhatri(v),
-        Gopura => crate::lotus_props::gopura(v),
-        Vimana => crate::lotus_props::vimana(v),
-        Ghat => crate::lotus_props::ghat(v),
-        LampPillar => crate::lotus_props::lamp_pillar(v),
-        Banyan => crate::lotus_props::banyan(v),
-        MangoTree => crate::lotus_props::mango_tree(v),
-        GreatPyramid => crate::nile_props::great_pyramid(v),
-        Androsphinx => crate::nile_props::androsphinx(v),
-        PylonGate => crate::nile_props::pylon_gate(v),
-        Hypostyle => crate::nile_props::hypostyle(v),
-        Needle => crate::nile_props::needle(v),
-        LotusColumn => crate::nile_props::lotus_column(v),
-        RockTomb => crate::nile_props::rock_tomb(v),
-        NileHouse => crate::nile_props::nile_house(v),
-        WaterLift => crate::nile_props::water_lift(v),
-        DatePalm => crate::nile_props::date_palm(v),
-        PapyrusStand => crate::nile_props::papyrus_stand(v),
-        Barque => crate::nile_props::barque(v),
-        Colossus => crate::nile_props::colossus(v),
-        ImperialHall => crate::china_props::imperial_hall(v),
-        TierPagoda => crate::china_props::tier_pagoda(v),
-        TeaPavilion => crate::china_props::tea_pavilion(v),
-        Gazebo => crate::china_props::gazebo(v),
-        Paifang => crate::china_props::paifang(v),
-        Rampart => crate::china_props::rampart(v),
-        StoneLion => crate::china_props::stone_lion(v),
-        ClayWarrior => crate::china_props::clay_warrior(v),
-        KarstPeak => crate::china_props::karst_peak(v),
-        BambooStand => crate::china_props::bamboo_stand(v),
-        PlumTree => crate::china_props::plum_tree(v),
-        PalaceLantern => crate::china_props::palace_lantern(v),
-        ShrineHall => crate::japan_props::shrine_hall(v),
-        ToriiGate => crate::japan_props::torii_gate(v),
-        Tenshu => crate::japan_props::tenshu(v),
-        Minka => crate::japan_props::minka(v),
-        FivePagoda => crate::japan_props::five_pagoda(v),
-        StoneLantern => crate::japan_props::stone_lantern(v),
-        Sakura => crate::japan_props::sakura(v),
-        BlackPine => crate::japan_props::black_pine(v),
-        ZenStones => crate::japan_props::zen_stones(v),
-        CastleWall => crate::japan_props::castle_wall(v),
-        Fujiyama => crate::japan_props::fujiyama(v),
-        RedMonolith => crate::outback_props::red_monolith(v),
-        RockShelter => crate::outback_props::rock_shelter(v),
-        BarkHut => crate::outback_props::bark_hut(v),
-        Boab => crate::outback_props::boab(v),
-        Pandanus => crate::outback_props::pandanus(v),
-        ShellMidden => crate::outback_props::shell_midden(v),
-        BarkCanoe => crate::outback_props::bark_canoe(v),
-        StepPyramid => crate::maya_props::step_pyramid(v),
-        TempleHall => crate::maya_props::temple_hall(v),
-        Caracol => crate::maya_props::caracol(v),
-        MayaHouse => crate::maya_props::maya_house(v),
-        Ceiba => crate::maya_props::ceiba(v),
-        CohunePalm => crate::maya_props::cohune_palm(v),
-        VineRuin => crate::maya_props::vine_ruin(v),
-        MayaCanoe => crate::maya_props::maya_canoe(v),
-        Fale => crate::pacific_props::fale(v),
-        Pohutukawa => crate::pacific_props::pohutukawa(v),
-        Coconut => crate::pacific_props::coconut(v),
-        Apadana => crate::mesopotamia_props::apadana(v),
-        Badgir => crate::mesopotamia_props::badgir(v),
-        BrickWall => crate::mesopotamia_props::brick_wall(v),
-        Pavilion => crate::mesopotamia_props::pavilion(v),
-        Pomegranate => crate::mesopotamia_props::pomegranate(v),
-        Totem => crate::broad_props::totem(v),
-        Wigwam => crate::broad_props::wigwam(v),
-        BarkLonghouse => crate::broad_props::bark_longhouse(v),
-        Pueblo => crate::broad_props::pueblo(v),
-        CliffDwelling => crate::broad_props::cliff_dwelling(v),
-        Hoodoo => crate::broad_props::hoodoo(v),
-        Saguaro => crate::broad_props::saguaro(v),
-        Inukshuk => crate::broad_props::inukshuk(v),
-        Sage => crate::broad_props::sage(v),
-        Kayak => crate::broad_props::kayak(v),
-        BallCourt => crate::maya_props::ball_court(v),
-    }
 }
 
 #[cfg(test)]
@@ -706,8 +292,8 @@ mod tests {
         Kind::StoneGate,
         Kind::Waka,
         Kind::Yak,
-        Kind::Moai,
-        Kind::MoaiRow,
+        Kind::StoneHead,
+        Kind::StoneHeadRow,
         Kind::Shaduf,
         Kind::Ziggurat,
         Kind::GlazedGate,
@@ -762,7 +348,7 @@ mod tests {
         Kind::Taberna,
         Kind::WaysideTomb,
         Kind::OliveTree,
-        Kind::GreekTemple,
+        Kind::OliveTemple,
         Kind::RoundTemple,
         Kind::Stoa,
         Kind::Propylon,
@@ -772,7 +358,7 @@ mod tests {
         Kind::Altar,
         Kind::CubeHouse,
         Kind::Windmill,
-        Kind::GreekStatue,
+        Kind::OliveStatue,
         Kind::Ruin,
         Kind::Penteconter,
         Kind::Caique,
@@ -800,7 +386,7 @@ mod tests {
         Kind::Needle,
         Kind::LotusColumn,
         Kind::RockTomb,
-        Kind::NileHouse,
+        Kind::GoldenHouse,
         Kind::WaterLift,
         Kind::DatePalm,
         Kind::PapyrusStand,
@@ -826,9 +412,9 @@ mod tests {
         Kind::StoneLantern,
         Kind::Sakura,
         Kind::BlackPine,
-        Kind::ZenStones,
+        Kind::RakedStones,
         Kind::CastleWall,
-        Kind::Fujiyama,
+        Kind::SnowPeak,
         Kind::RedMonolith,
         Kind::RockShelter,
         Kind::BarkHut,
@@ -838,12 +424,12 @@ mod tests {
         Kind::BarkCanoe,
         Kind::StepPyramid,
         Kind::TempleHall,
-        Kind::Caracol,
-        Kind::MayaHouse,
+        Kind::StarTower,
+        Kind::VineHouse,
         Kind::Ceiba,
         Kind::CohunePalm,
         Kind::VineRuin,
-        Kind::MayaCanoe,
+        Kind::VineCanoe,
         Kind::Fale,
         Kind::Pohutukawa,
         Kind::Coconut,
@@ -877,16 +463,38 @@ mod tests {
         }
     }
 
+    /// Kinds named in `BN_KINDS=A,B` (all when unset).
+    fn chosen() -> Vec<Kind> {
+        match std::env::var("BN_KINDS") {
+            Ok(list) => list.split(',').filter_map(|n| ALL.iter().copied().find(|k| format!("{k:?}") == n)).collect(),
+            Err(_) => ALL.to_vec(),
+        }
+    }
+
+    /// `BN_REACH=1 cargo test --release reach -- --nocapture` prints how far each kind's picture reaches from its
+    /// anchor, the largest over its variants (for `rooms::wide_reach`).
+    #[test]
+    fn reach() {
+        if std::env::var_os("BN_REACH").is_none() {
+            return;
+        }
+        for k in chosen() {
+            let (mut l, mut r, mut u, mut d) = (0, 0, 0, 0);
+            for v in 0..5 {
+                let s = sprite(k, v);
+                (l, r, u, d) = (l.max(s.ox), r.max(s.cv.w - s.ox), u.max(s.oy), d.max(s.cv.h - s.oy));
+            }
+            println!("{k:?}: left {l} right {r} up {u} down {d}");
+        }
+    }
+
     /// `BN_SPRITES=/tmp/s.ppm cargo test dump_sprites` writes every sprite on a green sheet.
     #[test]
     fn dump_sprites() {
         let Ok(path) = std::env::var("BN_SPRITES") else { return };
-        let want: Vec<Kind> = match std::env::var("BN_KINDS") {
-            Ok(list) => list.split(',').filter_map(|n| ALL.iter().copied().find(|k| format!("{k:?}") == n)).collect(),
-            Err(_) => ALL.to_vec(),
-        };
+        let want = chosen();
         let dim = |k: &str, d: i32| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
-        let (w, h, cols) = (dim("BN_W", 1000), dim("BN_H", 900), 6);
+        let (w, h) = (dim("BN_W", 1000), dim("BN_H", 900));
         let mut sheet = Cv::filled(w, h, [88, 140, 86]);
         let (mut x, mut y, mut row_h) = (4, 4, 0);
         let vlist: Vec<u32> = std::env::var("BN_VS")
@@ -904,7 +512,6 @@ mod tests {
             x += s.cv.w + 4;
             row_h = row_h.max(s.cv.h);
         }
-        let _ = cols;
         // BN_GRADE=1 shows the sprites as they look in the game, with the colour grade on top
         let sheet = if std::env::var_os("BN_GRADE").is_some() { sheet.graded() } else { sheet };
         let mut out = format!("P6\n{w} {h}\n255\n").into_bytes();

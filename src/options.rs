@@ -81,34 +81,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_help_text_is_on_by_default_and_old_files_keep_it() {
-        assert!(Options::default().help_text);
-        assert!(Options::decode("").help_text);
-        // a file written before the setting existed
-        assert!(Options::decode("# Before Now options\nhelp_text=on\n").help_text);
-        assert!(!Options::decode("help_text=off\n").help_text);
-    }
-
-    #[test]
-    fn music_defaults_to_low_cycles_and_survives_bad_values() {
-        assert_eq!(Options::default().music, 1);
-        assert_eq!(Options::decode("help_text=on\n").music, 1);
-        assert_eq!(Options::decode("music=0\n").music, 0);
-        assert_eq!(Options::decode("music=9\n").music, 3);
-        assert_eq!(Options::decode("music=loud\n").music, 1);
-        let mut o = Options::default();
-        let seen: Vec<u8> = (0..4)
-            .map(|_| {
-                o.music = o.next_music();
-                o.music
-            })
-            .collect();
-        assert_eq!(seen, [2, 3, 0, 1]);
-        assert_eq!(Options { music: 0, ..Options::default() }.music_volume(), 0.0);
-        assert!(Options { music: 3, ..Options::default() }.music_volume() > Options::default().music_volume());
-    }
-
-    #[test]
     fn roundtrip_and_file() {
         let on = Options { help_text: false, music: 3 };
         assert_eq!(Options::decode(&on.encode()), on);

@@ -52,9 +52,9 @@ pub(super) fn great_plains(ex: &[Vec<Exit>]) -> Room {
     b.done()
 }
 
-pub(super) fn grand_canyon(ex: &[Vec<Exit>]) -> Room {
+pub(super) fn red_gorge(ex: &[Vec<Exit>]) -> Room {
     // red buttes in layers of stone, hoodoos, a cliff dwelling in its alcove, a pueblo, and the river below
-    let mut b = B::new(GRAND_CANYON, "THE GRAND CANYON", Theme::Canyon, 986, ex);
+    let mut b = B::new(RED_GORGE, "THE RED GORGE", Theme::Canyon, 986, ex);
     b.room.water.push(Water::Pond { cx: 230.0, cy: 400.0, rx: 190.0, ry: 36.0 });
     b.room.path_w = 28.0;
     for side in [Side::S, Side::E, Side::W, Side::N] {

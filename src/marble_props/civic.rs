@@ -57,7 +57,7 @@ pub fn forum_temple(v: u32) -> Sprite {
                     (a.sin(), px, py)
                 })
                 .collect();
-            cols.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+            cols.sort_by(|a, b| a.0.total_cmp(&b.0));
             let (back, front): (Vec<_>, Vec<_>) = cols.into_iter().partition(|c| c.0 < 0.0);
             for (i, (_, px, py)) in back.iter().enumerate() {
                 column(&mut s.cv, *px as i32, *py as i32, 48, 7, &mar, 2, seed + i as u32);
@@ -68,7 +68,7 @@ pub fn forum_temple(v: u32) -> Sprite {
                 column(&mut s.cv, *px as i32, *py as i32, 48, 7, &mar, 2, seed + 20 + i as u32);
             }
             s.drum_c(xs, ys, 38.0, 15.2, 54.0, 62.0, &mar, Skin::Polished, seed + 2, (-1.0, 1.0));
-            s.dome(0.0, 0.0, 62.0 + 17.6, 40.0, 26.0, 15.0, &roof, 14, seed);
+            s.dome(0.0, 0.0, 62.0 + 17.6, 40.0, 26.0, &roof, 14, seed);
             let (fx, fy) = s.p(0.0, 0.0, 62.0 + 17.6 + 26.0);
             lump(&mut s.cv, fx, fy - 2.0, 3.0, 3.0, &bronze(), seed, 0.03, 0.04, 0.0);
             s.finish()
@@ -107,7 +107,7 @@ pub fn basilica(v: u32) -> Sprite {
             s.block((-90.0, 90.0), (0.0, 64.0), (7.0, 50.0), &tr, Skin::Ashlar(18.0, 7.0), seed + 1);
             // the apse: a half drum standing against the east wall, under a half dome
             s.drum_c(122.0, -23.0, 24.0, 9.6, 0.0, 43.0, &tr, Skin::Ashlar(14.0, 6.0), seed, (0.0, 1.0));
-            s.dome_half(90.0, 32.0, 50.0, 24.0, 16.0, 9.6, &roof, 8, seed, true);
+            s.dome_half(90.0, 32.0, 50.0, 24.0, 16.0, &roof, 8, seed, true);
             s.block((-66.0, 66.0), (8.0, 56.0), (50.0, 82.0), &tr, Skin::Ashlar(18.0, 7.0), seed + 2);
             s.gable_x((-66.0, 66.0), (8.0, 56.0), 82.0, 26.0, 6.0, 3.0, &roof, &tr, seed);
             s.hip((-92.0, 92.0), (-2.0, 12.0), 50.0, 8.0, 3.0, &roof, seed + 4);
@@ -195,7 +195,7 @@ pub fn wayside_tomb(v: u32) -> Sprite {
                 s.cv.rect(gx as i32, gy as i32 - 1, 1, 2, tr[1]);
             }
             s.drum_c(cx, cy, 33.0, 13.2, 34.0, 39.0, &mar, Skin::Polished, seed + 2, (-1.0, 1.0));
-            s.dome(cx, 0.0, 44.0 + 15.0 + 39.0, 31.0, 20.0, 12.0, &ramp6([112, 134, 76]), 0, seed);
+            s.dome(cx, 0.0, 44.0 + 15.0 + 39.0, 31.0, 20.0, &ramp6([112, 134, 76]), 0, seed);
         }
         1 => {
             s.block((-46.0, 46.0), (0.0, 60.0), (0.0, 40.0), &tr, Skin::Ashlar(18.0, 7.0), seed);

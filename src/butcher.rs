@@ -21,6 +21,7 @@ pub fn yield_of(s: Species) -> u16 {
         Species::Bison => 8,
         Species::Bear => 6,
         Species::Wolf => 2,
+        Species::Shark | Species::Wild(_) => 0,
     }
 }
 

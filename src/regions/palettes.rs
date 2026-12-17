@@ -3,7 +3,7 @@
 use super::*;
 
 region!(
-    china,
+    celestial,
     Pals {
         sand: ramp6([132, 166, 104]),
         gold: ramp6([196, 184, 132]),
@@ -38,7 +38,7 @@ region!(
 );
 
 region!(
-    nile,
+    golden,
     Pals {
         sand: ramp6([232, 204, 148]),
         gold: ramp6([220, 180, 112]),
@@ -73,7 +73,7 @@ region!(
 );
 
 region!(
-    japan,
+    sunrise,
     Pals {
         sand: ramp6([108, 156, 96]),
         gold: ramp6([150, 172, 104]),
@@ -108,7 +108,7 @@ region!(
 );
 
 region!(
-    outback,
+    southern,
     Pals {
         sand: ramp6([180, 100, 62]),
         gold: ramp6([204, 172, 104]),
@@ -178,7 +178,7 @@ region!(
 );
 
 region!(
-    maya,
+    vine,
     Pals {
         sand: ramp6([52, 112, 58]),
         gold: ramp6([92, 124, 60]),
@@ -213,7 +213,7 @@ region!(
 );
 
 region!(
-    pacific,
+    long_cloud,
     Pals {
         sand: ramp6([62, 140, 66]),
         gold: ramp6([116, 152, 66]),
@@ -248,7 +248,7 @@ region!(
 );
 
 region!(
-    mesopotamia,
+    twin_rivers,
     Pals {
         sand: ramp6([122, 146, 70]),
         gold: ramp6([178, 162, 92]),

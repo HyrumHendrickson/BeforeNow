@@ -92,7 +92,7 @@ fn peripteral(c: &Peri) -> Sprite {
 /// four slender columns, a continuous frieze and a roof of marble tiles; 2 an archaic temple of golden poros stone, short
 /// and thick-columned, with the red and blue paint still bright on its entablature. The door of every cella is in the
 /// middle of the south face.
-pub fn greek_temple(v: u32) -> Sprite {
+pub fn olive_temple(v: u32) -> Sprite {
     let seed = v * 31 + 7;
     match v % 3 {
         0 => peripteral(&Peri {
@@ -190,7 +190,7 @@ pub fn round_temple(v: u32) -> Sprite {
                     (a.sin(), px, py)
                 })
                 .collect();
-            cols.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+            cols.sort_by(|a, b| a.0.total_cmp(&b.0));
             let (back, front): (Vec<_>, Vec<_>) = cols.into_iter().partition(|c| c.0 < 0.0);
             let colw = 7;
             let col = |cv: &mut Cv, px: f32, py: f32, sd: u32| {
@@ -217,7 +217,7 @@ pub fn round_temple(v: u32) -> Sprite {
                 }
             }
             s.drum_c(xs, ys, 42.0, 16.8, 46.0, 50.0, &lim, Skin::Polished, seed + 4, (-1.0, 1.0));
-            s.dome(0.0, 0.0, 50.0 + 17.6, 40.0, 22.0, 15.0, &rf, 14, seed);
+            s.dome(0.0, 0.0, 50.0 + 17.6, 40.0, 22.0, &rf, 14, seed);
             let (fx, fy) = s.p(0.0, 0.0, 50.0 + 17.6 + 22.0);
             s.cv.rect(fx as i32 - 1, fy as i32 - 8, 3, 8, g[3]);
             lump(&mut s.cv, fx, fy - 9.0, 3.0, 3.0, &g, seed, 0.03, 0.04, 0.0);
@@ -241,7 +241,7 @@ pub fn round_temple(v: u32) -> Sprite {
                 s.cv = sc.cv;
             }
             s.drum_c(xs, ys - 1.0, 29.0, 11.6, 46.0, 50.0, &lim, Skin::Polished, seed + 3, (-1.0, 1.0));
-            s.dome(0.0, 0.0, 50.0 + 11.6, 27.0, 24.0, 10.0, &rf, 12, seed);
+            s.dome(0.0, 0.0, 50.0 + 11.6, 27.0, 24.0, &rf, 12, seed);
             let (fx, fy) = s.p(0.0, 0.0, 50.0 + 11.6 + 24.0);
             s.cv.rect(fx as i32, fy as i32 - 7, 1, 7, g[3]);
             lump(&mut s.cv, fx, fy - 8.0, 2.4, 3.0, &g, seed, 0.03, 0.04, 0.0);
@@ -263,7 +263,7 @@ pub fn round_temple(v: u32) -> Sprite {
                     (a.sin(), px, py, heights[k])
                 })
                 .collect();
-            cols.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+            cols.sort_by(|a, b| a.0.total_cmp(&b.0));
             let (back, front): (Vec<_>, Vec<_>) = cols.into_iter().partition(|c| c.0 < 0.0);
             let col = |cv: &mut Cv, px: f32, py: f32, h: f32, sd: u32| {
                 if h < 4.0 {
@@ -348,9 +348,7 @@ pub fn treasury(v: u32) -> Sprite {
             s.block((-28.0, 28.0), (-1.0, 56.0), (59.0, 63.0), &lim, Skin::Polished, seed + 5);
             teeth(&mut s, -26.0, 26.0, -1.0, 59.0, 3.0, 2, &lim);
             roof_d(&mut s, (-28.0, 28.0), (-1.0, 56.0), 63.0, 14.0, &lim, &ramp6([226, 196, 150]), seed);
-            let red_ = red();
             pediment_group(&mut s, -1.0, 0.0, 28.0, 63.0, 14.0, &lim, seed + 1);
-            let _ = red_;
             palmette(&mut s, 0.0, -1.0, 77.0, 6.0, &g);
             s.finish()
         }

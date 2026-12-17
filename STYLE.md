@@ -1,8 +1,8 @@
 # STYLE.md: rules every cluster follows
 
-These rules keep all clusters looking like one world. They bind every new cluster and every redo. `AGENTS.md` says how
-to work; `TODO.md` says what is next and what the user likes; this file says what "correct" looks like. If a rule here
-and a cluster disagree, fix the cluster, not the rule. Change a rule only when the user asks.
+These rules keep the whole game looking and sounding like one professional world. `AGENTS.md` says how to work,
+`TODO.md` what is next, this file what "correct" looks like. If a rule and a room disagree, fix the room. Change a rule
+only when the user asks.
 
 ## 1. One light, one shadow system
 
@@ -14,8 +14,8 @@ and a cluster disagree, fix the cluster, not the rule. Change a rule only when t
   silhouette laid on the ground from its base, so it has the thing's shape (a tree has a crown-shaped shadow, a statue
   a figure-shaped one, a house a box-shaped one). No blobs, no shadows to the left, no shadow that starts away from the
   base.
-- There is **one** shadow system for a prop, baked into the ground by `shadows::cast` for every redone cluster. A new
-  cluster gets it by being listed in `hollows::redone`; a kind that must not cast is added to `shadows::casts`. Do not add
+- There is **one** shadow system for a prop, baked into the ground by `shadows::cast` in every room; a kind that must
+  not cast is added to `shadows::casts`. Do not add
   a second shadow for the same prop (no extra ellipse under a prop that already casts a baked shadow). Shadows lie on
   the ground only: never over a sprite, never over water except a pier's or a bridge's, and they are drawn after paving,
   roads and plazas, so they fall across those too.
@@ -71,7 +71,7 @@ The world is seen from the south, slightly above, in a 3/4 view. Everything obey
 - Piers, bridges and boats stand **on** piles or hulls with a shadow on the water to the right and a little below, a
   contact line of foam, and planks drawn from the front with the same oblique rule as buildings.
 - Boats follow the compass rule in `voyage.rs`; docks are placed so a boat approaching faces its landing.
-- Nothing walks on water except over a pier or bridge.
+- Nothing walks on water except over a pier or bridge; the hero wades only where a room allows it (`Room::wade`).
 
 ## 5. Colour
 
@@ -88,13 +88,15 @@ The world is seen from the south, slightly above, in a 3/4 view. Everything obey
 - Check colour in the real game (`xvfb-run`), not only in a sprite sheet: the grade changes it. Use `BN_GRADE=1` to
   dump sheets as the game shows them.
 
-## 6. Animals
+## 6. Animals and people
 
-- Animals only; **no people** anywhere except the hero (statues are allowed). Animals belong to the region's real fauna:
-  sheep, deer, hares, bison, horses and goats exist now; add species in `creatures.rs`, never as static props.
-- Every animal is a wandering `creatures.rs` animal placed with `B::critter`: it grazes, walks, rests, and moves away
-  when the hero comes near, and stays on free ground (never on a road edge, in a building footprint, on water, or under
-  a tree crown). A static animal is only allowed in a place built as a picture (a chalk horse hill figure).
+- People are few: about one NPC to a room, each finished to the hero's detail, dressed true to the culture, and with a
+  weapon they use (`AGENTS.md`, People). Statues are not people.
+- Animals belong to the region's real fauna; add species in `creatures`, never as static props or ambient effects.
+- Every animal, birds, fish and insects included, is a wandering `creatures` critter placed with `B::critter` (or
+  `B::flock`): land animals graze, walk, rest and move away when the hero comes near, and stay on free ground (never on
+  a road edge, in a building footprint, on water, or under a tree crown); fish keep to the water and birds fly over
+  their shadow. Small harmless life (`creatures::Wild`) has no hitbox. A static animal is only allowed in a place built as a picture (a chalk horse hill figure).
 - Animals are drawn with legs, a neck, a head in proportion and real volume, lit by the same light, and sorted by depth
   with trees and props. A deer behind a tree is hidden by its crown.
 - Each room has some life: animals, smoke, steam, birds. Herds stay together; a lone animal wanders a short range.
@@ -136,18 +138,22 @@ The world is seen from the south, slightly above, in a 3/4 view. Everything obey
 - No sun disc or other solid yellow ball sitting on the ground or sea.
 - Ambient effects are placed from the new art (smoke from the chimney that exists), not from a generic table.
 
-## 10. Names, music and saves
+## 10. Music and sound
 
-- Every name the player sees is invented; real references live only in comments and `AGENTS.md`.
-- One tune per cluster (`music.rs`), each in its own mode and key, with a `Track` and a `track_for` arm.
-- Room ids are saved: only append. The character roster order is saved: never reorder.
+- One tune per cluster (`music`), each in its own mode and key and true to the region's instruments and scales.
+- Music is professional: a real melody, harmony and form, mixed so it never clips, loops without a seam, and sits
+  under the game rather than over it.
 
-## 11. Before sending a patch
+## 11. Puzzles and combat
 
-1. Render the cluster (`BN_ROOMS=/tmp/room cargo test --release dump_rooms`) and look at **every** room, then at the
-   enlarged sprite sheets (`dump_sprites`, `BN_GRADE=1`), then at the real game.
-2. Check the rules above, section by section, against what you see, in this order: shadows, perspective, doors, water,
-   colour, animals, density.
-3. `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`, `cargo check --locked`, and the layout audit.
-4. Update `CHANGELOG.md` briefly and `TODO.md`. Build one patch against the user's last applied state, check it applies
-   to a fresh clone, and do not push.
+- A puzzle is read from the room itself: what the player sees (a statue's gaze, a worn path, a carving) is the clue.
+  No puzzle relies on text the room does not show. Solving it changes the room visibly.
+- Combat is readable: every attack has a wind-up the player can see, a hit flashes and knocks back, and every foe can
+  be dodged by a jump or roll. Foes fit the place and the story.
+- Both are built from the shared systems, never as one-room code.
+
+## 12. Before sending a patch
+
+Render the rooms you touched (`dump_rooms`), the enlarged sprites (`dump_sprites`, `BN_GRADE=1`) and the real game, and
+check them against the rules above in order: shadows, perspective, doors, water, colour, people and animals, density,
+music, puzzles and combat. Then follow the definition of done in `AGENTS.md`.

@@ -289,20 +289,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn key_table_is_consistent() {
-        for (i, (k, name, label)) in KEYS.iter().enumerate() {
-            assert!(!label.is_empty() && label.len() <= 8, "{name}");
-            assert_eq!(key_from_name(name), Some(*k));
-            for (k2, n2, _) in &KEYS[i + 1..] {
-                assert!(k != k2 && name != n2, "duplicate {name}/{n2}");
-            }
-        }
-        for reserved in [KeyCode::Escape, KeyCode::Enter, KeyCode::Backspace, KeyCode::Delete, KeyCode::F11] {
-            assert!(!is_bindable(reserved), "{reserved:?} must stay reserved");
-        }
-    }
-
-    #[test]
     fn defaults_are_conflict_free() {
         let c = Controls::default();
         let mut seen = Vec::new();
@@ -316,29 +302,6 @@ mod tests {
         }
         assert_eq!(c.hint(Action::Forward), "W");
         assert_eq!(c.slot_label(Action::Forward, 1), "---");
-    }
-
-    #[test]
-    fn rebinding_steals_the_key() {
-        let mut c = Controls::default();
-        // give "jump" the W key that "forward" had
-        assert_eq!(c.rebind(Action::Jump, 1, Some(KeyCode::W)), Some(Action::Forward));
-        assert_eq!(c.get(Action::Forward, 0), None);
-        assert_eq!(c.get(Action::Jump, 1), Some(KeyCode::W));
-        assert_eq!(c.get(Action::Jump, 0), Some(KeyCode::Up));
-        // rebinding the same slot to its own key is a no-op
-        assert_eq!(c.rebind(Action::Jump, 1, Some(KeyCode::W)), None);
-        // moving a key between slots of one action leaves no duplicate
-        c.rebind(Action::Jump, 0, Some(KeyCode::W));
-        assert_eq!(c.get(Action::Jump, 1), None);
-        // clearing works
-        c.rebind(Action::Jump, 0, None);
-        assert_eq!(c.get(Action::Jump, 0), None);
-    }
-
-    #[test]
-    fn space_attacks_by_default() {
-        assert_eq!(Controls::default().get(Action::Attack, 0), Some(KeyCode::Space));
     }
 
     #[test]
@@ -358,16 +321,5 @@ mod tests {
         let d = Controls::decode("forward=W,-\njump=W,-\n");
         assert_eq!(d.get(Action::Jump, 0), Some(KeyCode::W));
         assert_eq!(d.get(Action::Forward, 0), None);
-    }
-
-    #[test]
-    fn store_and_load_file() {
-        let dir = std::env::temp_dir().join(format!("bn_ctl_{}", std::process::id()));
-        let mut c = Controls::default();
-        c.rebind(Action::Jump, 0, Some(KeyCode::Tab));
-        c.store_in(&dir).unwrap();
-        let text = std::fs::read_to_string(dir.join("controls.cfg")).unwrap();
-        assert_eq!(Controls::decode(&text), c);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

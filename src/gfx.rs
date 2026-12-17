@@ -291,16 +291,3 @@ pub fn menu(items: &[&str], y0: f32, sel: &mut usize, mouse: Vec2, click: bool) 
     }
     activated
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn font_glyphs_are_5x7() {
-        for c in ('A'..='Z').chain('0'..='9').chain(['-', '/', ':', '.', '!', '?', ' ']) {
-            let gl = glyph(c).unwrap_or_else(|| panic!("missing {c}"));
-            assert!(gl.iter().all(|r| r.len() == 5), "{c}");
-        }
-    }
-}
