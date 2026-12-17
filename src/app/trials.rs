@@ -237,10 +237,9 @@ impl App {
             }
             return false;
         }
-        if room.id == rooms::GIANTS_RING && (flower::PLANT - hero).length() < flower::REACH + 14.0 {
+        // Anywhere on the island counts: the flower then grows at its fixed spot.
+        if room.id == rooms::GIANTS_RING {
             self.planting = Some(0.0);
-            let to = flower::PLANT - hero;
-            self.player.facing = to.y.atan2(to.x);
             return true;
         }
         false

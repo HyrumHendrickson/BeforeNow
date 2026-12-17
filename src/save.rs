@@ -156,11 +156,13 @@ pub struct Extra {
     /// Bennelong's trial: asked for, and sharks killed.
     pub shark_on: bool,
     pub sharks: u8,
+    /// What is in the hero's hands: bit 0 the heron flower, bit 1 a branch, bit 2 a tomb treasure (bits 3-4 say which).
+    pub held: u8,
 }
 
 pub fn encode(d: &SaveData) -> String {
     format!(
-        "version=5\ncharacter={}\nroom={}\nx={}\ny={}\nangle={}\nplay_secs={}\nflute={}\ndeer={}\nmap={}\nmet={}\nknife={}\nmeat={}\npelts={}\nseen={}\npaths={}\nfire={}\nsail={}\narms={}\nride={}\nhorse={}\nwise={}\nraced={}\nfree={}\nlaw={}\nfight={}\ndestiny={}\nreligion={}\ndance={}\ncrowned={}\npromise={}\nwolf_on={}\nwolves={}\ntrain_on={}\ntrain={}\nstill_on={}\nstill={}\nflower_on={}\nplanted={}\ntomb_on={}\ntombs={}\nfreed={}\ndelivered={}\ndragon_on={}\ndragon_done={}\nkeep_on={}\nkeep={}\nshark_on={}\nsharks={}\n",
+        "version=5\ncharacter={}\nroom={}\nx={}\ny={}\nangle={}\nplay_secs={}\nflute={}\ndeer={}\nmap={}\nmet={}\nknife={}\nmeat={}\npelts={}\nseen={}\npaths={}\nfire={}\nsail={}\narms={}\nride={}\nhorse={}\nwise={}\nraced={}\nfree={}\nlaw={}\nfight={}\ndestiny={}\nreligion={}\ndance={}\ncrowned={}\npromise={}\nwolf_on={}\nwolves={}\ntrain_on={}\ntrain={}\nstill_on={}\nstill={}\nflower_on={}\nplanted={}\ntomb_on={}\ntombs={}\nfreed={}\ndelivered={}\ndragon_on={}\ndragon_done={}\nkeep_on={}\nkeep={}\nshark_on={}\nsharks={}\nheld={}\n",
         d.character,
         d.room,
         d.x,
@@ -208,7 +210,8 @@ pub fn encode(d: &SaveData) -> String {
         d.extra.keep_on as u8,
         d.extra.keep,
         d.extra.shark_on as u8,
-        d.extra.sharks
+        d.extra.sharks,
+        d.extra.held
     )
 }
 
@@ -274,6 +277,7 @@ pub fn decode(s: &str) -> Option<SaveData> {
             "keep" => ex.keep = v.trim().parse::<u8>().unwrap_or(0) & 7,
             "shark_on" => ex.shark_on = v.trim() == "1",
             "sharks" => ex.sharks = v.trim().parse::<u8>().unwrap_or(0).min(4),
+            "held" => ex.held = v.trim().parse::<u8>().unwrap_or(0) & 0x1f,
             "still" => ex.still = v.trim().parse::<u8>().unwrap_or(0).min(60),
             "horse" => {
                 let p: Vec<&str> = v.trim().split(',').collect();
@@ -420,6 +424,7 @@ mod tests {
                 keep: 3,
                 shark_on: true,
                 sharks: 2,
+                held: 0b01101,
             },
             seen: 0b1011,
             paths: vec![(0, 1), (3, 9)],

@@ -202,6 +202,14 @@ struct TrailPoint {
 }
 
 impl Player {
+    /// A fresh hero at `pos` facing `facing` for a new room or scene, who keeps whatever is in their hands.
+    fn moved_to(&self, pos: Vec2, facing: f32) -> Self {
+        let mut p = Player::new(self.character);
+        (p.pos, p.facing) = (pos, facing);
+        (p.stick, p.flower, p.treasure, p.carrying) = (self.stick, self.flower, self.treasure, self.carrying);
+        p
+    }
+
     fn new(character: usize) -> Self {
         Player {
             character,
@@ -981,6 +989,10 @@ impl App {
         data.sail = self.sail_known;
         data.arms = self.arms;
         data.extra = self.ex.clone();
+        data.extra.held = self.player.flower as u8
+            | (self.stick as u8) << 1
+            | (self.held_loot.is_some() as u8) << 2
+            | (self.held_loot.unwrap_or(0) as u8 & 3) << 3;
         data.map = self.map_on;
         data.seen = self.seen;
         data.paths = self.paths.clone();
@@ -1021,10 +1033,13 @@ impl App {
         (self.horse_crit, self.revolt, self.thanks_due, self.saved_mark) = (None, None, false, None);
         (self.train_f, self.still_f, self.med_t) = (self.ex.train as f32, self.ex.still as f32, 0.0);
         self.crowning = None;
-        (self.stick, self.pull, self.lighting, self.raid, self.raid_won) = (false, None, None, None, false);
+        let held = self.ex.held;
+        (self.stick, self.pull, self.lighting, self.raid, self.raid_won) = (held & 2 != 0, None, None, None, false);
+        self.player.stick = self.stick;
         (self.ground_sticks, self.fires) = (Vec::new(), Vec::new());
-        (self.player.flower, self.planting, self.last_hp) = (false, None, self.hp);
-        (self.player.treasure, self.held_loot, self.loot, self.tomb_in) = (false, None, [None; 3], None);
+        (self.player.flower, self.planting, self.last_hp) = (held & 1 != 0, None, self.hp);
+        let loot = (held & 4 != 0).then_some(((held >> 3) & 3) as usize);
+        (self.player.treasure, self.held_loot, self.loot, self.tomb_in) = (loot.is_some(), loot, [None; 3], None);
         (self.dragon_clock, self.dragon_touched, self.keep_in) = (0.0, false, None);
         (self.talk_q, self.butcher, self.grab_hold) = (Vec::new(), None, 0.0);
         (self.ask, self.give) = (None, None);
@@ -1410,6 +1425,7 @@ async fn main() {
         eprintln!("title ready after {:?}", t0.elapsed());
     }
     let mut app = App::new();
+    app.refresh_slots();
     app.music = music::Player::load().await;
     let mut fullscreen = false;
 
@@ -1421,6 +1437,17 @@ async fn main() {
         let dt = get_frame_time().min(0.05);
         // the rest of the world keeps arriving while the menus are open; the game itself waits for all of it
         let playing = matches!(app.scene, Scene::Playing | Scene::Paused | Scene::Fallen);
+        // paint ahead: the rooms the saved games stand in (so Continue does not wait), and the rooms behind this one's
+        // exits and docks (so a walk or a voyage does not wait). The room the hero is in goes first of all.
+        let mut ahead: Vec<usize> = app.slots.iter().flatten().map(|d| d.room.min(ROOM_COUNT - 1)).collect();
+        if playing {
+            let r = &assets.rooms[app.room];
+            ahead.extend(r.exits.iter().map(|e| e.to));
+            ahead.extend(r.docks.iter().flat_map(|d| d.to.iter().map(|t| t.0)));
+        }
+        for i in ahead {
+            baker.want(i, &assets.rooms[i]);
+        }
         if playing {
             baker.want(app.room, &assets.rooms[app.room]);
         }

@@ -96,6 +96,14 @@ impl App {
                 r.challenge();
                 self.folk.push(r);
             }
+            // treasures already home stand on their plinths again (the slots are cleared on load)
+            if self.room == rooms::VALLEY_OF_SLEEPERS {
+                for l in 0..3 {
+                    if self.ex.delivered & (1 << l) != 0 {
+                        self.loot[l] = Some((self.room, plinth(room, l)));
+                    }
+                }
+            }
             // a freed treasure that is not carried lies where its band dropped it
             if let Some(l) = loot {
                 if self.ex.freed & (1 << l) != 0 && self.ex.delivered & (1 << l) == 0 && self.held_loot != Some(l) {
@@ -128,7 +136,7 @@ impl App {
             return false;
         }
         if let Some(l) = self.held_loot {
-            if self.room == rooms::VALLEY_OF_SLEEPERS && (plinth(room, l) - hero).length() < REACH + 14.0 {
+            if self.room == rooms::VALLEY_OF_SLEEPERS {
                 self.ex.delivered |= 1 << l;
                 self.loot[l] = Some((self.room, plinth(room, l)));
                 self.held_loot = None;

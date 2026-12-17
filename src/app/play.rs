@@ -329,10 +329,7 @@ impl App {
                         f.swapped = true;
                         self.room = f.to;
                         self.banner = BANNER_SECS;
-                        let mut p = Player::new(self.player.character);
-                        p.pos = f.pos;
-                        p.facing = f.angle;
-                        self.player = p;
+                        self.player = self.player.moved_to(f.pos, f.angle);
                         if f.died {
                             self.player.facing = 0.0;
                             self.hp = HERO_HP;
@@ -512,10 +509,7 @@ impl App {
         let c = &ins.art;
         let tex = Texture2D::from_rgba8(c.w as u16, c.h as u16, &c.rgba_bytes());
         tex.set_filter(FilterMode::Nearest);
-        let mut pl = Player::new(self.player.character);
-        pl.pos = interior::doorway();
-        pl.facing = world::Side::S.inward_angle();
-        self.player = pl;
+        self.player = self.player.moved_to(interior::doorway(), world::Side::S.inward_angle());
         self.inside = Some(Indoors { ins, tex, back, name: interior::label(p.kind), pi });
     }
 
@@ -546,10 +540,8 @@ impl App {
                 self.player.autowalk(dt, interior::doorway());
                 if w.t >= DOOR_WALK + DOOR_FADE {
                     self.inside = None;
-                    let mut p = Player::new(self.player.character);
-                    p.pos = Self::door_spot(a, self.room, w.pi, w.back.x);
-                    p.facing = world::Side::N.inward_angle();
-                    self.player = p;
+                    let at = Self::door_spot(a, self.room, w.pi, w.back.x);
+                    self.player = self.player.moved_to(at, world::Side::N.inward_angle());
                     w.swapped = true;
                     w.t = 0.0;
                 }
